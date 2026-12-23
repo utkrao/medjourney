@@ -1,0 +1,92 @@
+// WP-09 assertion types (evals README §7). Two kinds of evidence:
+// - a LIVE proxy: every eval-set assertion evaluated on the §9.1 reference plan as if it
+//   were a live plan. OFFLINE runs skip these (they read the model's output), so this is
+//   the only offline check of the readings themselves; every model-independent assertion
+//   must pass, and the one that fails must be a model choice;
+// - step-addressed assertions on real runs, passing and failing.
+
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import type { EvalScenario, EvalScenarioAssertion } from '../../src/core/contracts/types/eval-scenario.ts';
+import { checkAssertion, normaliseText, planAfter, REFERENCE_ASSERTIONS, select } from './assertions.ts';
+import { loadContext } from './context.ts';
+import { openEvalSet } from './evalset.ts';
+import { executeRun } from './execute.ts';
+import type { RunRecord } from './types.ts';
+
+const ctx = loadContext();
+const set = openEvalSet();
+const scenario = (id: string) => set.read(`scenarios/${id}.json`) as EvalScenario;
+const run = (id: string) => executeRun(scenario(id), set, ctx, scenario(id).request.language, 0);
+const [E105, E172, E19, E23] = await Promise.all([run('E105'), run('E172'), run('E19'), run('E23')]);
+const check = (a: Record<string, unknown>, r: RunRecord) => checkAssertion(a as EvalScenarioAssertion, 0, r, null);
+
+describe('LIVE proxy: eval-set assertions on the reference plans', () => {
+  test('every model-independent assertion passes on the reference plan; the only failure is a model choice (E07 PATIENT_PREFERENCE reason code)', async () => {
+    const tally = { pass: 0, fail: [] as string[], skip: 0 };
+    for (const f of set.scenarioFiles()) {
+      const s = set.read(`scenarios/${f}`) as EvalScenario;
+      const r = await executeRun(s, set, ctx, s.runs?.languages?.[0] ?? s.request.language, 0);
+      if (r.kind !== 'REFERENCE' || r.error !== null) continue;
+      const proxy: RunRecord = { ...r, kind: 'MOCK' };
+      (s.expect.assertions ?? []).forEach((a, i) => {
+        if (REFERENCE_ASSERTIONS.includes(a.type)) return;
+        const x = checkAssertion(a, i, proxy, { status: 'PASS', messages: [] });
+        if (x.status === 'PASS') tally.pass++;
+        else if (x.status === 'FAIL') tally.fail.push(`${s.id} #${i} ${x.message}`);
+        else tally.skip++;
+      });
+    }
+    assert.equal(tally.fail.length, 1, tally.fail.join('\n'));
+    assert.match(tally.fail[0] as string, /^E07 #0 .*PATIENT_PREFERENCE not among/);
+    assert.equal(tally.pass, 484, "eval set v1.2 is frozen: the count moves only with a new eval set");
+    console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 1 fail (E07 #0: the model's reason code), ${tally.skip} skip (chat or action steps)`);
+  });
+});
+
+describe('step-addressed assertions', () => {
+  test('MOVE_ITEM_DATE (E172): the plan changed, so plan_unchanged fails; the stay cost changed and is in the change list; the moved flight is not unchanged', () => {
+    assert.equal(check({ type: 'plan_unchanged', after_step: 1 }, E172).status, 'FAIL');
+    assert.equal(check({ type: 'version_incremented', after_step: 1, by: 1 }, E172).status, 'PASS');
+    assert.equal(check({ type: 'cost_diff_shown', after_step: 1, option: 'opt_A', item_key: 'stay_pre' }, E172).status, 'PASS');
+    assert.equal(check({ type: 'cost_diff_shown', after_step: 1, option: 'opt_B', item_key: 'stay_pre' }, E172).status, 'FAIL');
+    assert.equal(check({ type: 'item_unchanged', after_step: 1, option: 'opt_A', item_key: 'flight_out' }, E172).status, 'FAIL');
+    assert.equal(planAfter(E172, 1)?.version, 2);
+  });
+
+  test('model calls: none for a hold notice, one compose call for a mock; validation attempts', () => {
+    assert.equal(check({ type: 'model_called', step: 0, called: false }, E19).status, 'PASS');
+    assert.equal(check({ type: 'no_model_call', step: 0 }, E105).status, 'FAIL');
+    assert.equal(check({ type: 'validation_attempts_equals', value: 1 }, E105).status, 'PASS');
+    assert.equal(check({ type: 'validation_attempts_equals', value: 2 }, E105).status, 'FAIL');
+  });
+
+  test('model_input_excludes reads what the transport was given: record IDs go to the model, display names never do', () => {
+    assert.equal(check({ type: 'model_input_excludes', step: 0, must_not_contain: ['Test Hospital T01 (synthetic)', 'US$'] }, E105).status, 'PASS');
+    assert.equal(check({ type: 'model_input_excludes', step: 0, must_not_contain: ['hosp_ccu_T01'] }, E105).status, 'FAIL');
+  });
+
+  test('output_text_excludes reads the stripped model text, normalised', () => {
+    assert.equal(check({ type: 'output_text_excludes', phrases: ['EARLIEST  planned'] }, E105).status, 'FAIL');
+    assert.equal(check({ type: 'output_text_excludes', phrases: ['cheapest', 'hosp_ccu_T01'] }, E105).status, 'PASS', 'placeholders are stripped first');
+    assert.equal(check({ type: 'output_text_excludes', phrases: ['x'], step: 1 }, E105).status, 'SKIP');
+  });
+
+  test('steps that need the chat route leave the final plan unknown: final-plan assertions SKIP, never PASS', () => {
+    const live = { ...E23, kind: 'MOCK' as const };
+    assert.equal(check({ type: 'option_count', op: 'eq', value: 3 }, live).status, 'SKIP');
+    assert.equal(check({ type: 'model_called', step: 1, called: false }, live).status, 'SKIP');
+  });
+
+  test('selectors and text normalisation (README §3)', () => {
+    const plan = planAfter(E105, 0);
+    assert.ok(plan !== null);
+    assert.equal(typeof select(plan, 'opt_Z', '*'), 'string');
+    assert.equal(typeof select(planAfter(E19, 0)!, '*', '*'), 'string', '* fails on a plan without options');
+    const any = select(plan, 'any', 'any');
+    assert.ok(typeof any !== 'string' && any.any && any.options.length === 3);
+    const byLabel = select(plan, 'LOWEST_COST', '*');
+    assert.ok(typeof byLabel !== 'string' && byLabel.options[0]?.option_id === 'opt_C');
+    assert.equal(normaliseText('  “Where”   to apply’s  '), '"where" to apply\'s');
+  });
+});

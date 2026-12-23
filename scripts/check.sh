@@ -71,11 +71,16 @@ step "import boundary and purity (src/core)" node scripts/check-imports.ts
 step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
 step "contract manifest (contracts/v1.3 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
 step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic flags, real hospital names)" node scripts/check-synthetic.ts
+# WP-09: the eval set copy (frozen like the contracts), then the planner evals OFFLINE on it.
+# The runner exits 1 on any hard-gate breach (schema, unsupported claims, raw numbers, rule
+# BLOCKs, unknown IDs, parity) or any FAIL/ERROR run; LIVE-only parts are listed as SKIP.
+# Its JSON report goes to the OS temp folder, never into the repository.
+step "eval-set manifest (evals/v1.2 vs MANIFEST.json, and Sprint-1/planner/evals when found)" node scripts/check-manifest.ts --evals
+step "planner evals OFFLINE (evals/v1.2: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
 
 # Slots for checks that arrive with later packages. Each becomes a real step
 # above when its package lands. Never delete a step to make the gate pass.
-echo
-echo "slot (WP-09): eval harness on frozen fixtures: not built yet"
+# (WP-09's slot is now the two steps above.)
 
 if [ -n "$failed" ]; then
   printf '\ncheck.sh: FAILED%s\n' "$failed"

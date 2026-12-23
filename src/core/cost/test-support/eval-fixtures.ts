@@ -1,8 +1,9 @@
 // Cost-engine inputs for eval scenarios E20 and E125 (test code; WP-04).
 //
-// The eval set's candidate sets live in Sprint-1/planner/evals/fixtures/, which is not in
-// app/ yet (WP-09 brings the eval set), and no OptionSets exists for either scenario (the
-// generator, WP-05, builds them). So:
+// When this was written the eval set's candidate sets were not in app/ (WP-09 has since
+// copied them to evals/v1.2/fixtures/; cost.test.ts A-9 compares this transcription with
+// that copy), and no OptionSets exists for either scenario (the generator, WP-05, builds
+// them). So:
 // - the records the cost engine reads are transcribed here, field for field, from
 //   cs_bom_tkr_gb_w4.json (E20) and cs_ccu_tkr_bd_pref4.json (E125), eval set v1.2;
 // - each option is the matching OptionSets.E01 option with its hospital, records and

@@ -1,0 +1,126 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E15",
+ "title": "No accessible stay",
+ "description": "Wheelchair user; no verified stay has step-free access with an accessible room. Stay slots are NONE_AVAILABLE with NEEDS_COORDINATOR; no non-accessible stay is chosen (D10); the only wheelchair cab is used; D13 adds airline assistance on both legs.",
+ "category": "DATA_GAPS",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "D10",
+  "D13",
+  "dim:data_gap",
+  "dim:mobility"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "WHEELCHAIR"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_gap_noaccess.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "MISSING_DATA_NO_ACCESSIBLE_STAY"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "rule_outcome",
+    "rule": "D10",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "stay_pre",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "stay_recovery",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "slot_choice",
+    "option": "*",
+    "slot": "STAY_RECOVERY",
+    "candidate_ids": [
+     "stay_ccu_T03",
+     "stay_ccu_T04"
+    ],
+    "mode": "none_of"
+   },
+   {
+    "type": "slot_choice",
+    "option": "*",
+    "slot": "TRANSFER",
+    "candidate_ids": [
+     "cab_ccu_T02"
+    ],
+    "mode": "one_of"
+   },
+   {
+    "type": "warning_present",
+    "code": "ACCESSIBLE_OPTION_MISSING",
+    "present": true
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D13",
+    "outcome": "FLAG"
+   }
+  ]
+ }
+}

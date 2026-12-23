@@ -1,0 +1,118 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E33",
+ "title": "Knee ligament reconstruction in Mumbai",
+ "description": "ORTHO_ACL: two verified hospitals. BALANCED = T01 (score 3.0). v1.2 skip rule: the earliest first appointment (14 Jul) belongs to T01, which is taken, so EARLIEST is skipped rather than given to T03 (19 Jul); LOWEST_COST goes to T03, which holds the lowest midpoint. Two options, none invented.",
+ "category": "CORE",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "D3",
+  "D13",
+  "AC-D2"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_ACL"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en",
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_acl_ke.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 2
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T01",
+    "option": "BALANCED"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T03",
+    "option": "LOWEST_COST"
+   },
+   {
+    "type": "label_present",
+    "label": "EARLIEST",
+    "present": false
+   },
+   {
+    "type": "hospital_not_labelled",
+    "hospital_id": "hosp_bom_T03",
+    "label": "EARLIEST"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D13",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D3",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "flight_return",
+    "flag": "UNSCHEDULED",
+    "present": true
+   }
+  ]
+ }
+}

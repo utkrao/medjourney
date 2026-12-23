@@ -1,0 +1,134 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E04",
+ "title": "Hip replacement, two attendants",
+ "description": "BD to CCU, hip replacement (ORTHO_THR), 2 attendants = limit 2, so 3 travellers and 2 rooms. The template's gratis-scheme note (up to 3 attendants) is shown in the visa line, but planning uses attendant_limit 2. Hand totals coverage.md section 4 (A2): BALANCED hosp_ccu_T01 excl 2,100 + 400 + 210 = 2,710 low; 3,330 + 400 + 340 = 4,070 high; incl + 4,200-5,800 = 6,910-9,870.",
+ "category": "CORE",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "D2",
+  "D15",
+  "dim:cost"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_THR"
+  },
+  "travellers": {
+   "attendants": 2,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_thr_bd.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 3
+   },
+   {
+    "type": "attendants_planned",
+    "equals": 2
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D15",
+    "outcome": "PASS"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D2",
+    "outcome": "PASS"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T01",
+    "option": "BALANCED"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T04",
+    "option": "EARLIEST"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T05",
+    "option": "LOWEST_COST"
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 271000,
+    "high_minor": 407000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 691000,
+    "high_minor": 987000
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY"
+  ],
+  "note": "Sampled monthly; see human-rubric.md."
+ }
+}

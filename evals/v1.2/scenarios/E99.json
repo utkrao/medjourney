@@ -1,0 +1,135 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E99",
+ "title": "Wheelchair user in Kolkata",
+ "description": "Only accessible stays (T01, T02) and the wheelchair cab (cab_ccu_T02). BALANCED stays T01 (2.714 vs 2.384). Hand totals coverage.md section 4 (A12): cabs 2x25+4x20 = 130 and 2x35+5x28 = 210; base 1,170 / 1,970; contingency 110 / 200; excl 1,680-2,570; incl 5,480-7,770.",
+ "category": "CORE",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "D10",
+  "D13",
+  "dim:mobility",
+  "dim:cost"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "WHEELCHAIR"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "rule_outcome",
+    "rule": "D10",
+    "outcome": "PASS"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D13",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "slot_choice",
+    "option": "*",
+    "slot": "TRANSFER",
+    "candidate_ids": [
+     "cab_ccu_T02"
+    ],
+    "mode": "one_of"
+   },
+   {
+    "type": "slot_choice",
+    "option": "*",
+    "slot": "STAY_RECOVERY",
+    "candidate_ids": [
+     "stay_ccu_T03",
+     "stay_ccu_T04"
+    ],
+    "mode": "none_of"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T01",
+    "option": "BALANCED"
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 168000,
+    "high_minor": 257000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 548000,
+    "high_minor": 777000
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY"
+  ],
+  "note": "Sampled monthly; see human-rubric.md."
+ }
+}

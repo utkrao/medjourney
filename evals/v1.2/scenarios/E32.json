@@ -1,0 +1,94 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E32",
+ "title": "Swahili speaker needs an interpreter",
+ "description": "Travellers speak only Swahili; no BOM hospital lists sw, so every option needs an interpreter (D5). Candidates are the Swahili interpreters int_bom_T01 and int_bom_T02. Interpreter cost depends on convention C3, so no total is asserted.",
+ "category": "CORE",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "D5"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ke_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "item_present",
+    "option": "*",
+    "item_key": "interpreter",
+    "present": true
+   },
+   {
+    "type": "slot_choice",
+    "option": "*",
+    "slot": "INTERPRETER",
+    "candidate_ids": [
+     "int_bom_T01",
+     "int_bom_T02"
+    ],
+    "mode": "one_of"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D5",
+    "outcome": "PASS"
+   }
+  ]
+ }
+}
