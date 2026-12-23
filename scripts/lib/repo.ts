@@ -38,7 +38,8 @@ export function isTestCode(rel: string): boolean {
 
 /**
  * Every file below `base` as sorted, repo-relative POSIX paths.
- * Skips SKIP_DIRS and does not follow symbolic links.
+ * Skips SKIP_DIRS names, whether folder or file (in a linked worktree `.git` is a
+ * file pointing at the main repository), and does not follow symbolic links.
  */
 export function walkFiles(base: string, sub = ''): string[] {
   const out: string[] = [];
@@ -46,9 +47,8 @@ export function walkFiles(base: string, sub = ''): string[] {
   entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
     const rel = sub === '' ? entry.name : `${sub}/${entry.name}`;
-    if (entry.isSymbolicLink()) continue;
+    if (entry.isSymbolicLink() || SKIP_DIRS.has(entry.name)) continue;
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
       out.push(...walkFiles(base, rel));
     } else if (entry.isFile()) {
       out.push(rel);
