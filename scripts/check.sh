@@ -1,0 +1,71 @@
+#!/bin/sh
+# MedJourney local gate (WP-01; Sprint-1/engineering/05-build-plan.md §3).
+# Network-free, Node built-ins only. Every step runs; exit 1 if any step failed.
+#
+#   sh scripts/check.sh      check the working tree
+#
+# scripts/hooks/pre-commit runs this with MJ_CHECK_SNAPSHOT=1 inside an export of
+# the index, so it checks exactly what will be committed (no git calls in that mode).
+set -u
+cd "$(dirname "$0")/.." || exit 2
+
+snapshot=${MJ_CHECK_SNAPSHOT:-0}
+failed=""
+
+step() { # step <name> <command> [args...]
+  name=$1
+  shift
+  printf '\n== %s\n' "$name"
+  if "$@"; then
+    printf 'ok: %s\n' "$name"
+  else
+    printf 'FAIL: %s\n' "$name"
+    failed="$failed
+  - $name"
+  fi
+}
+
+check_node() {
+  if ! command -v node >/dev/null 2>&1; then
+    echo "node not found: install Node 26 (.nvmrc)"
+    return 1
+  fi
+  major=$(node -p 'process.versions.node.split(".")[0]')
+  if [ "$major" -lt 26 ]; then
+    echo "Node $major found: Node 26 or later is required (.nvmrc)"
+    return 1
+  fi
+  echo "node $(node -p process.version), type stripping: $(node -p 'process.features.typescript')"
+}
+
+check_hooks() {
+  hooks_path=$(git config --get core.hooksPath || true)
+  if [ "$hooks_path" != "scripts/hooks" ]; then
+    echo "git hooks are off: run   git config core.hooksPath scripts/hooks"
+    return 1
+  fi
+  echo "core.hooksPath = scripts/hooks"
+}
+
+step "Node 26 or later" check_node
+if [ "$snapshot" = 1 ]; then
+  step "secret scan (staged snapshot: paths and contents)" node scripts/scan-secrets.ts --dir
+else
+  step "git hooks switched on" check_hooks
+  step "secret scan (tracked and untracked files: paths and contents)" node scripts/scan-secrets.ts --tree
+fi
+step "import boundary and purity (src/core)" node scripts/check-imports.ts
+step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
+
+# Slots for checks that arrive with later packages. Each becomes a real step
+# above when its package lands. Never delete a step to make the gate pass.
+echo
+echo "slot (WP-02): contract manifest check, contracts/v1.3 vs MANIFEST.json and Sprint-1/planner: not built yet"
+echo "slot (WP-02): synthetic-data check, scripts/check-synthetic.ts: not built yet"
+echo "slot (WP-09): eval harness on frozen fixtures: not built yet"
+
+if [ -n "$failed" ]; then
+  printf '\ncheck.sh: FAILED%s\n' "$failed"
+  exit 1
+fi
+printf '\ncheck.sh: all checks passed\n'

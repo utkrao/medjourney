@@ -1,0 +1,29 @@
+#!/bin/sh
+# MedJourney pre-commit gate (WP-01). Network-free. Never bypass it (--no-verify).
+#
+# 1. Blocks staged paths that must never be committed: .env* (except a file
+#    named exactly .env.example), key and certificate files, reserved names.
+# 2. Exports the index (exactly what will be committed) to a temporary folder
+#    inside the git dir and runs scripts/check.sh there. Unstaged edits and
+#    untracked files can't make a broken commit pass, and the secret scan reads
+#    the staged contents of every file in the commit.
+set -eu
+
+if ! node scripts/scan-secrets.ts --staged-paths; then
+  echo "pre-commit: BLOCKED (staged path). Unstage it: git rm --cached <path>"
+  exit 1
+fi
+
+git_dir=$(git rev-parse --absolute-git-dir)
+snap=$(mktemp -d "$git_dir/mj-precommit.XXXXXX")
+trap 'rm -rf "$snap"' EXIT HUP INT TERM
+git checkout-index --all --prefix="$snap/"
+
+# The snapshot is not a git work tree; stop git env vars leaking into it.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+
+if (cd "$snap" && MJ_CHECK_SNAPSHOT=1 sh scripts/check.sh); then
+  exit 0
+fi
+echo "pre-commit: BLOCKED: scripts/check.sh failed on the staged snapshot (above). Fix the cause and stage the fix."
+exit 1

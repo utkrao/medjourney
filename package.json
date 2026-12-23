@@ -1,0 +1,15 @@
+{
+  "name": "medjourney-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MedJourney product code: one TypeScript monolith (ADR-001). Zero dependencies until WP-12.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node scripts/run-tests.ts",
+    "check": "sh scripts/check.sh"
+  }
+}

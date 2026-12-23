@@ -1,0 +1,55 @@
+// Repository policy as tests (WP-01): zero dependencies, npm install policy,
+// ignore rules, Node version and executable hooks. WP-12 changes the dependency
+// test when the founder allows the registry (FA-9); nothing else should.
+
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { repoRoot } from './lib/repo.ts';
+
+const read = (rel: string): string => readFileSync(join(repoRoot, rel), 'utf8');
+const activeLines = (text: string): string[] =>
+  text.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
+
+test('package.json: private ES module, Node 26+, test and check scripts', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.type, 'module');
+  assert.equal(pkg.private, true);
+  assert.equal(pkg.engines?.node, '>=26');
+  assert.equal(pkg.scripts?.test, 'node scripts/run-tests.ts');
+  assert.equal(pkg.scripts?.check, 'sh scripts/check.sh');
+});
+
+test('package.json: zero dependencies until WP-12 (F-20; 05-build-plan.md §2)', () => {
+  const pkg = JSON.parse(read('package.json'));
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundleDependencies', 'bundledDependencies']) {
+    assert.equal(pkg[field], undefined, `${field} must not exist before WP-12`);
+  }
+});
+
+test('.npmrc: install scripts off, exact versions, strict engines', () => {
+  const lines = activeLines(read('.npmrc'));
+  for (const setting of ['ignore-scripts=true', 'save-exact=true', 'engine-strict=true']) {
+    assert.ok(lines.includes(setting), setting);
+  }
+});
+
+test('.nvmrc pins Node 26', () => {
+  assert.equal(read('.nvmrc').trim(), '26');
+});
+
+test('.gitignore covers installs, environment files, keys, worktrees and logs', () => {
+  const lines = activeLines(read('.gitignore'));
+  for (const entry of ['node_modules/', '.env', '.env.*', '!.env.example', '.worktrees/', 'coverage/', '*.log', '.DS_Store', '*.pem', '*.key']) {
+    assert.ok(lines.includes(entry), entry);
+  }
+});
+
+test('hooks and the gate are executable shell scripts', () => {
+  for (const rel of ['scripts/hooks/pre-commit', 'scripts/hooks/commit-msg', 'scripts/hooks/pre-merge-commit']) {
+    assert.ok((statSync(join(repoRoot, rel)).mode & 0o111) !== 0, `${rel} must be executable`);
+    assert.ok(read(rel).startsWith('#!/bin/sh\n'), `${rel} must start with #!/bin/sh`);
+  }
+  assert.ok(read('scripts/check.sh').startsWith('#!/bin/sh\n'));
+});

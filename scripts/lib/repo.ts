@@ -1,0 +1,58 @@
+// Repository layout facts shared by the gate scripts (WP-01).
+// Every walk and the test run use these lists, so `.worktrees/` is never scanned.
+
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Folders that hold code and tests. `node --test` gets one glob per root. */
+export const CODE_ROOTS = ['src', 'scripts', 'evals', 'db', 'fixtures'] as const;
+
+/** Folders that are never walked: VCS data, installs, worktrees, build and coverage output. */
+export const SKIP_DIRS: ReadonlySet<string> = new Set([
+  '.git',
+  'node_modules',
+  '.worktrees',
+  'coverage',
+  'dist',
+  '.next',
+]);
+
+/**
+ * Reserved for Playwright (WP-18). Its `.ts` files need packages, so the
+ * erasable-syntax import check skips this folder until the registry opens.
+ */
+export const RESERVED_TS_DIRS = ['tests/e2e'] as const;
+
+/** Absolute path of the repository root (or of the pre-commit snapshot root). */
+export const repoRoot: string = join(import.meta.dirname, '..', '..');
+
+/** True if `rel` (POSIX, repo-relative) is inside one of `dirs`. */
+export function isUnder(rel: string, dirs: readonly string[]): boolean {
+  return dirs.some((d) => rel === d || rel.startsWith(d + '/'));
+}
+
+/** Test code: `*.test.ts` files and anything in a `test-support/` folder. */
+export function isTestCode(rel: string): boolean {
+  return rel.endsWith('.test.ts') || rel.split('/').includes('test-support');
+}
+
+/**
+ * Every file below `base` as sorted, repo-relative POSIX paths.
+ * Skips SKIP_DIRS and does not follow symbolic links.
+ */
+export function walkFiles(base: string, sub = ''): string[] {
+  const out: string[] = [];
+  const entries = readdirSync(join(base, sub), { withFileTypes: true });
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const entry of entries) {
+    const rel = sub === '' ? entry.name : `${sub}/${entry.name}`;
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      out.push(...walkFiles(base, rel));
+    } else if (entry.isFile()) {
+      out.push(rel);
+    }
+  }
+  return out;
+}

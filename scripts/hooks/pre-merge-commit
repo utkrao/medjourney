@@ -1,0 +1,4 @@
+#!/bin/sh
+# `git merge` runs this hook instead of pre-commit (C-16: the CEO merges with --no-ff).
+# The merge result passes the same gate as any commit.
+exec "$(dirname "$0")/pre-commit"

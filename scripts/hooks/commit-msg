@@ -1,0 +1,5 @@
+#!/bin/sh
+# MedJourney commit-msg gate (WP-01; handbook §4): the last non-empty line must be
+#   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+# Git runs hooks from the top of the work tree, so the relative paths resolve.
+exec node scripts/check-commit-msg.ts "$1"
