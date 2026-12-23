@@ -7,6 +7,7 @@ import { describe, test } from 'node:test';
 import type { CandidateSet } from '../contracts/types/candidate-set.ts';
 import type { RuleTestVectors } from '../contracts/types/rule-test-vectors.ts';
 import { clone, readContract } from '../test-support/contracts.ts';
+import { EVALS_SKIP, readEval } from '../test-support/planner-evals.ts';
 import {
   costOption,
   CostInputError,
@@ -187,6 +188,38 @@ describe('E20: Wave-4 resident books own flights (C-06 C2; scenario E20, coverag
 
 describe('E125: chosen hospital T06 as PATIENT_CHOICE (scenario E125, coverage.md A13, T-013 R1.9)', () => {
   const cost = costOption({ option: e125Option(), candidateSet: E125_CANDIDATE_SET, planCurrency: 'USD', displayCurrency: 'BDT', computedAt: COMPUTED_AT });
+
+  test('A-9: the transcription differs from cs_ccu_tkr_bd_pref4 only where eval-fixtures.ts says (no amount)', { skip: EVALS_SKIP }, () => {
+    const fixture = readEval('fixtures/cs_ccu_tkr_bd_pref4.json') as CandidateSet;
+    const diffs = new Set<string>();
+    for (const [collection, records] of Object.entries(fixture)) {
+      if (!Array.isArray(records)) continue;
+      const ours = (E125_CANDIDATE_SET as unknown as Record<string, { id: string }[]>)[collection] ?? [];
+      for (const r of records as { id: string }[]) {
+        const mine = ours.find((x) => x.id === r.id) as Record<string, unknown> | undefined;
+        if (mine === undefined) {
+          diffs.add(`${collection}: ${r.id} missing`);
+          continue;
+        }
+        for (const field of new Set([...Object.keys(r), ...Object.keys(mine)])) {
+          if (JSON.stringify((r as Record<string, unknown>)[field]) !== JSON.stringify(mine[field])) diffs.add(`${collection}.${field}${collection === 'flight_estimates' ? ` (${r.id})` : ''}`);
+        }
+      }
+    }
+    assert.deepEqual([...diffs].sort(), [
+      'flight_estimates.fetched_at (fare_DAC_CCU_out_SYN)',
+      'flight_estimates.offer_ref (fare_CCU_DAC_ret_SYN)',
+      'flight_estimates.offer_ref (fare_DAC_CCU_out_SYN)',
+      'flight_estimates.source_ref (fare_CCU_DAC_ret_SYN)',
+      'flight_estimates.source_ref (fare_DAC_CCU_out_SYN)',
+      'flight_estimates.window_end (fare_CCU_DAC_ret_SYN)',
+      'flight_estimates.window_end (fare_DAC_CCU_out_SYN)',
+      'stays.distances',
+    ]);
+    const out = fixture.flight_estimates.find((f) => f.id === 'fare_DAC_CCU_out_SYN') as CandidateSet['flight_estimates'][number];
+    const mine = E125_CANDIDATE_SET.flight_estimates.find((f) => f.id === out.id) as CandidateSet['flight_estimates'][number];
+    assert.equal(fareValidUntil(out.fetched_at, out.ttl_seconds), fareValidUntil(mine.fetched_at, mine.ttl_seconds), 'the +1 s keeps the valid_until date');
+  });
 
   test('excl US$1,530-2,210 and incl US$5,430-7,610', () => {
     assert.deepEqual(cost.totals.excl_hospital, usd(153000, 221000));

@@ -105,8 +105,12 @@ export function e20Option(): OptionSetsOptionSet {
 // ---------------------------------------------------------------------------------
 // E125: the E01 candidate set plus hosp_ccu_T06 (cs_ccu_tkr_bd_pref4). T06's protocol
 // durations equal T03's, so its quantities are option C's; its rank-1 stay is stay_ccu_T03.
-// pref4's other records equal E01's for every amount the cost engine reads; only its two
-// fares differ, in source_ref and window_end (not in price), so E01's fares are kept.
+// pref4's other records equal E01's for every amount the cost engine reads, so E01's fares
+// and stays are kept. pref4 differs from E01 (QA A-9, review X-5; cost.test.ts pins the list):
+// - both fares: source_ref, offer_ref and window_end; the outbound fare also in fetched_at
+//   (04:29:11 vs 04:29:10, the same valid_until date). Prices and ttl_seconds are equal;
+// - all four stays: their distance lists gain a hosp_ccu_T06 entry (the engine reads no
+//   distance).
 
 export const E125_CANDIDATE_SET: CandidateSet = (() => {
   const cs = clone(E01_CANDIDATE_SET);
