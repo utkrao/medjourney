@@ -4,7 +4,7 @@ The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only
 
 The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.3/` (WP-02).
 
-**No secrets in this repository, ever.** Configuration names are listed in [docs/configuration.md](docs/configuration.md). Real values are set by the founder outside the repository. Synthetic data only.
+**No secrets in this repository, ever.** Configuration names are listed in [docs/configuration.md](docs/configuration.md) and templated, with placeholders only, in [env.example](env.example) (F-21). Real values are set by the founder outside the repository. Synthetic data only.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 |---|---|
 | `sh scripts/check.sh` (or `npm run check`) | The full local gate, as below. Network-free. |
 | `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
-| `git config core.hooksPath scripts/hooks` | Turns on the hooks (once per clone; see [docs/git-workflow.md](docs/git-workflow.md)). |
+| `git -c core.hooksPath=scripts/hooks commit …` (and `merge`) | Runs the hooks for that command (F-22). The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
 
@@ -28,8 +28,8 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 | Step | Script | Rule |
 |---|---|---|
 | Node 26 or later | `check.sh` | Type stripping on |
-| Hooks switched on | `check.sh` | `core.hooksPath` = `scripts/hooks` (skipped in the pre-commit snapshot) |
-| Secret scan | `scripts/scan-secrets.ts` | No `.env*` files (only a file named exactly `.env.example`), no key or certificate files, no key-like strings (Anthropic, AWS, private-key blocks, GitHub, Slack, Stripe, Razorpay, Google, npm, passwords in URLs, `NAME_KEY=value`). Rules: `scripts/lib/secret-scan.ts` |
+| Hooks ready | `check.sh` | `scripts/hooks/` hooks exist and are executable, and `.git/config` sets no other `core.hooksPath` (F-22; skipped in the pre-commit snapshot) |
+| Secret scan | `scripts/scan-secrets.ts` | No `.env*` files (only a file named exactly `.env.example`; the settings template is `env.example`, F-21), no key or certificate files, no key-like strings (Anthropic, AWS, private-key blocks, GitHub, Slack, Stripe, Razorpay, Google, npm, passwords in URLs, `NAME_KEY=value`). Rules: `scripts/lib/secret-scan.ts` |
 | Import boundary and purity | `scripts/check-imports.ts` | `src/core` imports only `node:*` and other `src/core` files. Runtime core code (not tests) uses only non-I/O built-ins and never reads the clock, the environment or the network. Rules: `scripts/lib/import-boundary.ts` |
 | Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
@@ -42,7 +42,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 
 ```
 app/
-├─ README.md  package.json  .gitignore  .npmrc  .nvmrc
+├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
 ├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md
 ├─ contracts/v1.3/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02); never edited here
 ├─ src/

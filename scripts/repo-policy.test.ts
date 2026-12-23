@@ -41,7 +41,7 @@ test('.nvmrc pins Node 26', () => {
 
 test('.gitignore covers installs, environment files, keys, worktrees and logs', () => {
   const lines = activeLines(read('.gitignore'));
-  for (const entry of ['node_modules/', '.env', '.env.*', '!.env.example', '.worktrees/', 'coverage/', '*.log', '.DS_Store', '*.pem', '*.key']) {
+  for (const entry of ['node_modules/', '.env', '.env.*', '!.env.example', '.worktrees/', '.claude/', 'coverage/', '*.log', '.DS_Store', '*.pem', '*.key']) {
     assert.ok(lines.includes(entry), entry);
   }
 });
@@ -52,4 +52,14 @@ test('hooks and the gate are executable shell scripts', () => {
     assert.ok(read(rel).startsWith('#!/bin/sh\n'), `${rel} must start with #!/bin/sh`);
   }
   assert.ok(read('scripts/check.sh').startsWith('#!/bin/sh\n'));
+});
+
+test('env.example (F-21): names and <placeholders> only, the same names as docs/configuration.md', () => {
+  const lines = activeLines(read('env.example'));
+  assert.ok(lines.length > 0);
+  for (const line of lines) assert.match(line, /^[A-Z][A-Z0-9_]*=<[a-z0-9-]+>$/, `not NAME=<placeholder>: ${line}`);
+  const template = lines.map((l) => l.slice(0, l.indexOf('=')));
+  const section = read('docs/configuration.md').split('## Variables the app will need')[1]?.split('\n## ')[0] ?? '';
+  const documented = [...section.matchAll(/^\| `([A-Z][A-Z0-9_]*)` \|/gm)].map((m) => m[1]);
+  assert.deepEqual(template, documented);
 });

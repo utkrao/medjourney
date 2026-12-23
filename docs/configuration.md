@@ -1,14 +1,16 @@
 # Configuration
 
-**For:** engineering agents and the founder. *WP-01, 23 Dec 2026.*
+**For:** engineering agents and the founder. *WP-01, 23 Dec 2026; F-21 adopted 24 Dec 2026.*
 
 **No values in this repository.** Real values are the founder's. They are set in the founder's environment, outside the repository, and are never written to a file here, printed or logged (handbook §4; `Sprint-1/engineering/01-security-baseline.md` Part A). `.gitignore` excludes `.env` and `.env.*`, and the pre-commit hook blocks them.
 
-## `.env.example`: pending a founder decision
+## `env.example`: the settings template (F-21)
 
-Handbook §4 and `03-lifting-F-04.md` §2 expect a committed `.env.example` with names only. **It does not exist yet.** The agent sandbox denies reading `**/.env.*`, so git can't add the file from inside the sandbox (Sprint-2 plan §6, §10). This page is the record of names until the founder decides. Nothing has been created under another name to get round the rule.
+The template is [`env.example`](../env.example), with **no leading dot**: the agent sandbox denies reading `**/.env.*`, so the file the handbook calls `.env.example` is named `env.example` here (founder decision F-21; the sandbox is not loosened). It holds every name in the table below with a `<placeholder>`, never a value.
 
-Note for that decision: the secret scan in `scripts/check.sh` reads the contents of every tracked file. If `.env.example` is committed while the sandbox still denies reading it, the scan reports "cannot read" and the gate fails for agents. So whichever way the file is added, agents also need read access to that one path, or the founder accepts that agents can't vouch for it.
+- Copy it outside the repository (or into a gitignored `.env`) and fill in real values there. `.gitignore` and the pre-commit hook keep `.env` and `.env.*` out of git; that path rule is unchanged.
+- **Keep it in step with this page:** a work package that adds or renames a variable updates the table below and `env.example` in the same commit. `scripts/repo-policy.test.ts` fails if the two name lists differ or a line is not `NAME=<placeholder>`.
+- The secret scan reads `env.example` like every other tracked file.
 
 ## Variables the app will need
 
