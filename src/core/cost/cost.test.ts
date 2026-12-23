@@ -62,6 +62,37 @@ describe('UNKNOWN hospital price stays UNKNOWN ("Awaiting quote"), never estimat
     assert.equal(item(run({ option: other }), 'hospital_treatment').excluded, 'HOSPITAL_PRICE_UNKNOWN');
   });
 
+  test('A-2 (C-28): an expired or non-ACTIVE package is UNKNOWN and excluded (HOSPITAL_PRICE_UNKNOWN), never priced', () => {
+    const expired = clone(E01_CANDIDATE_SET);
+    const pkg = expired.hospital_packages.find((p) => p.id === 'pkg_hosp_ccu_T01_tkr_2027q3');
+    assert.ok(pkg);
+    pkg.valid_until = '2027-06-30'; // as_of is 2027-07-01
+    const inactive = clone(E01_CANDIDATE_SET);
+    (inactive.hospital_packages.find((p) => p.id === pkg.id) as typeof pkg).status = 'EXPIRED';
+    for (const cs of [expired, inactive]) {
+      const c = run({ candidateSet: cs });
+      const h = item(c, 'hospital_treatment');
+      assert.equal(h.cost, null, 'never priced');
+      assert.equal(h.confidence, 'UNKNOWN');
+      assert.equal(h.excluded, 'HOSPITAL_PRICE_UNKNOWN');
+      assert.deepEqual(c.totals.excluded_item_ids, ['it_A_hospital_treatment']);
+      assert.equal(c.totals.incl_indicative_hospital, null);
+      assert.deepEqual(c.totals.excl_hospital, usd(162000, 249000), 'excl unchanged (E09)');
+      assert.deepEqual(c.cost_assumptions, ['HOSPITAL_PRICE_UNKNOWN']);
+    }
+    // valid_until on as_of itself is still valid; a package with no end date is valid.
+    const lastDay = clone(E01_CANDIDATE_SET);
+    (lastDay.hospital_packages.find((p) => p.id === pkg.id) as typeof pkg).valid_until = '2027-07-01';
+    assert.equal(item(run({ candidateSet: lastDay }), 'hospital_treatment').cost?.low_minor, 380000);
+  });
+
+  test('A-2: a hospital package priced at any confidence but the hospital\'s own (G-6) is refused loudly', () => {
+    const cs = clone(E01_CANDIDATE_SET);
+    const pkg = cs.hospital_packages.find((p) => p.id === 'pkg_hosp_ccu_T01_tkr_2027q3') as CandidateSet['hospital_packages'][number];
+    (pkg as { confidence: string }).confidence = 'PLATFORM_ESTIMATE';
+    assert.throws(() => run({ candidateSet: cs }), CostInputError);
+  });
+
   test('a logistics-only option (no hospital): hospital line excluded, no HOSPITAL_PRICE_UNKNOWN assumption', () => {
     const logistics = patchItems(e01Option('opt_A'), { hospital_treatment: { provider_ref: null, source_record_ids: [] } });
     const c = run({ option: logistics });

@@ -13,7 +13,9 @@
 //   pay_to_hospital_direct = the hospital line; incl = excl + hospital. Both null when the
 //   hospital price is UNKNOWN.
 // - Excluded from every total and from the contingency base, listed in excluded_item_ids:
-//   an UNKNOWN hospital price (G-6: never estimated; "Awaiting quote"); a missing visa fee
+//   an UNKNOWN hospital price (G-6: never estimated; "Awaiting quote"), which includes a
+//   package that is not ACTIVE or whose valid_until is before the candidate set's as_of
+//   (C-28, review A-2: never priced, even if retrieval let it through); a missing visa fee
 //   (C-06 C1); user-arranged (Wave-4) flights, summed in user_arranged (C-06 C2); and a
 //   slot with no candidate (NONE_AVAILABLE, e.g. E15), which has no price to show.
 // - Confidence roll-up (deviation 12): the weakest non-excluded item, contingency left out.
@@ -42,7 +44,7 @@ import {
 } from '../contracts/types/common.ts';
 import type { OptionSetsItem, OptionSetsOptionSet } from '../contracts/types/option-sets.ts';
 import type { RenderedPlanCost, RenderedPlanTotals } from '../contracts/types/rendered-plan.ts';
-import { addDays, isIsoDateTime, minIsoDate } from '../dates/dates.ts';
+import { addDays, compareIsoDates, isIsoDateTime, minIsoDate } from '../dates/dates.ts';
 import {
   convertMinor,
   convertRangeOutward,
@@ -187,6 +189,8 @@ const CARE_SERVICES: Readonly<Partial<Record<ItemKey, CandidateSetRateCard['serv
   care_nursing: 'NURSING_VISIT',
 };
 const STAY_SERVICES: readonly CandidateSetRateCard['service'][] = ['ROOM_DOUBLE_NIGHT', 'ROOM_ACCESSIBLE_NIGHT', 'ROOM_SINGLE_NIGHT'];
+/** G-6: the only confidences a hospital price may carry. */
+const HOSPITAL_PRICE_CONFIDENCES: readonly Confidence[] = ['PROVIDER_QUOTED', 'PROVIDER_INDICATIVE'];
 
 // ---------------------------------------------------------------------------------
 // costOption
@@ -262,6 +266,10 @@ export function costOption(input: CostInput): OptionCost {
       case 'HOSPITAL_TREATMENT': {
         const pkg = item.provider_ref === null ? undefined : record(cs.hospital_packages, item, (p) => p.hospital_id === item.provider_ref);
         if (pkg === undefined) return 'HOSPITAL_PRICE_UNKNOWN';
+        // C-28 (review A-2): an expired or non-ACTIVE package is never priced, even if retrieval let it through.
+        if (pkg.status !== 'ACTIVE' || (pkg.valid_until !== null && compareIsoDates(pkg.valid_until, cs.as_of) < 0)) return 'HOSPITAL_PRICE_UNKNOWN';
+        // G-6: a hospital price is the hospital's own statement; any other confidence is an estimate (the schema allows PROVIDER_INDICATIVE only).
+        if (!HOSPITAL_PRICE_CONFIDENCES.includes(pkg.confidence)) throw new CostInputError(`${item.item_id}: package ${pkg.id} has confidence ${pkg.confidence}; a hospital price is PROVIDER_QUOTED or PROVIDER_INDICATIVE only (G-6)`);
         const sum = inPlanCurrency(item.item_id, [{ low: pkg.low_minor, high: pkg.high_minor, currency: pkg.currency }]);
         return {
           raw: sum, fxRateId: sum.fxRateId, confidence: pkg.confidence,
