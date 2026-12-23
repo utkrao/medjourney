@@ -1,0 +1,162 @@
+// Provider-agnostic LLM interface for the planner (WP-10; Engine Spec v1 §11; spike runbook
+// §1 S1–S3, S10–S12, S15).
+//
+// Three routes, one interface: compose (structured PlanComposition), chat (text plus strict
+// tool calls) and regenerate (structured RegenerateItem). The pipeline talks to
+// `PlannerLlm` only. Underneath, a `LlmTransport` moves one request and returns one raw,
+// API-shaped response: the record/replay transport (replay.ts) now, the Anthropic adapter
+// (WP-13) after the registry and FA-10. Nothing here opens a socket, reads a key or reads
+// the environment.
+//
+// Field names of the raw response follow the Messages API as runbook §1 records them
+// (checked 23 Dec 2026): `stop_reason`, `stop_details` {type, category, explanation} on a
+// refusal (S10), the answering model in `model` and a `fallback_message` entry in
+// `usage.iterations` when server-side fallback answered (S11). WP-13 re-checks them against
+// the live API [VERIFY]; only `client.ts` reads them.
+
+/** The three planner routes (Engine Spec §11). */
+export type LlmRoute = 'compose' | 'chat' | 'regenerate';
+
+/** `output_config.effort` levels (runbook S3). */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+/** What a route sends: model, effort and the versions recorded in RenderedPlan.generated_by and ai_traces. */
+export type RouteConfig = {
+  model: string;
+  effort: Effort;
+  /** prompt_id inside prompts/*.txt (contracts v1.3). */
+  prompt_version: string;
+  /** The structured-output schema the route sends, or null (chat: strict tools instead). */
+  schema_version: string | null;
+};
+
+/**
+ * Route defaults: ADR-004 model (F-18: Opus 5.5 for the spike), runbook S3 efforts (always
+ * set explicitly; compose medium, chat and regenerate low), prompt IDs of contracts v1.3.
+ */
+export const DEFAULT_ROUTES: Readonly<Record<LlmRoute, RouteConfig>> = Object.freeze({
+  compose: { model: 'claude-opus-5-5', effort: 'medium', prompt_version: 'compose.v1.3', schema_version: 'PlanComposition.v1 (contracts v1.3)' },
+  chat: { model: 'claude-opus-5-5', effort: 'low', prompt_version: 'chat-refine.v1.2', schema_version: null },
+  regenerate: { model: 'claude-opus-5-5', effort: 'low', prompt_version: 'regenerate-item.v1.3', schema_version: 'RegenerateItem.v1 (contracts v1.3)' },
+});
+
+/** A content block of a raw response. Only `text` and `tool_use` are read; others (e.g. `fallback`) are kept for the trace. */
+export type RawContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'tool_use'; id: string; name: string; input: unknown }
+  | { type: string; [key: string]: unknown };
+
+/** One entry of `usage.iterations` (S11: a `fallback_message` entry marks a fallback answer). */
+export type RawIteration = { type: string; model?: string; [key: string]: unknown };
+
+/** A raw, API-shaped response, as the transport returns it (and as recordings store it). */
+export type RawResponse = {
+  id?: string;
+  type?: string;
+  role?: string;
+  /** The model that answered (S11: the fallback model when server-side fallback answered). */
+  model: string;
+  content: RawContentBlock[];
+  stop_reason: string;
+  /** S10: present on a refusal. */
+  stop_details?: { type?: string; category?: string | null; explanation?: string | null } | null;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+    iterations?: RawIteration[];
+  };
+};
+
+/** What the client hands a transport: one call on one route. Provider-agnostic: the adapter builds the API body from it. */
+export type TransportRequest = {
+  route: LlmRoute;
+  model: string;
+  effort: Effort;
+  prompt_version: string;
+  schema_version: string | null;
+  /** 1 for the first call, 2–3 for the compose retries. */
+  attempt: number;
+  /** Run language (request.language). */
+  language: 'en' | 'bn';
+  /** The route's data: the compose ModelView, the chat P3 view and turn, or the regenerate context. Projections only (README §4). */
+  input: unknown;
+  /** Block R for a retry, sent as a mid-conversation system message (S15); null on a first call. */
+  retry_message: string | null;
+};
+
+/** Moves one request to a model provider (or a recording) and returns its raw response. */
+export type LlmTransport = {
+  send(request: TransportRequest): Promise<RawResponse>;
+};
+
+export type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number };
+
+/** A tool call from the chat route (strict tools, chat-tools.v1.json). */
+export type ToolCall = { id: string; name: string; input: unknown };
+
+/** The normalised result of one call. The pipeline and the validator read only this. */
+export type LlmResult = {
+  route: LlmRoute;
+  attempt: number;
+  stop_reason: string;
+  /**
+   * The structured output as JSON text (compose, regenerate), only when stop_reason is
+   * `end_turn`; otherwise null: nothing is read from a refusal or a cut-off answer (S10).
+   */
+  output: string | null;
+  /** Chat: the reply text when stop_reason is `end_turn` or `tool_use`; else null. */
+  text: string | null;
+  /** Chat: tool calls, only when the answer is not a refusal. */
+  tool_calls: ToolCall[];
+  /** The model the route asked for. */
+  requested_model: string;
+  /** The model that answered (RenderedPlan generated_by.answered_by_model). */
+  answered_by_model: string;
+  /** Set when server-side fallback answered (S11): a `fallback_message` iteration or a `fallback` block. */
+  fallback: { from_model: string; to_model: string } | null;
+  /** Set on a refusal (S10): the category goes to ai_traces; the explanation is never shown. */
+  refusal: { category: string | null; explanation: string | null } | null;
+  effort: Effort;
+  prompt_version: string;
+  schema_version: string | null;
+  usage: Usage;
+  response_id: string | null;
+};
+
+/** The planner's model interface (WP-10). */
+export type PlannerLlm = {
+  compose(request: ComposeRequest): Promise<LlmResult>;
+  chat(request: ChatRequest): Promise<LlmResult>;
+  regenerate(request: RegenerateRequest): Promise<LlmResult>;
+};
+
+export type ComposeRequest = {
+  /** The compose ModelView (P0–P2, placeholders, assumption codes), already checked by WP-06. */
+  view: unknown;
+  language: 'en' | 'bn';
+  /** 1–3. */
+  attempt: number;
+  /** Block R from the previous attempt's failures, for attempts 2 and 3. */
+  retry_message: string | null;
+};
+
+export type ChatRequest = {
+  /** P3 plan summary (ModelView P3). */
+  view: unknown;
+  /** The user's turn, redacted and screened by WP-06 (only `text_redacted` is ever sent). */
+  text_redacted: string;
+  language: 'en' | 'bn';
+};
+
+export type RegenerateRequest = {
+  /** The regenerate route's data block (option, slot, new top 3, locked items). */
+  context: unknown;
+  language: 'en' | 'bn';
+};
+
+/** A transport could not answer (no recording left, a provider error, a timeout). The pipeline falls back to a coordinator. */
+export class LlmTransportError extends Error {
+  override name = 'LlmTransportError';
+}

@@ -1,0 +1,113 @@
+// The planner's LLM client (WP-10): one `PlannerLlm` over any `LlmTransport`.
+//
+// It builds the provider-agnostic request for each route (model, effort and versions from
+// the route config) and turns the raw response into an `LlmResult`:
+// - S10: `stop_reason` is read first. Only `end_turn` lets the client read the structured
+//   output (compose, regenerate); chat also reads text and tool calls on `tool_use`. A
+//   refusal returns nothing from `content`, even if a partial answer is there, and keeps
+//   `stop_details.category` for the trace. `max_tokens` and any other reason return no
+//   output, so V0 reports MAX_TOKENS or PARSE.
+// - S11: the answering model is `model`. A `fallback_message` entry in `usage.iterations`,
+//   or a `fallback` content block, marks a server-side fallback answer. Whether a fallback
+//   answer may serve users is the pipeline's call (runbook step 9: not until that model
+//   passes the eval hard gates).
+// No network, no SDK, no key, no environment read.
+
+import {
+  DEFAULT_ROUTES,
+  type ChatRequest,
+  type ComposeRequest,
+  type LlmResult,
+  type LlmRoute,
+  type LlmTransport,
+  type PlannerLlm,
+  type RawResponse,
+  type RegenerateRequest,
+  type RouteConfig,
+  type ToolCall,
+  type TransportRequest,
+  type Usage,
+} from './types.ts';
+
+function count(v: unknown): number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0;
+}
+
+function usageOf(raw: RawResponse): Usage {
+  const u = raw.usage ?? {};
+  return {
+    input_tokens: count(u.input_tokens),
+    output_tokens: count(u.output_tokens),
+    cache_read_input_tokens: count(u.cache_read_input_tokens),
+    cache_creation_input_tokens: count(u.cache_creation_input_tokens),
+  };
+}
+
+function textOf(raw: RawResponse): string {
+  return raw.content
+    .filter((b): b is { type: 'text'; text: string } => b.type === 'text' && typeof (b as { text?: unknown }).text === 'string')
+    .map((b) => b.text)
+    .join('');
+}
+
+function toolCallsOf(raw: RawResponse): ToolCall[] {
+  return raw.content
+    .filter((b) => b.type === 'tool_use')
+    .map((b) => {
+      const t = b as { id?: unknown; name?: unknown; input?: unknown };
+      return { id: typeof t.id === 'string' ? t.id : '', name: typeof t.name === 'string' ? t.name : '', input: t.input };
+    });
+}
+
+/** True when server-side fallback answered (S11). */
+export function isFallbackAnswer(raw: RawResponse): boolean {
+  const iterations = raw.usage?.iterations ?? [];
+  return iterations.some((i) => i.type === 'fallback_message') || raw.content.some((b) => b.type === 'fallback');
+}
+
+/** Normalises one raw response for the route that asked for it. Pure. */
+export function normaliseResponse(raw: RawResponse, request: TransportRequest): LlmResult {
+  if (raw === null || typeof raw !== 'object' || !Array.isArray(raw.content) || typeof raw.stop_reason !== 'string' || typeof raw.model !== 'string') {
+    throw new TypeError('LLM response: expected an object with model, content[] and stop_reason');
+  }
+  const stop = raw.stop_reason;
+  const refused = stop === 'refusal';
+  const structured = request.route !== 'chat';
+  const fallback = isFallbackAnswer(raw) ? { from_model: request.model, to_model: raw.model } : null;
+  return {
+    route: request.route,
+    attempt: request.attempt,
+    stop_reason: stop,
+    output: structured && stop === 'end_turn' ? textOf(raw) : null,
+    text: !structured && (stop === 'end_turn' || stop === 'tool_use') ? textOf(raw) : null,
+    tool_calls: !structured && !refused ? toolCallsOf(raw) : [],
+    requested_model: request.model,
+    answered_by_model: raw.model,
+    fallback,
+    refusal: refused ? { category: raw.stop_details?.category ?? null, explanation: raw.stop_details?.explanation ?? null } : null,
+    effort: request.effort,
+    prompt_version: request.prompt_version,
+    schema_version: request.schema_version,
+    usage: usageOf(raw),
+    response_id: typeof raw.id === 'string' ? raw.id : null,
+  };
+}
+
+export type PlannerLlmOptions = { routes?: Partial<Record<LlmRoute, RouteConfig>> };
+
+/** The planner's model interface over a transport (replay now; the Anthropic adapter in WP-13). */
+export function createPlannerLlm(transport: LlmTransport, options: PlannerLlmOptions = {}): PlannerLlm {
+  const routes: Record<LlmRoute, RouteConfig> = { ...DEFAULT_ROUTES, ...options.routes };
+  const call = async (route: LlmRoute, attempt: number, language: 'en' | 'bn', input: unknown, retry: string | null): Promise<LlmResult> => {
+    if (!Number.isSafeInteger(attempt) || attempt < 1 || attempt > 3) throw new RangeError(`attempt must be 1-3 (one call and at most two retries), got ${attempt}`);
+    if ((attempt === 1) !== (retry === null)) throw new RangeError('a retry (attempt 2-3) carries block R; a first call carries none');
+    const c = routes[route];
+    const request: TransportRequest = { route, model: c.model, effort: c.effort, prompt_version: c.prompt_version, schema_version: c.schema_version, attempt, language, input, retry_message: retry };
+    return normaliseResponse(await transport.send(request), request);
+  };
+  return {
+    compose: (r: ComposeRequest) => call('compose', r.attempt, r.language, r.view, r.retry_message),
+    chat: (r: ChatRequest) => call('chat', 1, r.language, { view: r.view, text_redacted: r.text_redacted }, null),
+    regenerate: (r: RegenerateRequest) => call('regenerate', 1, r.language, r.context, null),
+  };
+}
