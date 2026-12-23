@@ -56,12 +56,12 @@ else
 fi
 step "import boundary and purity (src/core)" node scripts/check-imports.ts
 step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
+step "contract manifest (contracts/v1.3 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
+step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic flags, real hospital names)" node scripts/check-synthetic.ts
 
 # Slots for checks that arrive with later packages. Each becomes a real step
 # above when its package lands. Never delete a step to make the gate pass.
 echo
-echo "slot (WP-02): contract manifest check, contracts/v1.3 vs MANIFEST.json and Sprint-1/planner: not built yet"
-echo "slot (WP-02): synthetic-data check, scripts/check-synthetic.ts: not built yet"
 echo "slot (WP-09): eval harness on frozen fixtures: not built yet"
 
 if [ -n "$failed" ]; then

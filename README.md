@@ -34,7 +34,8 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 | Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
 | Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
-| *Slot (WP-02)* | `scripts/check-manifest.ts`, `scripts/check-synthetic.ts` | Contracts copy matches its SHA-256 manifest and `Sprint-1/planner`; synthetic-data rule |
+| Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.3/` matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
+| Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
 | *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
 
 ## Layout
@@ -61,7 +62,8 @@ app/
 
 - **Erasable TypeScript only:** no `enum`, no `namespace` with values, no parameter properties. Use `as const` objects and union types. Use `import type` for type-only imports.
 - **Modules are import-safe.** A CLI runs its main only under `if (import.meta.main)`, because the erasable-syntax check imports every module.
-- **Contracts are frozen copies.** A spec change goes to `Sprint-1/planner/` first, with a version bump, then gets re-copied.
+- **Contracts are frozen copies.** A spec change goes to `Sprint-1/planner/` first, with a version bump, then is copied into a new `contracts/<version>/` folder with `node scripts/check-manifest.ts --copy` (after `CONTRACTS_VERSION` in `scripts/lib/manifest.ts` is bumped). The tool refuses to refresh a folder that already has a manifest.
+- **Validate contract data with the checker.** `createChecker(schemas)` in `src/core/contracts/` takes the parsed schema files (the core does no I/O) and returns errors with JSON Pointer paths. It supports exactly the keywords the v1.3 schemas use and throws on any other.
 - **Tests ship with the code.** `sh scripts/check.sh` is green before every commit.
 - **Commits:** small, with the attribution trailer last. See [docs/git-workflow.md](docs/git-workflow.md). Never `--no-verify`.
 - **Dependencies:** none until WP-12. See [docs/dependencies.md](docs/dependencies.md).
