@@ -173,6 +173,26 @@ describe('synthetic identities and provenance', () => {
     });
   });
 
+  test('partners and rate cards: placeholder IDs and names, contacts dropped, rates in minor units, unknown partner refused', () => {
+    const out = run({
+      'partners.csv': 'id,type,hub_code,name,licence_ref,languages,accessibility,contact_name,contact_phone,contact_email,verification_status,verified_at,notes\nsp1,STAY,CCU,Quillmark Stays,LIC-9,bn|en,step_free|grab_rails,A. Person,,a@example.invalid,CANDIDATE,,note\nag1,TRAVEL_AGENT,,Brightford Travel,,,,,,,IN_REVIEW,,\n',
+      'rate_cards.csv': 'id,partner_id,service,unit,low,high,currency,valid_from,valid_until,source_ref,notes\nr1,sp1,ROOM_DOUBLE_NIGHT,NIGHT,45,60,USD,2027-04-01,2027-12-31,quillmark rate sheet,\nr2,sp9,DAILY_CAB,DAY,20,30,USD,,,,\nr3,sp1,ROOM_SINGLE_NIGHT,NIGHT,40,50,USD,2027-12-31,2027-04-01,,\n',
+    });
+    assert.deepEqual(out['partners.csv']?.errors, []);
+    assert.deepEqual(out['partners.csv']?.file.rows, [
+      { id: 'stay_ccu_T01', type: 'STAY', hub_code: 'CCU', name: 'Test Stay T01 (synthetic)', licence_ref: 'SYN-LIC-stay_ccu_T01', accessibility: { step_free: true, grab_rails: true }, languages: ['bn', 'en'], verification_status: 'CANDIDATE', verified_at: null, synthetic: true },
+      { id: 'agent_T01', type: 'TRAVEL_AGENT', hub_code: null, name: 'Test IATA Agent T01 (synthetic)', licence_ref: null, accessibility: {}, languages: [], verification_status: 'IN_REVIEW', verified_at: null, synthetic: true },
+    ]);
+    const rc = out['rate_cards.csv'];
+    assert.deepEqual(rc?.file.rows[0], {
+      id: 'rc_stay_ccu_T01_T01', partner_id: 'stay_ccu_T01', service: 'ROOM_DOUBLE_NIGHT', unit: 'NIGHT', low_minor: 4500, high_minor: 6000, currency: 'USD',
+      valid_from: '2027-04-01', valid_until: '2027-12-31', source_ref: 'doc_SYN_rc_stay_ccu_T01_T01', status: 'VERIFY', synthetic: true,
+    });
+    assert.deepEqual(rc?.errors, ['rate_cards.csv:3: partner_id sp9 is not in partners.csv', 'rate_cards.csv:4: valid_from 2027-12-31 is after valid_until 2027-04-01']);
+    const text = serialiseSeed(out['partners.csv']?.file as never) + serialiseSeed(rc?.file as never);
+    for (const real of ['Quillmark', 'Brightford', 'LIC-9', 'A. Person', 'a@example.invalid']) assert.ok(!text.includes(real), real);
+  });
+
   test('reference rows keep their values and provenance unchanged', () => {
     const out = run({
       'countries.csv': 'iso2,name_en,wave,wave4_no_flight_packages,default_hubs,languages,currency,visa_route_summary,source_ref,verified_at,status,notes\nBD,Bangladesh,W1,false,CCU,bn|en,BDT,E_MEDICAL,PRD-1 §4.1,2026-11-07,VERIFY,a note\n',
