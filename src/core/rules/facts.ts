@@ -12,6 +12,9 @@
 // - arrival = flight_out (else ground_travel_out) end date; departure = flight_return
 //   (else ground_travel_return) start date; first appointment = hospital_consult start
 //   (else the first_appointment anchor).
+// - D5 interpreter_needed is per option: no language of request.travellers.languages (default
+//   [request.language]) is among the option hospital's languages, or the hub's when the option
+//   has no hospital (review X-1; evals README §8). The plan-level OptionSets flag is not read.
 // - D5 visits = pre-op days + 3 (README deviation 13; evals README §9.2 C3).
 // - D5 interpreter_hours_low = the interpreter item's hours_low only when an interpreter fills
 //   it (its INTERPRETER slot is OPEN and it is not flagged NEEDS_COORDINATOR); an item kept as a
@@ -128,6 +131,13 @@ export function buildOptionRuleFacts(input: OptionFactsInput): OptionRuleFacts {
   const cab = cabId === null ? undefined : candidateSet.transfer_operators.find((x) => x.id === cabId);
   if (cabId !== null && cab === undefined) throw new RuleFactsError(`rule facts: TRANSFER pick ${cabId} is not in the candidate set`);
   const interpreterSlot = slot('INTERPRETER');
+  // D5 interpreter_needed is this option's (review X-1): no traveller language among the option
+  // hospital's languages (evals README §8), or the hub's for a logistics-only option (as the
+  // generator reads it). Read from the records, not from the plan-level OptionSets flag, so V5
+  // also catches a generator that planned no interpreter for a hospital that needs one.
+  const travellerLanguages = request.travellers.languages ?? [request.language];
+  const placeLanguages = hospital?.languages ?? candidateSet.hub?.languages ?? [];
+  const interpreterNeeded = !travellerLanguages.some((l) => placeLanguages.includes(l));
   // D5 "no item" (review X-6): an interpreter item counts only when an interpreter fills it. An item
   // whose slot has no candidate (NONE_AVAILABLE, flagged NEEDS_COORDINATOR) is a coordinator task,
   // not an interpreter, so its hours are not interpreter hours.
@@ -182,7 +192,7 @@ export function buildOptionRuleFacts(input: OptionFactsInput): OptionRuleFacts {
       processing_buffer_days: visa.processing_buffer_days,
     },
     D5: {
-      interpreter_needed: travellers.interpreter_needed,
+      interpreter_needed: interpreterNeeded,
       visits_low: preopLow + 3,
       hours_per_visit: config.interpreter_hours_per_visit,
       interpreter_hours_low: interpreterPlanned ? (interpreterItem?.quantities.hours_low ?? null) : null,

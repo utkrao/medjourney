@@ -286,6 +286,33 @@ describe('buildOptionRuleFacts edge cases', () => {
     assert.equal(by.D5?.outcome, 'PASS', '12 hours cover 4 visits at 3 hours');
   });
 
+  test('X-1: D5 reads the option\'s own interpreter need (its hospital\'s languages), not the plan-level flag', () => {
+    const d5 = (opt: OptionSetsOptionSet, sets: OptionSets, req: PlanRequest) => {
+      const facts = buildOptionRuleFacts(input(opt, { optionSets: sets, request: req }));
+      const r = runRules(facts).results.find((x) => x.rule === 'D5');
+      return { needed: facts.low.D5.interpreter_needed, outcome: r?.outcome, codes: r?.codes };
+    };
+    // Plan flag true (another option needs one), but option A's hospital speaks Bengali: N/A.
+    const flagged = clone(optionSets);
+    flagged.travellers.interpreter_needed = true;
+    assert.deepEqual(d5(option('opt_A'), flagged, clone(request)), { needed: false, outcome: 'NOT_APPLICABLE', codes: [] });
+    // Plan flag false, but no hospital speaks the traveller's language and no interpreter was planned:
+    // V5 must see the need (FLAG + coordinator), not N/A.
+    const swahili = clone(request);
+    swahili.travellers.languages = ['sw'];
+    assert.deepEqual(d5(option('opt_B'), clone(optionSets), swahili), { needed: true, outcome: 'FLAG', codes: ['INTERPRETER_MISSING', 'NEEDS_COORDINATOR'] });
+    // No traveller languages given: the request language is the traveller language.
+    const noLanguages = clone(request);
+    delete noLanguages.travellers.languages;
+    noLanguages.language = 'en';
+    assert.equal(d5(option('opt_C'), flagged, noLanguages).needed, false, 'T03 speaks en');
+    // A logistics-only option has no hospital: the hub's languages decide (bn, en, hi in CCU).
+    const logistics = option('opt_A');
+    logistics.hospital_id = null;
+    assert.equal(d5(logistics, flagged, clone(request)).needed, false);
+    assert.equal(d5(logistics, clone(optionSets), swahili).needed, true);
+  });
+
   test('X-6: an interpreter item whose slot has no candidate is no interpreter: D5 FLAG, not PASS', () => {
     // The OptionSets slot description: "NONE_AVAILABLE => item flagged NEEDS_COORDINATOR"; the
     // item schema still requires hours_low/hours_high (E46, E47, E64 expect D5 FLAG).
