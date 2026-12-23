@@ -10,7 +10,7 @@ import type { RuleTestVectors, RuleTestVectorsVector } from '../contracts/types/
 import { clone, readContract } from '../test-support/contracts.ts';
 import { FACT_KEYS, RuleFactsError } from './facts-check.ts';
 import { d10, d12, d13, d14, d15, d16, d17, d18, d19, d2, d20, d3, d5, d6, d9, RULES, visaAttendantLimitAssumption } from './rules.ts';
-import { DEFAULT_RULES_CONFIG, RULE_IDS, type RuleFacts, type RuleId } from './types.ts';
+import { DEFAULT_RULES_CONFIG, RULE_IDS, RULES_VERSION, type RuleFacts, type RuleId } from './types.ts';
 
 const file = readContract('rules/rule-test-vectors.json') as RuleTestVectors;
 const schema = readContract('schemas/RuleTestVectors.v1.json') as {
@@ -32,6 +32,10 @@ describe('rule set and config', () => {
 
   test('DEFAULT_RULES_CONFIG equals the vectors file config_defaults', () => {
     assert.deepEqual({ ...DEFAULT_RULES_CONFIG }, file.config_defaults);
+  });
+
+  test('RULES_VERSION equals the vectors file rules_version (RenderedPlan generated_by.rules_version)', () => {
+    assert.equal(RULES_VERSION, file.rules_version);
   });
 
   test('FACT_KEYS equals the schema closed list of every rule (required and optional)', () => {
