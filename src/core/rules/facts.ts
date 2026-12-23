@@ -13,6 +13,9 @@
 //   (else ground_travel_return) start date; first appointment = hospital_consult start
 //   (else the first_appointment anchor).
 // - D5 visits = pre-op days + 3 (README deviation 13; evals README §9.2 C3).
+// - D5 interpreter_hours_low = the interpreter item's hours_low only when an interpreter fills
+//   it (its INTERPRETER slot is OPEN and it is not flagged NEEDS_COORDINATOR); an item kept as a
+//   coordinator task has no interpreter, so the fact is null ("no item"; review X-6).
 // - D6 pickup airport = the hub's first airport; flight airport = the outbound fare's
 //   destination. Without an outbound flight there is no airport pickup to match (N/A).
 // - D7 source_kind = PROTOCOL when the item is computed from a protocol record, else
@@ -125,6 +128,14 @@ export function buildOptionRuleFacts(input: OptionFactsInput): OptionRuleFacts {
   const cab = cabId === null ? undefined : candidateSet.transfer_operators.find((x) => x.id === cabId);
   if (cabId !== null && cab === undefined) throw new RuleFactsError(`rule facts: TRANSFER pick ${cabId} is not in the candidate set`);
   const interpreterSlot = slot('INTERPRETER');
+  // D5 "no item" (review X-6): an interpreter item counts only when an interpreter fills it. An item
+  // whose slot has no candidate (NONE_AVAILABLE, flagged NEEDS_COORDINATOR) is a coordinator task,
+  // not an interpreter, so its hours are not interpreter hours.
+  const interpreterItem = item('interpreter');
+  const interpreterPlanned =
+    interpreterItem !== undefined &&
+    !interpreterItem.flags.includes('NEEDS_COORDINATOR') &&
+    (interpreterSlot === undefined ? interpreterItem.provider_ref !== null : interpreterSlot.state === 'OPEN');
 
   // D5: pre-op days from the anchors, + admission, discharge and clearance review.
   const anchors = option.anchors;
@@ -174,7 +185,7 @@ export function buildOptionRuleFacts(input: OptionFactsInput): OptionRuleFacts {
       interpreter_needed: travellers.interpreter_needed,
       visits_low: preopLow + 3,
       hours_per_visit: config.interpreter_hours_per_visit,
-      interpreter_hours_low: item('interpreter')?.quantities.hours_low ?? null,
+      interpreter_hours_low: interpreterPlanned ? (interpreterItem?.quantities.hours_low ?? null) : null,
       interpreter_available: interpreterSlot !== undefined && interpreterSlot.state === 'OPEN' && interpreterSlot.candidates.length > 0,
     },
     D6:
