@@ -1,6 +1,6 @@
 # ADR-011: Deterministic core on Node built-ins, erasable TypeScript only
 
-**Status:** Proposed (WP-01, 23 Dec 2026). Source: `Sprint-1/engineering/05-build-plan.md` §0, §1, §5.
+**Status:** Accepted (C-25, 23 Dec 2026; proposed in WP-01). Source: `Sprint-1/engineering/05-build-plan.md` §0, §1, §5.
 
 ## Context
 

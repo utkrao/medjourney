@@ -1,6 +1,6 @@
 # ADR-013: JSON Schemas are the contract of record
 
-**Status:** Proposed (WP-01, 23 Dec 2026). Source: `Sprint-1/engineering/05-build-plan.md` §1, §2, WP-02, WP-12; T-002 planner README §3 (versioning).
+**Status:** Accepted (C-25, 23 Dec 2026; proposed in WP-01). Implemented in WP-02: `contracts/v1.3/`, `src/core/contracts/`. Source: `Sprint-1/engineering/05-build-plan.md` §1, §2, WP-02, WP-12; T-002 planner README §3 (versioning).
 
 ## Context
 

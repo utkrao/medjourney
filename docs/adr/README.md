@@ -6,6 +6,6 @@ ADR-011 onwards live here. A new ADR starts as **Proposed**; the CEO records it 
 
 | ADR | Title | Status |
 |---|---|---|
-| [ADR-011](ADR-011-deterministic-core-on-node-built-ins.md) | Deterministic core on Node built-ins, erasable TypeScript only | Proposed |
-| [ADR-012](ADR-012-plain-sql-migrations.md) | Plain SQL migrations; `pg` and PGlite after FA-9; no ORM | Proposed |
-| [ADR-013](ADR-013-json-schemas-are-the-contract-of-record.md) | JSON Schemas are the contract of record | Proposed |
+| [ADR-011](ADR-011-deterministic-core-on-node-built-ins.md) | Deterministic core on Node built-ins, erasable TypeScript only | Accepted (C-25) |
+| [ADR-012](ADR-012-plain-sql-migrations.md) | Plain SQL migrations; `pg` and PGlite after FA-9; no ORM | Accepted for written migrations (C-25); packages via WP-12 review |
+| [ADR-013](ADR-013-json-schemas-are-the-contract-of-record.md) | JSON Schemas are the contract of record | Accepted (C-25) |

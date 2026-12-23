@@ -1,6 +1,6 @@
 # ADR-012: Plain SQL migrations; `pg` and PGlite after FA-9; no ORM
 
-**Status:** Proposed (WP-01, 23 Dec 2026). Source: `Sprint-1/engineering/05-build-plan.md` §1, §2; ADR-002 (PostgreSQL).
+**Status:** Accepted for the written migrations (C-25, 23 Dec 2026; proposed in WP-01). `pg` and PGlite still go through the WP-12 dependency review after FA-9. Source: `Sprint-1/engineering/05-build-plan.md` §1, §2; ADR-002 (PostgreSQL).
 
 ## Context
 
