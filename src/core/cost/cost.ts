@@ -485,13 +485,15 @@ export function costOption(input: CostInput): OptionCost {
   const display = input.displayCurrency;
   const fx = display === null || display === planCurrency ? undefined : findFxRate(fxRates, planCurrency, display);
   if (display !== null && fx !== undefined) {
-    const local = (r: MoneyRange): LowHighMinor => lowHigh(roundRangeOutward(convertRangeOutward(r, display, fx), config.local_rounding_major_units));
+    // The rounded converted range carries its rate ID (review R-3), so the display's ID is the one the amounts used.
+    const local = (r: MoneyRange) => roundRangeOutward(convertRangeOutward(r, display, fx), config.local_rounding_major_units);
+    const localExcl = local(excl);
     localDisplay = {
       currency: display,
-      fx_rate_id: fx.id,
-      excl_hospital: local(excl),
-      incl_indicative_hospital: incl === null ? null : local(incl),
-      pay_to_hospital_direct: hospital === null ? null : local(hospital),
+      fx_rate_id: localExcl.fx_rate_id,
+      excl_hospital: lowHigh(localExcl),
+      incl_indicative_hospital: incl === null ? null : lowHigh(local(incl)),
+      pay_to_hospital_direct: hospital === null ? null : lowHigh(local(hospital)),
     };
   }
 

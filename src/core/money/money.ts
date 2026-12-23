@@ -138,11 +138,15 @@ export function roundUpToStep(minor: number, step: number): number {
   return toSafe(divide(BigInt(minor), BigInt(step), 'ceil') * BigInt(step), 'amount');
 }
 
-/** Rounds a range outward to `majorUnits` of its currency: low down, high up (default 10 units). */
-export function roundRangeOutward(range: MoneyRange, majorUnits = 10): MoneyRange {
+/**
+ * Rounds a range outward to `majorUnits` of its currency: low down, high up (default 10 units).
+ * Every other field travels with it, so a converted range keeps its `fx_rate_id` (Data Model §1;
+ * review R-3).
+ */
+export function roundRangeOutward<R extends MoneyRange>(range: R, majorUnits = 10): R {
   checkRange(range);
   const step = roundingStep(range.currency, majorUnits);
-  return { currency: range.currency, low_minor: roundDownToStep(range.low_minor, step), high_minor: roundUpToStep(range.high_minor, step) };
+  return { ...range, low_minor: roundDownToStep(range.low_minor, step), high_minor: roundUpToStep(range.high_minor, step) };
 }
 
 /** Sum of ranges in one currency (low with low, high with high). Throws on mixed currencies. */
