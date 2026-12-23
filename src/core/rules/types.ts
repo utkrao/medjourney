@@ -47,6 +47,9 @@ export type RulesConfig = {
   attendant_limit_default: number;
 };
 
+/** The rules version of the decision table this module implements (RenderedPlan generated_by.rules_version; rules.test.ts checks it against the vectors file). */
+export const RULES_VERSION = 'rules-1.2.0';
+
 /** The decision table's defaults. rules.test.ts checks they equal the vectors file's `config_defaults`. */
 export const DEFAULT_RULES_CONFIG: Readonly<RulesConfig> = Object.freeze({
   arrival_buffer_days: 1,

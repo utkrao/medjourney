@@ -148,8 +148,15 @@ describe('FX conversion with a rate ID', () => {
         assert.equal(local.fx_rate_id, 'fx_USD_BDT_SYN');
         const shown = roundRangeOutward(local, 100);
         assert.deepEqual({ low_minor: shown.low_minor, high_minor: shown.high_minor }, option.totals.local_display[key], key);
+        assert.equal(shown.fx_rate_id, option.totals.local_display['fx_rate_id'], `${key}: the rounded local range keeps its rate ID`);
       }
     }
+  });
+
+  test('R-3: rounding a converted range keeps its fx_rate_id (Data Model §1)', () => {
+    const rounded = roundRangeOutward(convertRangeOutward(usd(162000, 249000), 'BDT', FX_E01), 100);
+    assert.deepEqual(rounded, { currency: 'BDT', low_minor: 19440000, high_minor: 29880000, fx_rate_id: 'fx_USD_BDT_SYN' });
+    assert.deepEqual(roundRangeOutward(usd(162001, 248999)), usd(162000, 249000), 'a plain range gains no field');
   });
 
   test('a rate with decimals rounds outward, never to nearest', () => {

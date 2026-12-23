@@ -99,6 +99,13 @@ describe('record IDs', () => {
     }
   });
 
+  test('R-4: formatId with a scope cannot produce an invalid scoped ID (no underscore in the body)', () => {
+    assert.throws(() => formatId('hosp', 'T_01', 'ccu'), RangeError, 'hosp_ccu_T_01 would fail Common hospital_id');
+    const ok = formatId('hosp', 'T01', 'ccu');
+    assert.deepEqual(checker.check('Common.v1.json#/$defs/hospital_id', ok), []);
+    assert.equal(formatId('stay', 'ccu_T01'), 'stay_ccu_T01', 'without a scope, underscores stay allowed (record_id)');
+  });
+
   test('isRecordId, prefixOf and hasPrefix', () => {
     assert.equal(isRecordId('hosp_ccu_T01'), true);
     assert.equal(isRecordId('it_A_flight_out'), true);

@@ -1,0 +1,208 @@
+// WP-08 renderer, unit level: placeholders of every kind, notice slots, "Why this?" templates,
+// signals from the final rule runs, and the error paths. End-to-end deep-equals are in
+// src/server/planner/pipeline.test.ts.
+
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import type { CandidateSet, CandidateSetHospital } from '../contracts/types/candidate-set.ts';
+import type { OptionSets } from '../contracts/types/option-sets.ts';
+import type { PlanComposition } from '../contracts/types/plan-composition.ts';
+import type { PlanRequest } from '../contracts/types/plan-request.ts';
+import { costOption } from '../cost/cost.ts';
+import { DEFAULT_PLANNER_CONFIG } from '../generator/config.ts';
+import { buildOptionRuleFacts } from '../rules/facts.ts';
+import { runRules } from '../rules/run.ts';
+import { clone, readContract } from '../test-support/contracts.ts';
+import { accreditationText, noticeText, planSignals, renderNoticePlan, renderPlan, RenderError, type RenderConfig, type RenderPlanInput } from './render.ts';
+
+const request = readContract('examples/PlanRequest.E01.json') as PlanRequest;
+const cs = readContract('examples/CandidateSet.E01.json') as CandidateSet;
+const os = readContract('examples/OptionSets.E01.json') as OptionSets;
+const comp = readContract('examples/PlanComposition.E01.json') as PlanComposition;
+
+const CONFIG: RenderConfig = { reply_time: 'within 2 business days', hotline: null, emergency_number: null, explanation_shown: false, attendant_limit_default: 2, local_rounding_major_units: 100 };
+const versions = { generator_version: 'optgen-1.3.0', rules_version: 'rules-1.2.0', cost_engine_version: 'cost-1.2.0' };
+
+function input(over: Partial<RenderPlanInput> = {}): RenderPlanInput {
+  const options = over.optionSets ?? os;
+  const composition = over.composition ?? comp;
+  const set = over.candidateSet ?? cs;
+  const picks = options.option_sets.map((o) => Object.fromEntries((composition.options.find((c) => c.option_set_id === o.option_set_id)?.selections ?? []).map((s) => [s.slot, s.candidate_id])));
+  return {
+    ids: { plan_id: 'pln_SYN', itinerary_id: 'iti_SYN', ai_trace_id: 'trc_SYN' },
+    created_at: '2027-07-01T04:30:22Z',
+    review_state: 'PENDING_COORDINATOR',
+    request,
+    candidateSet: set,
+    optionSets: options,
+    composition,
+    costs: options.option_sets.map((option, i) => costOption({ option, selections: picks[i], candidateSet: set, planCurrency: 'USD', displayCurrency: 'BDT', computedAt: '2027-07-01T04:30:21Z' })),
+    runs: options.option_sets.map((option, i) => runRules(buildOptionRuleFacts({ optionSets: options, option, candidateSet: set, request, selections: picks[i], activeHubs: DEFAULT_PLANNER_CONFIG.active_hubs }))),
+    generated_by: { mode: 'AI_DRAFT', model: 'claude-opus-5-5', answered_by_model: 'claude-opus-5-5', effort: 'medium', prompt_version: 'compose.v1.3', schema_version: 'PlanComposition.v1 (contracts v1.3)', ...versions, explanation_shown: false },
+    validation: { passed: true, attempts: 1, checks_run: ['V0'], failures: [] },
+    config: CONFIG,
+    ...over,
+  };
+}
+
+describe('placeholders in model text (clarifying questions) resolve to code values', () => {
+  test('every placeholder kind of the run allow-list', () => {
+    const c = clone(comp);
+    c.clarifying_questions = [
+      '{{hospital:hosp_ccu_T02}} | {{accreditation:hosp_ccu_T01}} | {{provider:cab_ccu_T01}} | {{distance:stay_ccu_T01:hosp_ccu_T01}}',
+      '{{cost:it_A_stay_pre}} | {{cost:it_A_hospital_consult}} | {{date:it_A_flight_out}} | {{date:ms_A_clearance}} | {{date:it_A_package_fee}} | {{nights:it_A_stay_recovery}}',
+      '{{flight_route:it_A_flight_out}} | {{total:opt_C:excl_hospital}} | {{total:opt_C:incl_hospital}} | {{total:opt_C:hospital_direct}} | {{visa_lead}} | {{count:travellers}} {{count:attendants}} {{count:rooms}}',
+    ];
+    const plan = renderPlan(input({ composition: c }));
+    assert.deepEqual(plan.rendered.clarifying_questions, [
+      'Test Hospital T02 (synthetic) | JCI and NABH-accredited (checked 10 May 2027) | Test Cabs T01 (synthetic) | 0.5 km',
+      "US$90–180 | Included in the hospital's package | 15 Jul 2027 | 31 Jul – 6 Aug 2027 | — | 11–15 nights",
+      'DAC → CCU, nonstop | US$1,530–2,210 | US$4,530–6,410 | US$3,000–4,200 | Apply 4–120 days before you travel | 2 1 1',
+    ]);
+    assert.deepEqual(plan.clarifying_questions, c.clarifying_questions, 'the stored questions keep their placeholders');
+  });
+
+  test('an unknown kind, a wrong arity or an unknown record throws RenderError', () => {
+    for (const q of ['{{discount:hosp_ccu_T01}}', '{{hospital:hosp_ccu_T01:x}}', '{{hospital:hosp_ccu_T09}}', '{{total:opt_A:margin}}', '{{count:pets}}', '{{distance:stay_ccu_T01:hosp_ccu_T09}}', '{{nights:it_A_visa}}', '{{date:it_A_nothing}}']) {
+      const c = clone(comp);
+      c.clarifying_questions = [q];
+      assert.throws(() => renderPlan(input({ composition: c })), RenderError, q);
+    }
+  });
+});
+
+describe('notice slots (catalogue "Slots")', () => {
+  test('[REPLY_TIME] filled or dropped with its space; {?HOTLINE: …} only when configured; [EMERGENCY NUMBER] required', () => {
+    assert.equal(noticeText('KILL_SWITCH', CONFIG), 'Our online planner is paused right now. Our team will prepare your plan within 2 business days.');
+    assert.equal(noticeText('KILL_SWITCH', { ...CONFIG, reply_time: null }), 'Our online planner is paused right now. Our team will prepare your plan.');
+    assert.throws(() => noticeText('EMERGENCY', CONFIG), RenderError);
+    const emergency = { ...CONFIG, emergency_number: '112' };
+    assert.equal(noticeText('EMERGENCY', emergency), "This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you're already in India, call 112.");
+    assert.equal(noticeText('EMERGENCY', { ...emergency, hotline: '+91 00000 00000' }), "This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you're already in India, call 112. You can also call our team on +91 00000 00000.");
+  });
+});
+
+describe('accreditation text', () => {
+  const base = cs.hospitals[0] as CandidateSetHospital;
+  test('bodies verified within 12 months, joined with commas and "and"; the earliest check date', () => {
+    const h: CandidateSetHospital = { ...clone(base), accreditations: [
+      { body: 'JCI', status: 'ACCREDITED', source_url: 'https://example.invalid/a', checked_at: '2027-05-10' },
+      { body: 'NABH', status: 'ACCREDITED', source_url: 'https://example.invalid/b', checked_at: '2027-03-02' },
+      { body: 'NABL', status: 'ACCREDITED', source_url: 'https://example.invalid/c', checked_at: '2027-06-01' },
+      { body: 'JCI', status: 'EXPIRED', source_url: 'https://example.invalid/d', checked_at: '2027-06-01' },
+    ] };
+    assert.equal(accreditationText(h, '2027-07-01'), 'JCI, NABH and NABL-accredited (checked 2 Mar 2027)');
+    assert.equal(accreditationText({ ...h, accreditations: h.accreditations.slice(1, 2) }, '2027-07-01'), 'NABH-accredited (checked 2 Mar 2027)');
+    assert.throws(() => accreditationText({ ...h, accreditations: [{ body: 'JCI', status: 'ACCREDITED', source_url: 'https://example.invalid/e', checked_at: '2026-06-30' }] }, '2027-07-01'), RenderError, 'older than 12 months is not verified');
+  });
+});
+
+describe('"Why this?" lines for every slot kind', () => {
+  test('interpreter, accessible cab, care and only-verified templates; a hospital code on a non-hospital slot throws', () => {
+    const o = clone(os);
+    const a = o.option_sets[0] as OptionSets['option_sets'][number];
+    a.slots = a.slots.map((s) => (s.slot === 'TRANSFER' ? { ...s, candidates: [...s.candidates] } : s));
+    const c = clone(comp);
+    const first = c.options[0] as PlanComposition['options'][number];
+    first.selections = [
+      { slot: 'HOSPITAL', candidate_id: 'hosp_ccu_T01', reason_codes: ['NONSTOP_FLIGHTS'] },
+      { slot: 'STAY_PRE', candidate_id: 'stay_ccu_T01', reason_codes: ['LANGUAGE_MATCH', 'ONLY_VERIFIED_OPTION'] },
+      { slot: 'STAY_RECOVERY', candidate_id: 'stay_ccu_T01', reason_codes: ['PATIENT_PREFERENCE', 'KITCHEN'] },
+      { slot: 'TRANSFER', candidate_id: 'cab_ccu_T02', reason_codes: ['ACCESSIBLE'] },
+    ];
+    const plan = renderPlan(input({ optionSets: o, composition: c }));
+    assert.deepEqual(plan.rendered.options[0]?.why_lines, [
+      'Flights: DAC → CCU, nonstop.',
+      'Staff at Test Stay T01 (synthetic) speak your language.',
+      'Test Stay T01 (synthetic) is the only verified choice for this.',
+      'Test Stay T01 (synthetic) matches what you asked for.',
+      'Test Stay T01 (synthetic) has a kitchen.',
+      'Test Access Cabs T02 (synthetic) has a wheelchair-accessible vehicle.',
+    ]);
+    first.selections[3] = { slot: 'TRANSFER', candidate_id: 'cab_ccu_T02', reason_codes: ['NEAR_HOSPITAL'] };
+    assert.throws(() => renderPlan(input({ optionSets: o, composition: c })), RenderError);
+    first.selections[3] = { slot: 'TRANSFER', candidate_id: 'cab_ccu_T02', reason_codes: ['ACCESSIBLE'] };
+    first.selections[0] = { slot: 'HOSPITAL', candidate_id: 'hosp_ccu_T01', reason_codes: ['ONLY_VERIFIED_OPTION'] };
+    assert.throws(() => renderPlan(input({ optionSets: o, composition: c })), RenderError);
+  });
+});
+
+describe('signals from the final rule runs', () => {
+  test('rule warnings per option, generator-only warnings (rule_ref null) and plan-level ones travel; rule notice codes join the notices', () => {
+    const o = clone(os);
+    o.warnings.push({ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: 'opt_B', item_id: 'it_B_stay_pre' }, { code: 'HUB_OVERRIDDEN_BY_USER', severity: 'INFO', rule_ref: 'D18' });
+    o.screen.notices = ['STALE_DATA'];
+    const runs = input({ optionSets: o }).runs.map((r) => clone(r));
+    const d14 = runs[2]?.results.find((x) => x.rule === 'D14');
+    assert.ok(d14);
+    Object.assign(d14, { outcome: 'FLAG', codes: ['VISA_ROUTE_UNKNOWN', 'NEEDS_COORDINATOR', 'MISSING_DATA_VISA_ROUTE'] });
+    const s = planSignals(o, runs);
+    assert.deepEqual(s.warnings.map((w) => `${w.code}/${w.option_id ?? '-'}/${w.rule_ref ?? '-'}`), [
+      'RETURN_UNSCHEDULED/opt_A/D3',
+      'RETURN_UNSCHEDULED/opt_B/D3',
+      'STALE_DATA/opt_B/-',
+      'RETURN_UNSCHEDULED/opt_C/D3',
+      'VISA_ROUTE_UNKNOWN/opt_C/D14',
+      'HUB_OVERRIDDEN_BY_USER/-/D18',
+    ]);
+    assert.deepEqual(s.notices, ['MISSING_DATA_VISA_ROUTE', 'STALE_DATA']);
+    assert.throws(() => planSignals(o, runs.slice(0, 2)), RenderError);
+  });
+});
+
+describe('guards', () => {
+  test('Bengali, mismatched inputs, a missing hub and an empty notice plan are refused', () => {
+    assert.throws(() => renderPlan(input({ request: { ...request, language: 'bn' } })), /no bn catalogue/);
+    assert.throws(() => renderPlan(input({ config: { ...CONFIG, explanation_shown: true } })), RenderError);
+    const i = input();
+    assert.throws(() => renderPlan({ ...i, costs: i.costs.slice(1) }), RenderError);
+    assert.throws(() => renderPlan({ ...i, costs: [i.costs[1], i.costs[0], i.costs[2]] as typeof i.costs }), RenderError);
+    assert.throws(() => renderPlan(input({ candidateSet: { ...cs, hub: null } })), RenderError);
+    assert.throws(() => renderPlan(input({ optionSets: { ...os, option_sets: [] } })), RenderError);
+    const c = clone(comp);
+    c.options = c.options.slice(1);
+    assert.throws(() => renderPlan(input({ composition: c })), RenderError);
+    const notice = { ids: i.ids, created_at: i.created_at, review_state: 'NOT_REQUIRED', request, outcome: 'NOTICE_ONLY', notices: [], warnings: [], as_of: '2027-07-01', generated_by: i.generated_by, validation: i.validation, plan_currency: 'USD', config: CONFIG } as const;
+    assert.throws(() => renderNoticePlan(notice), RenderError);
+    assert.throws(() => renderNoticePlan({ ...notice, notices: ['HOLD_COUNTRY'], request: { ...request, language: 'bn' } }), RenderError);
+  });
+
+  test('a logistics-only option: no hospital, LOGISTICS_ONLY outcome and headline, "Awaiting quote" hospital line not in totals', () => {
+    const o = clone(os);
+    const a = o.option_sets[0] as OptionSets['option_sets'][number];
+    a.label_code = 'LOGISTICS_ONLY';
+    a.hospital_id = null;
+    a.slots = a.slots.map((s) => (s.slot === 'HOSPITAL' ? { ...s, state: 'NONE_AVAILABLE', candidates: [] } : s));
+    for (const it of a.items) if (it.item_key === 'hospital_consult' || it.item_key === 'hospital_treatment') Object.assign(it, { provider_ref: null, source_record_ids: [], flags: ['NEEDS_COORDINATOR', 'UNSELECTED'] });
+    o.option_sets = [a];
+    const c = clone(comp);
+    c.options = [{
+      option_set_id: 'opt_A',
+      label_code: 'LOGISTICS_ONLY',
+      selections: [
+        { slot: 'STAY_PRE', candidate_id: 'stay_ccu_T01', reason_codes: ['ACCESSIBLE'] },
+        { slot: 'STAY_RECOVERY', candidate_id: 'stay_ccu_T01', reason_codes: ['ACCESSIBLE'] },
+        { slot: 'TRANSFER', candidate_id: 'cab_ccu_T01', reason_codes: ['LOWEST_RANGE'] },
+      ],
+      explanation: 'Travel and stay only.',
+    }];
+    const plan = renderPlan(input({ optionSets: o, composition: c }));
+    assert.equal(plan.outcome, 'LOGISTICS_ONLY');
+    assert.equal(plan.rendered.options[0]?.headline, 'Travel, stay and visa. Hospital not chosen yet');
+    const treatment = plan.rendered.options[0]?.items.find((x) => x.item_id === 'it_A_hospital_treatment');
+    assert.deepEqual([treatment?.provider_text, treatment?.cost_text, treatment?.confidence_text, treatment?.note], [null, 'Awaiting quote', 'Not in totals', null]);
+    assert.deepEqual(plan.rendered.options[0]?.totals_text.incl_indicative_hospital, 'Not available yet');
+    assert.equal(plan.options[0]?.items[0]?.confidence, 'UNKNOWN', 'a consult with no record and no provider');
+  });
+});
+
+describe('request screen', () => {
+  test('a missing country row throws; no treatment record is UNSUPPORTED_PROCEDURE; a passing request continues', async () => {
+    const { screenRequest, screenTreatment, RequestScreenError } = await import('./request-screen.ts');
+    assert.throws(() => screenRequest({ ...request, nationality: 'KE' }, cs.countries), RequestScreenError);
+    assert.equal(screenRequest(request, cs.countries), null);
+    assert.deepEqual(screenTreatment(request, null), { notices: ['UNSUPPORTED_PROCEDURE'], warnings: [] });
+    assert.deepEqual(screenTreatment({ ...request, procedure: { code: 'ORTHO_THR' } }, cs.treatment), { notices: ['UNSUPPORTED_PROCEDURE'], warnings: [] });
+    assert.equal(screenTreatment(request, cs.treatment), null);
+  });
+});

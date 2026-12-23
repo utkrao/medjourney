@@ -267,11 +267,15 @@ describe('buildOptionRuleFacts edge cases', () => {
       { ...clone(template), item_id: 'it_A_followup', item_key: 'followup', type: 'TELECONSULT', dates: { start: null, start_latest: null, end: null, end_latest: null, date_confidence: 'TBD' } },
       { ...clone(template), item_id: 'it_A_followup_2', item_key: 'followup', type: 'FOLLOWUP_VISIT', source_record_ids: [], dates: { start: '2027-09-01', start_latest: '2027-09-01', end: '2027-09-01', end_latest: '2027-09-01', date_confidence: 'EXACT' } },
       { ...clone(template), item_id: 'it_A_care_physio', item_key: 'care_physio', type: 'CARE_SERVICE', flags: ['TO_BE_CONFIRMED_BY_HOSPITAL'] },
-      { ...clone(template), item_id: 'it_A_interpreter', item_key: 'interpreter', type: 'INTERPRETER', quantities: { hours_low: 12, hours_high: 15 } },
+      { ...clone(template), item_id: 'it_A_interpreter', item_key: 'interpreter', type: 'INTERPRETER', slot: 'INTERPRETER', provider_ref: null, quantities: { hours_low: 12, hours_high: 15 } },
     );
+    // An interpreter fills the slot, for a traveller whose language the hospital doesn't speak.
+    opt.slots = opt.slots.map((s) => (s.slot === 'INTERPRETER' ? { slot: 'INTERPRETER', item_id: 'it_A_interpreter', required: true, state: 'OPEN', candidates: [{ candidate_id: 'int_ccu_T01', rank: 1, eligible_reason_codes: ['LANGUAGE_MATCH'] }] } : s));
     const sets = clone(optionSets);
     sets.travellers.interpreter_needed = true;
-    const facts = buildOptionRuleFacts(input(opt, { optionSets: sets }));
+    const req = clone(request);
+    req.travellers.languages = ['sw'];
+    const facts = buildOptionRuleFacts(input(opt, { optionSets: sets, request: req }));
     assert.deepEqual(facts.low.D7.followups, [{ date_confidence: 'TBD', source_kind: 'PROTOCOL' }, { date_confidence: 'EXACT', source_kind: 'NONE' }]);
     assert.deepEqual(facts.low.D17.care_items, [{ flags: ['TO_BE_CONFIRMED_BY_HOSPITAL'], status: 'ESTIMATED', plan_line_ref: null }]);
     assert.equal(facts.low.D5.visits_low, 4, 'pre-op 1 day + 3');
@@ -280,5 +284,55 @@ describe('buildOptionRuleFacts edge cases', () => {
     assert.deepEqual(by.D7?.codes, ['FOLLOWUP_DATE_UNSOURCED']);
     assert.equal(by.D17?.outcome, 'FLAG');
     assert.equal(by.D5?.outcome, 'PASS', '12 hours cover 4 visits at 3 hours');
+  });
+
+  test('X-1: D5 reads the option\'s own interpreter need (its hospital\'s languages), not the plan-level flag', () => {
+    const d5 = (opt: OptionSetsOptionSet, sets: OptionSets, req: PlanRequest) => {
+      const facts = buildOptionRuleFacts(input(opt, { optionSets: sets, request: req }));
+      const r = runRules(facts).results.find((x) => x.rule === 'D5');
+      return { needed: facts.low.D5.interpreter_needed, outcome: r?.outcome, codes: r?.codes };
+    };
+    // Plan flag true (another option needs one), but option A's hospital speaks Bengali: N/A.
+    const flagged = clone(optionSets);
+    flagged.travellers.interpreter_needed = true;
+    assert.deepEqual(d5(option('opt_A'), flagged, clone(request)), { needed: false, outcome: 'NOT_APPLICABLE', codes: [] });
+    // Plan flag false, but no hospital speaks the traveller's language and no interpreter was planned:
+    // V5 must see the need (FLAG + coordinator), not N/A.
+    const swahili = clone(request);
+    swahili.travellers.languages = ['sw'];
+    assert.deepEqual(d5(option('opt_B'), clone(optionSets), swahili), { needed: true, outcome: 'FLAG', codes: ['INTERPRETER_MISSING', 'NEEDS_COORDINATOR'] });
+    // No traveller languages given: the request language is the traveller language.
+    const noLanguages = clone(request);
+    delete noLanguages.travellers.languages;
+    noLanguages.language = 'en';
+    assert.equal(d5(option('opt_C'), flagged, noLanguages).needed, false, 'T03 speaks en');
+    // A logistics-only option has no hospital: the hub's languages decide (bn, en, hi in CCU).
+    const logistics = option('opt_A');
+    logistics.hospital_id = null;
+    assert.equal(d5(logistics, flagged, clone(request)).needed, false);
+    assert.equal(d5(logistics, clone(optionSets), swahili).needed, true);
+  });
+
+  test('X-6: an interpreter item whose slot has no candidate is no interpreter: D5 FLAG, not PASS', () => {
+    // The OptionSets slot description: "NONE_AVAILABLE => item flagged NEEDS_COORDINATOR"; the
+    // item schema still requires hours_low/hours_high (E46, E47, E64 expect D5 FLAG).
+    const opt = option('opt_A');
+    const template = opt.items.find((i) => i.item_key === 'hospital_consult');
+    assert.ok(template);
+    opt.items.push({ ...clone(template), item_id: 'it_A_interpreter', item_key: 'interpreter', type: 'INTERPRETER', slot: 'INTERPRETER', fixed_by: 'SLOT_SELECTION', provider_ref: null, source_record_ids: [], flags: ['NEEDS_COORDINATOR'], rule_refs: ['D5'], quantities: { hours_low: 12, hours_high: 15 } });
+    opt.slots = opt.slots.map((s) => (s.slot === 'INTERPRETER' ? { slot: 'INTERPRETER', item_id: 'it_A_interpreter', required: true, state: 'NONE_AVAILABLE', candidates: [] } : s));
+    const sets = clone(optionSets);
+    sets.travellers.interpreter_needed = true;
+    const req = clone(request);
+    req.travellers.languages = ['sw'];
+    const facts = buildOptionRuleFacts(input(opt, { optionSets: sets, request: req }));
+    assert.equal(facts.low.D5.interpreter_hours_low, null, 'a coordinator task has no interpreter hours');
+    assert.equal(facts.low.D5.interpreter_available, false);
+    const d5 = runRules(facts).results.find((r) => r.rule === 'D5');
+    assert.deepEqual({ outcome: d5?.outcome, codes: d5?.codes }, { outcome: 'FLAG', codes: ['INTERPRETER_MISSING', 'NEEDS_COORDINATOR'] });
+    // The same item with an interpreter in an OPEN slot but still flagged NEEDS_COORDINATOR is no interpreter either.
+    const flagged = clone(opt);
+    flagged.slots = flagged.slots.map((s) => (s.slot === 'INTERPRETER' ? { ...s, state: 'OPEN', candidates: [{ candidate_id: 'int_ccu_T01', rank: 1, eligible_reason_codes: ['LANGUAGE_MATCH'] }] } : s));
+    assert.equal(buildOptionRuleFacts(input(flagged, { optionSets: sets, request: req })).low.D5.interpreter_hours_low, null);
   });
 });

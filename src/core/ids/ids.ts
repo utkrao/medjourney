@@ -47,6 +47,8 @@ export const MAX_ULID_TIME = 2 ** 48 - 1;
 const PREFIX = /^[a-z][a-z0-9]*$/;
 const SCOPE = /^[a-z]{3}$/;
 const BODY = /^[A-Za-z0-9_]+$/;
+/** A scoped body has no underscore: `<prefix>_<scope>_<body>` must stay parseable (Common hospital_id `^hosp_[a-z]{3}_[A-Za-z0-9]+$`; review R-4). */
+const SCOPED_BODY = /^[A-Za-z0-9]+$/;
 const RECORD_ID = /^[a-z][a-z0-9]*_[A-Za-z0-9_]+$/;
 const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
@@ -85,6 +87,7 @@ export function ulidTime(id: string): number {
 export function formatId(prefix: IdPrefix, body: string, scope?: string): string {
   if (!PREFIX.test(prefix)) throw new RangeError(`ID prefix must be lower-case letters and digits, starting with a letter: ${JSON.stringify(prefix)}`);
   if (scope !== undefined && !SCOPE.test(scope)) throw new RangeError(`ID scope must be three lower-case letters (a hub code): ${JSON.stringify(scope)}`);
+  if (scope !== undefined && !SCOPED_BODY.test(body)) throw new RangeError(`a scoped ID body must be letters and digits only (no underscore): ${JSON.stringify(body)}`);
   if (!BODY.test(body)) throw new RangeError(`ID body must be letters, digits and underscores: ${JSON.stringify(body)}`);
   return scope === undefined ? `${prefix}_${body}` : `${prefix}_${scope}_${body}`;
 }
