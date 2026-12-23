@@ -46,9 +46,9 @@ export function walkFiles(base: string, sub = ''): string[] {
   entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
     const rel = sub === '' ? entry.name : `${sub}/${entry.name}`;
-    if (entry.isSymbolicLink()) continue;
+    // A skipped name is skipped as a file too: in a linked worktree (C-16), `.git` is a file.
+    if (entry.isSymbolicLink() || SKIP_DIRS.has(entry.name)) continue;
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
       out.push(...walkFiles(base, rel));
     } else if (entry.isFile()) {
       out.push(rel);
