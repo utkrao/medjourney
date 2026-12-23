@@ -1,0 +1,250 @@
+// The offline planner pipeline (WP-08; contracts README §2; Engine Spec v1 §1; spike runbook
+// step 2). Orchestration lives here, in src/server (05 build plan §1), so src/core stays pure:
+// every I/O (retrieval, the model transport, the clock, ID minting) is passed in.
+//
+//   request ─schema─▶ screen (country config: D19, stretcher, >5 travellers) ─▶ NOTICE_ONLY, or
+//   retrieval (candidate set) ─▶ treatment screen ─▶ generator (WP-05) ─▶ projections P0–P2,
+//   checked against ModelView (WP-06) ─▶ compose (WP-10 transport) ─▶ validator V0–V14 (WP-07)
+//   ─▶ cost (WP-04) on the model's picks ─▶ rules D1–D20 (WP-03) ─▶ V5/V12/V16 ─▶ renderer
+//   ─▶ RenderedPlan.v1, checked against its schema.
+//
+// Validation failures retry up to 2 times with block R (built by code, S15), then
+// COORDINATOR_FALLBACK (README §5.1). A refusal goes straight to COORDINATOR_FALLBACK: the
+// catalogue's trigger "a refusal no fallback answered", runbook step 9b. A server-side
+// fallback answer serves users only when its model is listed in `allowed_fallback_models`
+// (runbook step 9: none until that model passes the eval hard gates); otherwise
+// COORDINATOR_FALLBACK, with the answering model recorded. A transport error (no recording,
+// provider error, timeout) is COORDINATOR_FALLBACK too. Every attempt goes to the trace
+// (ai_traces.validation, WP-16 writes it).
+
+import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
+import type { IsoDateTime, NoticeCode, ReviewState } from '../../core/contracts/types/common.ts';
+import type { OptionSets, OptionSetsWarning } from '../../core/contracts/types/option-sets.ts';
+import type { PlanComposition } from '../../core/contracts/types/plan-composition.ts';
+import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
+import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
+import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } from '../../core/cost/cost.ts';
+import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
+import { generateOptionSets } from '../../core/generator/generate.ts';
+import { buildComposeView, DEFAULT_PROJECTION_CONFIG, type ProjectionConfig } from '../../core/projections/projections.ts';
+import { renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
+import { screenRequest, screenTreatment, type ScreenStop } from '../../core/render/request-screen.ts';
+import { buildOptionRuleFacts } from '../../core/rules/facts.ts';
+import { runRules, type RuleRun } from '../../core/rules/run.ts';
+import { RULES_VERSION } from '../../core/rules/types.ts';
+import type { CheckId, Failure } from '../../core/validator/codes.ts';
+import { buildRetryMessage } from '../../core/validator/retry.ts';
+import { validateComposition, validatePostCosting, type ValidatorDeps } from '../../core/validator/validator.ts';
+import { LlmTransportError, type LlmResult, type PlannerLlm } from '../../llm/types.ts';
+
+export type Retrieval = {
+  /** The country configuration (`countries[]`, `as_of`), read before retrieval (README §2; the eval set's country_config fixtures). */
+  countryConfig(request: PlanRequest): Promise<CandidateSet>;
+  /** Everything retrieval returns for a request that passed the screen (the candidate fixture offline). */
+  candidates(request: PlanRequest): Promise<CandidateSet>;
+};
+
+export type PipelineDeps = {
+  validator: ValidatorDeps;
+  llm: PlannerLlm;
+  retrieval: Retrieval;
+  /** The current time (RFC 3339); read only here, never in src/core. */
+  clock: () => IsoDateTime;
+  /** Mints a new ID of each kind (plan `pln_…`, itinerary `iti_…`, trace `trc_…`, option sets `os_…`). */
+  newId: (kind: 'plan' | 'itinerary' | 'trace' | 'option_sets') => string;
+};
+
+export type PipelineConfig = {
+  planner: PlannerConfig;
+  projection: ProjectionConfig;
+  render: RenderConfig;
+  /** The session's price-test variant (FLAG-1). */
+  price_variant: string;
+  /** Closed beta: every AI plan waits for a coordinator (Engine Spec §1 step 11). */
+  review_state: ReviewState;
+  /** Runbook step 9: models whose fallback answers may serve users. Empty until one passes the eval hard gates. */
+  allowed_fallback_models: readonly string[];
+};
+
+export const DEFAULT_PIPELINE_CONFIG: Readonly<PipelineConfig> = Object.freeze({
+  planner: DEFAULT_PLANNER_CONFIG,
+  projection: DEFAULT_PROJECTION_CONFIG,
+  render: {
+    reply_time: 'within 2 business days', // F-15
+    hotline: null, // C-13, F-15: hidden until a line is staffed
+    emergency_number: null, // C-28: India's number, set by ops (112 [VERIFY])
+    explanation_shown: false, // C-20
+    attendant_limit_default: DEFAULT_PLANNER_CONFIG.rules.attendant_limit_default,
+    local_rounding_major_units: DEFAULT_PLANNER_CONFIG.cost.local_rounding_major_units,
+  },
+  price_variant: 'A',
+  review_state: 'PENDING_COORDINATOR',
+  allowed_fallback_models: [],
+});
+
+/** One compose attempt, for ai_traces. The refusal explanation is never stored or shown; the category is. */
+export type AttemptTrace = {
+  attempt: number;
+  stop_reason: string | null;
+  requested_model: string | null;
+  answered_by_model: string | null;
+  fallback: LlmResult['fallback'];
+  refusal_category: string | null;
+  usage: LlmResult['usage'] | null;
+  failures: Failure[];
+  /** Set when the transport failed (no answer). */
+  transport_error: string | null;
+};
+
+export type FallbackReason = 'VALIDATION_FAILED' | 'REFUSAL' | 'FALLBACK_MODEL_NOT_CLEARED' | 'TRANSPORT_ERROR';
+
+export type PipelineTrace = {
+  outcome: RenderedPlan['outcome'];
+  /** Why the run ended in COORDINATOR_FALLBACK, else null. */
+  fallback_reason: FallbackReason | null;
+  attempts: AttemptTrace[];
+};
+
+export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null };
+
+/** A request or a produced plan that fails its schema. Paths and keywords only, never values (they may be personal data). */
+export class PipelineSchemaError extends Error {
+  override name = 'PipelineSchemaError';
+}
+
+const MAX_ATTEMPTS = 3; // one call + at most two retries (README §5.1)
+
+function assertSchema(deps: PipelineDeps, schema: string, value: unknown, what: string): void {
+  const errors = deps.validator.checker.check(schema, value);
+  if (errors.length > 0) throw new PipelineSchemaError(`${what} fails ${schema} at ${errors.map((e) => `${e.path || '(root)'} (${e.keyword})`).join(', ')}`);
+}
+
+const byNumber = (checks: Iterable<CheckId>): CheckId[] => [...new Set(checks)].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+
+/** Runs one plan request through the offline pipeline. */
+export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG): Promise<PipelineResult> {
+  assertSchema(deps, 'PlanRequest.v1.json', request, 'the plan request');
+  const planner = config.planner;
+  const ids: PlanIds = { plan_id: deps.newId('plan'), itinerary_id: deps.newId('itinerary'), ai_trace_id: deps.newId('trace') };
+  const versions = { generator_version: GENERATOR_VERSION, rules_version: RULES_VERSION, cost_engine_version: COST_ENGINE_VERSION, explanation_shown: config.render.explanation_shown };
+  const finish = (plan: RenderedPlan, trace: PipelineTrace, optionSets: OptionSets | null): PipelineResult => {
+    assertSchema(deps, 'RenderedPlan.v1.json', plan, 'the rendered plan');
+    return { plan, trace, optionSets };
+  };
+  const noticeOnly = (stop: ScreenStop, asOf: string): PipelineResult =>
+    finish(
+      renderNoticePlan({
+        ids, created_at: deps.clock(), review_state: 'NOT_REQUIRED', request, outcome: 'NOTICE_ONLY', notices: stop.notices, warnings: stop.warnings, as_of: asOf,
+        generated_by: { mode: 'NONE', model: null, answered_by_model: null, effort: null, prompt_version: null, schema_version: null, ...versions },
+        validation: { passed: true, attempts: 0, checks_run: [], failures: [] }, plan_currency: planner.plan_currency, config: config.render,
+      }),
+      { outcome: 'NOTICE_ONLY', fallback_reason: null, attempts: [] },
+      null,
+    );
+
+  // 1. Screen, before retrieval: the country configuration only.
+  const countryConfig = await deps.retrieval.countryConfig(request);
+  const stop = screenRequest(request, countryConfig.countries);
+  if (stop !== null) return noticeOnly(stop, countryConfig.as_of);
+
+  // 2. Retrieval, then the treatment screen.
+  const cs = await deps.retrieval.candidates(request);
+  const treatmentStop = screenTreatment(request, cs.treatment);
+  if (treatmentStop !== null) return noticeOnly(treatmentStop, cs.as_of);
+
+  // 3. Generator, 4. projections (checked against ModelView before any call).
+  const { optionSets: os } = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
+  const view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
+  const displayCurrency = cs.countries.find((c) => c.iso2 === request.origin.country)?.currency ?? null;
+
+  // 5. Compose, validate, cost, rules, V5/V12/V16; retry with block R.
+  const attempts: AttemptTrace[] = [];
+  const failures: RenderedPlan['validation']['failures'] = [];
+  const checks: CheckId[] = [];
+  let retry: string | null = null;
+  let last: LlmResult | null = null;
+  const fallback = (reason: FallbackReason): PipelineResult => {
+    const notices: NoticeCode[] = ['COORDINATOR_FALLBACK'];
+    const warnings: OptionSetsWarning[] = [];
+    return finish(
+      renderNoticePlan({
+        ids, created_at: deps.clock(), review_state: config.review_state, request, outcome: 'COORDINATOR_FALLBACK', notices, warnings, as_of: os.as_of,
+        generated_by: {
+          mode: 'COORDINATOR',
+          model: last?.requested_model ?? null,
+          answered_by_model: last?.answered_by_model ?? null,
+          effort: last?.effort ?? null,
+          prompt_version: last?.prompt_version ?? null,
+          schema_version: last?.schema_version ?? null,
+          ...versions,
+        },
+        validation: { passed: false, attempts: attempts.length, checks_run: byNumber(checks), failures },
+        context: { candidateSet: cs, optionSets: os, planCurrency: planner.plan_currency }, plan_currency: planner.plan_currency, config: config.render,
+      }),
+      { outcome: 'COORDINATOR_FALLBACK', fallback_reason: reason, attempts },
+      os,
+    );
+  };
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const trace: AttemptTrace = { attempt, stop_reason: null, requested_model: null, answered_by_model: null, fallback: null, refusal_category: null, usage: null, failures: [], transport_error: null };
+    attempts.push(trace);
+    let result: LlmResult;
+    try {
+      result = await deps.llm.compose({ view, language: request.language, attempt, retry_message: retry });
+    } catch (e) {
+      if (!(e instanceof LlmTransportError)) throw e;
+      trace.transport_error = e.message;
+      return fallback('TRANSPORT_ERROR');
+    }
+    last = result;
+    Object.assign(trace, { stop_reason: result.stop_reason, requested_model: result.requested_model, answered_by_model: result.answered_by_model, fallback: result.fallback, refusal_category: result.refusal?.category ?? null, usage: result.usage });
+    if (result.fallback !== null && !config.allowed_fallback_models.includes(result.answered_by_model)) return fallback('FALLBACK_MODEL_NOT_CLEARED');
+
+    const record = (list: readonly Failure[], ran: readonly CheckId[]) => {
+      trace.failures.push(...list);
+      failures.push(...list.map((f) => ({ attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })));
+      checks.push(...ran);
+    };
+    const stage1 = validateComposition({ response: { stop_reason: result.stop_reason, output: result.output }, option_sets: os, language: request.language }, deps.validator);
+    if (!stage1.passed || stage1.value === null) {
+      record(stage1.failures, stage1.checks_run);
+      if (result.stop_reason === 'refusal') return fallback('REFUSAL');
+      retry = buildRetryMessage(stage1.failures);
+      continue;
+    }
+    const comp: PlanComposition = stage1.value;
+    const computedAt = deps.clock();
+    const picks = os.option_sets.map((o) => Object.fromEntries((comp.options.find((c) => c.option_set_id === o.option_set_id)?.selections ?? []).map((s) => [s.slot, s.candidate_id])));
+    const costs: OptionCost[] = os.option_sets.map((option, i) => costOption({ option, selections: picks[i], candidateSet: cs, planCurrency: planner.plan_currency, displayCurrency, computedAt, config: planner.cost }));
+    const runs: RuleRun[] = os.option_sets.map((option, i) => {
+      const totals = (costs[i] as OptionCost).totals;
+      const optionLowMinor = request.budget === undefined ? undefined : optionLowForBudget(totals, request.budget.currency, cs.fx_rates);
+      return runRules(buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules }), 'AI_DRAFT', planner.rules);
+    });
+    const stage2 = validatePostCosting(stage1, {
+      rule_results: runs.flatMap((run, i) => run.results.map((r) => ({ option_id: os.option_sets[i]?.option_set_id ?? null, rule: r.rule, outcome: r.outcome, codes: r.codes }))),
+      costed_options: os.option_sets.map((o, i) => ({
+        option_id: o.option_set_id,
+        label_code: o.label_code,
+        incl_indicative_hospital: (costs[i] as OptionCost).totals.incl_indicative_hospital,
+        first_appointment: o.items.find((it) => it.item_key === 'hospital_consult')?.dates.start ?? o.anchors.first_appointment.earliest,
+      })),
+    });
+    record(stage2.failures, stage2.checks_run);
+    if (!stage2.passed) {
+      retry = buildRetryMessage(stage2.failures);
+      continue;
+    }
+
+    // 6. Render, then check the plan against its schema.
+    const plan = renderPlan({
+      ids, created_at: deps.clock(), review_state: config.review_state, request, candidateSet: cs, optionSets: os, composition: comp, costs, runs,
+      generated_by: { mode: 'AI_DRAFT', model: result.requested_model, answered_by_model: result.answered_by_model, effort: result.effort, prompt_version: result.prompt_version, schema_version: result.schema_version, ...versions },
+      validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
+      config: config.render,
+    });
+    return finish(plan, { outcome: plan.outcome, fallback_reason: null, attempts }, os);
+  }
+  return fallback('VALIDATION_FAILED');
+}

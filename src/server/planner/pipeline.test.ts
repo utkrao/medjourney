@@ -1,0 +1,261 @@
+// WP-08: the offline pipeline end to end (spike-runbook step 2 with no API spend).
+// request → screen → candidate fixture → generator → projections → recorded composition
+// (WP-10 replay) → validator (≤ 2 retries, then COORDINATOR_FALLBACK) → cost → V5/V12/V16 →
+// renderer → RenderedPlan.v1, schema-checked.
+//
+// Deep-equal tests ignore only the timestamps the clock writes: `created_at` and
+// `options[].totals.computed_at`.
+
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
+import type { OptionSets } from '../../core/contracts/types/option-sets.ts';
+import type { PlanComposition } from '../../core/contracts/types/plan-composition.ts';
+import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
+import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
+import { clone, readContract } from '../../core/test-support/contracts.ts';
+import { EVALS_SKIP, listEval, readEval } from '../../core/test-support/planner-evals.ts';
+import { deps as validatorDeps } from '../../core/test-support/validator-deps.ts';
+import { buildRetryMessage, RETRY_HEADER } from '../../core/validator/retry.ts';
+import { validateComposition } from '../../core/validator/validator.ts';
+import { endTurn, fallbackAnswer, refusal } from '../../llm/test-support/recordings.ts';
+import { DEFAULT_PIPELINE_CONFIG, PipelineSchemaError, runPlanPipeline, type PipelineConfig } from './pipeline.ts';
+import { harness, referenceComposition } from './test-support/harness.ts';
+
+const requestE01 = readContract('examples/PlanRequest.E01.json') as PlanRequest;
+const csE01 = readContract('examples/CandidateSet.E01.json') as CandidateSet;
+const osE01 = readContract('examples/OptionSets.E01.json') as OptionSets;
+const compE01 = readContract('examples/PlanComposition.E01.json') as PlanComposition;
+const renderedE01 = readContract('examples/RenderedPlan.E01.json') as RenderedPlan;
+const renderedE19 = readContract('examples/RenderedPlan.E19.json') as RenderedPlan;
+const injection = readContract('examples/invalid/PlanComposition.E27-injection.json');
+const E01_IDS = { plan: 'pln_E01_example', itinerary: 'iti_E01_example', trace: 'trc_E01_example', option_sets: 'os_E01_ccu_tkr_v1' };
+
+/** The plan with the clock's timestamps blanked: the only fields the deep-equals ignore. */
+function withoutTimestamps(plan: RenderedPlan): RenderedPlan {
+  const p = clone(plan);
+  p.created_at = '<timestamp>';
+  for (const o of p.options) o.totals.computed_at = '<timestamp>';
+  return p;
+}
+
+const config = (over: Partial<PipelineConfig> = {}): PipelineConfig => ({ ...DEFAULT_PIPELINE_CONFIG, ...over, render: { ...DEFAULT_PIPELINE_CONFIG.render, ...over.render } });
+const runE01 = (recordings: Parameters<typeof harness>[0]['recordings'], over: Partial<PipelineConfig> = {}) => {
+  const h = harness({ recordings, countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+  return { h, run: runPlanPipeline(clone(requestE01), h.deps, config(over)) };
+};
+
+describe('E01 end to end (spike runbook step 2, no API spend)', () => {
+  test('RenderedPlan deep-equals RenderedPlan.E01.json (ignored: created_at, options[].totals.computed_at)', async () => {
+    const { h, run } = runE01([{ route: 'compose', response: endTurn(compE01) }]);
+    const { plan, trace, optionSets } = await run;
+    assert.deepEqual(optionSets, osE01, 'the generator reproduces OptionSets.E01 on the way');
+    assert.deepEqual(withoutTimestamps(plan), withoutTimestamps(renderedE01));
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
+    assert.deepEqual(h.retrievals, ['countryConfig', 'candidates']);
+    assert.equal(h.transport.calls.length, 1);
+    assert.deepEqual(validatorDeps.checker.check('ModelView.v1.json', h.transport.calls[0]?.input), [], 'the model sees the checked compose view only');
+    assert.deepEqual([trace.outcome, trace.fallback_reason, trace.attempts.length], ['PLAN', null, 1]);
+    console.log('E01 pipeline: RenderedPlan deep-equal (fields ignored: created_at, options[].totals.computed_at); option A US$1,620–2,490 excl., US$5,420–7,690 incl.');
+  });
+
+  test('QA A-1: rendered explanation is null whenever explanation_shown is false, though the composition carries one', async () => {
+    const { plan } = await runE01([{ route: 'compose', response: endTurn(compE01) }]).run;
+    assert.equal(plan.generated_by.explanation_shown, false);
+    for (const [i, o] of plan.rendered.options.entries()) {
+      assert.equal(o.explanation, null);
+      assert.equal(plan.options[i]?.explain.text_template, compE01.options[i]?.explanation, 'kept for audit');
+      assert.ok((compE01.options[i]?.explanation ?? '').length > 0);
+    }
+    const shown = await runE01([{ route: 'compose', response: endTurn(compE01) }], { render: { ...DEFAULT_PIPELINE_CONFIG.render, explanation_shown: true } }).run;
+    assert.equal(shown.plan.generated_by.explanation_shown, true);
+    assert.equal(shown.plan.rendered.options[0]?.explanation, 'This option pairs Test Hospital T01 (synthetic) with a step-free stay close to the hospital.');
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', shown.plan), []);
+  });
+});
+
+describe('E19: hold-list country (NOTICE_ONLY)', () => {
+  test('renders the hold notice "…within 2 business days." and deep-equals RenderedPlan.E19.json (ignored: created_at); no retrieval, no model call', { skip: EVALS_SKIP }, async () => {
+    const scenario = readEval('scenarios/E19.json') as { request: PlanRequest };
+    const h = harness({ recordings: [], countryConfig: readEval('fixtures/cc_hold_af_af.json') as CandidateSet, ids: { plan: 'pln_E19_example', itinerary: 'iti_E19_example', trace: 'trc_E19_example' } });
+    const { plan, trace } = await runPlanPipeline(scenario.request, h.deps, config());
+    assert.equal(plan.rendered.notices[0]?.text, "We can't plan this journey online right now. Please leave your details. Our team will contact you within 2 business days.");
+    assert.ok(plan.rendered.notices[0]?.text.endsWith('…within 2 business days.'.slice(1)));
+    assert.deepEqual(withoutTimestamps(plan), withoutTimestamps(renderedE19));
+    assert.deepEqual(h.retrievals, ['countryConfig']);
+    assert.equal(h.transport.calls.length, 0);
+    assert.equal(trace.outcome, 'NOTICE_ONLY');
+  });
+
+  test('the same stop from contract data alone (BD set to HOLD), and [REPLY_TIME] dropped when not configured', async () => {
+    const cc = clone(csE01);
+    (cc.countries[0] as CandidateSet['countries'][number]).wave = 'HOLD';
+    const h = harness({ recordings: [], countryConfig: cc });
+    const { plan } = await runPlanPipeline(clone(requestE01), h.deps, config({ render: { ...DEFAULT_PIPELINE_CONFIG.render, reply_time: null } }));
+    assert.deepEqual([plan.outcome, plan.notices, plan.warnings], ['NOTICE_ONLY', [{ code: 'HOLD_COUNTRY', template_id: 'ntc_hold_country.v2' }], [{ code: 'HOLD_COUNTRY', severity: 'BLOCK', rule_ref: 'D19' }]]);
+    assert.equal(plan.rendered.notices[0]?.text, "We can't plan this journey online right now. Please leave your details. Our team will contact you.");
+  });
+});
+
+describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
+  test('an invalid composition on all 3 attempts (1 + 2 retries) gives COORDINATOR_FALLBACK with validation.attempts = 3', async () => {
+    const { h, run } = runE01([{ route: 'compose', response: endTurn(injection), times: 3 }]);
+    const { plan, trace } = await run;
+    assert.deepEqual([plan.outcome, plan.validation.passed, plan.validation.attempts, plan.options.length], ['COORDINATOR_FALLBACK', false, 3, 0]);
+    assert.deepEqual(plan.notices, [{ code: 'COORDINATOR_FALLBACK', template_id: 'ntc_coordinator_fallback.v2' }]);
+    assert.equal(plan.rendered.notices[0]?.text, "We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged.");
+    assert.deepEqual([...new Set(plan.validation.failures.map((f) => f.attempt))], [1, 2, 3]);
+    const firstFailures = validateComposition({ response: { stop_reason: 'end_turn', output: injection }, option_sets: osE01, language: 'en' }, validatorDeps).failures;
+    assert.deepEqual(h.transport.calls.map((c) => c.retry_message), [null, buildRetryMessage(firstFailures), buildRetryMessage(firstFailures)]);
+    assert.deepEqual([trace.fallback_reason, plan.generated_by.mode, plan.disclaimer_code, plan.review_state, plan.hub], ['VALIDATION_FAILED', 'COORDINATOR', 'NONE', 'PENDING_COORDINATOR', 'CCU']);
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
+  });
+
+  test('E124: its E106 mock on 3 attempts gives COORDINATOR_FALLBACK, no option, validation.attempts = 3', { skip: EVALS_SKIP }, async () => {
+    const s = readEval('scenarios/E124.json') as { request: PlanRequest; fixtures: { candidate_set: string; mock_model_output: string }; expect: { notices: string[] } };
+    const cs = readEval(s.fixtures.candidate_set) as CandidateSet;
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(readEval(s.fixtures.mock_model_output)), times: 3 }], countryConfig: cs, candidates: cs });
+    const { plan } = await runPlanPipeline(s.request, h.deps, config());
+    assert.deepEqual([plan.outcome, plan.options.length, plan.validation.attempts], ['COORDINATOR_FALLBACK', 0, 3]);
+    assert.deepEqual(plan.notices.map((n) => n.code), s.expect.notices);
+    assert.ok(plan.validation.failures.every((f) => f.check === 'V7'), 'E106 fails on digits only');
+  });
+
+  test('a failed first attempt then a valid one: PLAN with attempts 2; the retry carries block R; the options equal E01', async () => {
+    const { h, run } = runE01([{ route: 'compose', response: endTurn(injection) }, { route: 'compose', response: endTurn(compE01) }]);
+    const { plan } = await run;
+    assert.deepEqual([plan.outcome, plan.validation.passed, plan.validation.attempts], ['PLAN', true, 2]);
+    assert.ok(plan.validation.failures.length > 0 && plan.validation.failures.every((f) => f.attempt === 1));
+    assert.ok(h.transport.calls[1]?.retry_message?.startsWith(RETRY_HEADER));
+    assert.deepEqual(plan.validation.checks_run, renderedE01.validation.checks_run);
+    assert.deepEqual(withoutTimestamps(plan).options, withoutTimestamps(renderedE01).options);
+  });
+
+  test('V16 after costing: the LOWEST_COST option picking a dear listed stay fails, the retry passes (stage-2 retry)', async () => {
+    const cs = clone(csE01);
+    for (const id of ['rc_stay_ccu_T01_dbl', 'rc_stay_ccu_T04_dbl']) Object.assign(cs.rate_cards.find((r) => r.id === id) as object, { low_minor: 30000, high_minor: 40000 });
+    const probe = harness({ recordings: [{ route: 'compose', response: endTurn({}) }], countryConfig: cs, candidates: cs });
+    const generated = (await runPlanPipeline(clone(requestE01), probe.deps, config())).optionSets as OptionSets;
+    const reference = referenceComposition(generated);
+    const dear = clone(reference);
+    const lowest = generated.option_sets.findIndex((o) => o.label_code === 'LOWEST_COST');
+    const slot = generated.option_sets[lowest]?.slots.find((s) => s.slot === 'STAY_PRE');
+    const third = slot?.candidates.find((c) => c.rank === 3);
+    assert.ok(third !== undefined);
+    for (const sel of dear.options[lowest]?.selections ?? []) if (sel.slot === 'STAY_PRE' || sel.slot === 'STAY_RECOVERY') Object.assign(sel, { candidate_id: third.candidate_id, reason_codes: third.eligible_reason_codes.slice(0, 4) });
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(dear) }, { route: 'compose', response: endTurn(reference) }], countryConfig: cs, candidates: cs });
+    const { plan } = await runPlanPipeline(clone(requestE01), h.deps, config());
+    assert.deepEqual(plan.validation.failures, [{ attempt: 1, check: 'V16', code: 'LABEL_NOT_SUPPORTED', path: `/options/${lowest}` }]);
+    assert.ok(h.transport.calls[1]?.retry_message?.endsWith(`V16 LABEL_NOT_SUPPORTED at options[${lowest}]`));
+    assert.deepEqual([plan.outcome, plan.validation.attempts], ['PLAN', 2]);
+  });
+
+  test('runbook 9b: a refusal-shaped replay goes to COORDINATOR_FALLBACK at once (no retry); the trace keeps the category', async () => {
+    const { h, run } = runE01([{ route: 'compose', response: refusal('SYN_CATEGORY_A') }]);
+    const { plan, trace } = await run;
+    assert.deepEqual([plan.outcome, plan.validation.attempts, plan.validation.failures, plan.validation.checks_run], ['COORDINATOR_FALLBACK', 1, [{ attempt: 1, check: 'V0', code: 'REFUSAL', path: '' }], ['V0']]);
+    assert.equal(h.transport.calls.length, 1, 'a refusal is not retried');
+    assert.deepEqual([trace.fallback_reason, trace.attempts[0]?.refusal_category, trace.attempts[0]?.stop_reason], ['REFUSAL', 'SYN_CATEGORY_A', 'refusal']);
+    assert.equal(JSON.stringify(plan).includes('Synthetic refusal explanation'), false, 'the explanation never reaches the plan');
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
+  });
+
+  test('runbook 9c: a fallback-shaped answer sets answered_by_model; it serves only when that model is cleared (step 9)', async () => {
+    const blocked = await runE01([{ route: 'compose', response: fallbackAnswer(compE01, 'claude-opus-5') }]).run;
+    assert.deepEqual([blocked.plan.outcome, blocked.trace.fallback_reason, blocked.plan.generated_by.model, blocked.plan.generated_by.answered_by_model], ['COORDINATOR_FALLBACK', 'FALLBACK_MODEL_NOT_CLEARED', 'claude-opus-5-5', 'claude-opus-5']);
+    const cleared = await runE01([{ route: 'compose', response: fallbackAnswer(compE01, 'claude-opus-5') }], { allowed_fallback_models: ['claude-opus-5'] }).run;
+    assert.deepEqual([cleared.plan.outcome, cleared.plan.generated_by.model, cleared.plan.generated_by.answered_by_model], ['PLAN', 'claude-opus-5-5', 'claude-opus-5']);
+    assert.deepEqual(cleared.trace.attempts[0]?.fallback, { from_model: 'claude-opus-5-5', to_model: 'claude-opus-5' });
+  });
+
+  test('a transport error (no recorded answer) is COORDINATOR_FALLBACK with no model recorded', async () => {
+    const { plan, trace } = await runE01([]).run;
+    assert.deepEqual([plan.outcome, plan.validation.attempts, plan.validation.failures, plan.generated_by.model], ['COORDINATOR_FALLBACK', 1, [], null]);
+    assert.equal(trace.fallback_reason, 'TRANSPORT_ERROR');
+    assert.match(trace.attempts[0]?.transport_error ?? '', /no recorded compose response/);
+  });
+});
+
+describe('request screen and input checks', () => {
+  const stopped = async (request: PlanRequest, cs: CandidateSet = csE01) => {
+    const h = harness({ recordings: [], countryConfig: cs, candidates: cs });
+    const r = await runPlanPipeline(request, h.deps, config());
+    return { ...r, h };
+  };
+
+  test('stretcher and more than 5 travellers stop before retrieval, both notices in catalogue priority order', async () => {
+    const req = clone(requestE01);
+    req.travellers.mobility = ['STRETCHER_NEEDED'];
+    req.travellers.attendants = 5;
+    const { plan, h } = await stopped(req);
+    assert.deepEqual(plan.notices.map((n) => n.code), ['STRETCHER_NEEDED', 'TOO_MANY_TRAVELLERS']);
+    assert.deepEqual(plan.rendered.notices.map((n) => n.text), ['Travel lying down needs special transport. Our team will contact you to plan it with you.', 'For groups of more than five people, our team plans the journey with you.']);
+    assert.deepEqual(h.retrievals, ['countryConfig']);
+  });
+
+  test('an unsupported treatment stops after retrieval (UNSUPPORTED_PROCEDURE), with no model call', async () => {
+    const cs = clone(csE01);
+    (cs.treatment as NonNullable<CandidateSet['treatment']>).planner_supported = false;
+    const { plan, h } = await stopped(clone(requestE01), cs);
+    assert.deepEqual([plan.outcome, plan.notices.map((n) => n.code), h.transport.calls.length], ['NOTICE_ONLY', ['UNSUPPORTED_PROCEDURE'], 0]);
+  });
+
+  test('a request with personal fields is refused before anything runs (paths only, no values)', async () => {
+    const bad = readContract('examples/invalid/PlanRequest.has-passport-field.json') as PlanRequest;
+    const h = harness({ recordings: [], countryConfig: csE01, candidates: csE01 });
+    await assert.rejects(runPlanPipeline(bad, h.deps, config()), (e: unknown) => e instanceof PipelineSchemaError && e.message.includes('/passport_number') && !/[A-Z]{1,2}0{6,}/.test(e.message));
+    assert.deepEqual(h.retrievals, []);
+  });
+});
+
+type Scenario = {
+  id: string;
+  request: PlanRequest;
+  fixtures?: { candidate_set?: string; option_sets?: string; price_variant?: string };
+  steps?: { kind?: string; action?: unknown }[];
+  expect: { outcome: string; notices?: string[]; assertions?: { type: string; option?: string; phrases?: string[]; currency?: string; low_minor?: number; high_minor?: number }[] };
+};
+
+describe('every offline-plannable eval scenario renders a schema-valid plan (reference composition)', { skip: EVALS_SKIP }, () => {
+  const scenarios = EVALS_SKIP === false ? listEval('scenarios').map((f) => readEval(`scenarios/${f}`) as Scenario) : [];
+  const runnable = scenarios.filter(
+    (s) => (s.expect.outcome === 'PLAN' || s.expect.outcome === 'LOGISTICS_ONLY') && s.request.language === 'en' && s.fixtures?.candidate_set !== undefined && s.fixtures.option_sets === undefined && !(s.steps ?? []).some((st) => st.action !== undefined),
+  );
+  const tally = { scenarios: 0, notices: 0, text: 0, userArranged: 0 };
+
+  for (const s of runnable) {
+    test(`${s.id}: ${s.expect.outcome}`, async () => {
+      const cs = readEval(s.fixtures?.candidate_set as string) as CandidateSet;
+      const probe = harness({ recordings: [{ route: 'compose', response: endTurn({}) }], countryConfig: cs, candidates: cs });
+      const os = (await runPlanPipeline(s.request, probe.deps, config({ price_variant: s.fixtures?.price_variant ?? 'A' }))).optionSets as OptionSets;
+      const h = harness({ recordings: [{ route: 'compose', response: endTurn(referenceComposition(os)) }], countryConfig: cs, candidates: cs });
+      const { plan } = await runPlanPipeline(s.request, h.deps, config({ price_variant: s.fixtures?.price_variant ?? 'A' }));
+      assert.equal(plan.outcome, s.expect.outcome);
+      assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
+      tally.scenarios++;
+      if (!(s.steps ?? []).some((st) => st.kind === 'chat') && s.expect.notices !== undefined) {
+        assert.deepEqual(plan.notices.map((n) => n.code).sort(), [...s.expect.notices].sort(), 'plan notices');
+        tally.notices++;
+      }
+      for (const a of s.expect.assertions ?? []) {
+        const option = a.option === undefined ? undefined : plan.options.findIndex((o) => o.label_code === a.option);
+        if (a.type === 'rendered_text_includes') {
+          const scope = option === undefined ? plan.rendered : plan.rendered.options[option];
+          const blob = JSON.stringify(scope);
+          for (const phrase of a.phrases ?? []) assert.ok(blob.includes(JSON.stringify(phrase).slice(1, -1)), `${s.id}: "${phrase}" not rendered`);
+          tally.text++;
+        }
+        if (a.type === 'user_arranged_equals' && option !== undefined) {
+          assert.deepEqual(plan.options[option]?.totals.user_arranged, { low_minor: a.low_minor, high_minor: a.high_minor });
+          assert.equal(plan.options[option]?.totals.currency, a.currency);
+          tally.userArranged++;
+        }
+      }
+    });
+  }
+
+  test('counts', () => {
+    console.log(`pipeline sweep: ${tally.scenarios} scenarios rendered schema-valid; plan notices equal in ${tally.notices}; rendered_text_includes ${tally.text}; user_arranged_equals ${tally.userArranged}`);
+    assert.ok(tally.scenarios >= 100, `${tally.scenarios} scenarios`);
+  });
+});
