@@ -1,0 +1,107 @@
+{
+ "schema_version": "CandidateSet.v1",
+ "candidate_set_id": "cs_cc_hold_ru_bd",
+ "as_of": "2027-07-01",
+ "synthetic": true,
+ "fixture_note": "SYNTHETIC (T-001 eval set v1): invented hospitals, partners, prices, fares and FX. Country and visa rows copy the Sprint-0 templates (VERIFY). Screen-only country_config for the hold list (D19): residence RU (wave HOLD), nationality BD (wave W1). The screen runs before retrieval, so only countries[] is read; hub and treatment are null.",
+ "request_hash": "sha256:33338fc425240000",
+ "retrieved_at": "2027-07-01T04:30:00Z",
+ "countries": [
+  {
+   "id": "country_RU",
+   "source_ref": "Sprint-0/planner-data-templates/countries.csv (wave and hub config; row has no external source yet - VERIFY)",
+   "verified_at": "2026-12-23",
+   "confidence": "UNKNOWN",
+   "valid_until": null,
+   "status": "VERIFY",
+   "iso2": "RU",
+   "name_en": "Russia",
+   "wave": "HOLD",
+   "wave4_no_flight_packages": false,
+   "default_hubs": [],
+   "languages": [
+    "ru"
+   ],
+   "currency": "RUB"
+  },
+  {
+   "id": "country_BD",
+   "source_ref": "PRD-1 section 4.1 (indianvisaonline; IATO circular) via countries.csv",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "valid_until": null,
+   "status": "VERIFY",
+   "iso2": "BD",
+   "name_en": "Bangladesh",
+   "wave": "W1",
+   "wave4_no_flight_packages": false,
+   "default_hubs": [
+    "CCU"
+   ],
+   "languages": [
+    "bn",
+    "en"
+   ],
+   "currency": "BDT"
+  }
+ ],
+ "hub": null,
+ "treatment": null,
+ "hospitals": [],
+ "procedure_protocols": [],
+ "hospital_packages": [],
+ "stays": [],
+ "transfer_operators": [],
+ "interpreters": [],
+ "care_providers": [],
+ "travel_agents": [],
+ "rate_cards": [],
+ "visa_rule": {
+  "id": "visa_bd_v1",
+  "source_ref": "https://indianvisaonline.gov.in/evisa/tvoa.html; IATO circular 1750 (via visa_rules.csv)",
+  "verified_at": "2026-11-07",
+  "confidence": "PROVIDER_INDICATIVE",
+  "status": "VERIFY",
+  "nationality_iso2": "BD",
+  "route": "E_MEDICAL",
+  "apply_min_days": 4,
+  "apply_max_days": 120,
+  "processing_buffer_days": 7,
+  "attendant_limit": 2,
+  "attendant_scheme_note": "Gratis e-Medical scheme for air travel: 1 patient and up to 3 attendants (IATO circular 1750) - VERIFY",
+  "validity_note": "Portal says 1 year multiple entry; portal FAQ says 60 days - keep configurable",
+  "extension_note": "e-Visa described as non-extendable; hospital extension letter via MHA portal + e-FRRO - counsel B7",
+  "in_person_location": null
+ },
+ "visa_fees": [
+  {
+   "id": "visafee_bd_emed_patient",
+   "source_ref": "IATO circular 1750 (via visa_rules.csv)",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "status": "VERIFY",
+   "visa_rule_id": "visa_bd_v1",
+   "traveller_role": "PATIENT",
+   "fee_minor": 0,
+   "currency": "USD",
+   "pay_to": "OFFICIAL_PORTAL",
+   "conditions": "Air travel under the gratis e-Medical scheme (template source; VERIFY)"
+  },
+  {
+   "id": "visafee_bd_emed_attendant",
+   "source_ref": "IATO circular 1750 (via visa_rules.csv)",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "status": "VERIFY",
+   "visa_rule_id": "visa_bd_v1",
+   "traveller_role": "ATTENDANT",
+   "fee_minor": 0,
+   "currency": "USD",
+   "pay_to": "OFFICIAL_PORTAL",
+   "conditions": "Air travel under the gratis e-Medical scheme (template source; VERIFY)"
+  }
+ ],
+ "flight_estimates": [],
+ "fx_rates": [],
+ "package_prices": []
+}

@@ -1,4 +1,5 @@
-// Contract manifest check (WP-02). Network-free. Rules live in scripts/lib/manifest.ts.
+// Frozen-copy manifest check (WP-02; WP-09 adds the eval set). Network-free. Rules live in
+// scripts/lib/manifest.ts.
 //
 //   node scripts/check-manifest.ts          check contracts/v1.3 against MANIFEST.json (always)
 //                                           and against Sprint-1/planner (when found by walking
@@ -7,6 +8,8 @@
 //                                           contracts/<version>/ folder, and write its manifest.
 //                                           Refuses if that folder already has a manifest: a
 //                                           frozen copy is never refreshed in place.
+//   --evals (with or without --copy)        the same for the eval set: evals/v1.2 against
+//                                           Sprint-1/planner/evals (scenarios, fixtures)
 //
 // Exit code 1 on any problem.
 
@@ -16,36 +19,36 @@ import {
   buildManifest,
   compareCopyToManifest,
   compareCopyToSource,
-  CONTRACTS_DIR,
-  COPIED_FOLDERS,
+  CONTRACTS_SPEC,
+  EVALS_SPEC,
   findUp,
   isContractPath,
   MANIFEST_FILE,
   parseManifest,
   serialiseManifest,
-  SOURCE_DIR,
+  type CopySpec,
 } from './lib/manifest.ts';
 import { repoRoot, walkFiles } from './lib/repo.ts';
 
-/** Every contract file under `base` (the copied folders only), keyed by path relative to `base`. */
-export function readContractFiles(base: string): Map<string, Uint8Array> {
+/** Every file of a copy under `base` (the spec's folders only), keyed by path relative to `base`. */
+export function readContractFiles(base: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
-  for (const folder of COPIED_FOLDERS) {
+  for (const folder of spec.folders) {
     const dir = join(base, folder);
     if (!existsSync(dir)) continue;
     for (const rel of walkFiles(dir)) {
       const path = `${folder}/${rel}`;
-      if (isContractPath(path)) files.set(path, readFileSync(join(dir, rel)));
+      if (isContractPath(path, spec)) files.set(path, readFileSync(join(dir, rel)));
     }
   }
   return files;
 }
 
-/** The directory that contains Sprint-1/planner, found by walking up from `start`, or null. */
-export function findSourceRoot(start: string): string | null {
+/** The directory that contains the spec's source (Sprint-1/planner by default), found by walking up from `start`, or null. */
+export function findSourceRoot(start: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): string | null {
   const hasSource = (dir: string): boolean => {
     try {
-      return statSync(join(dir, SOURCE_DIR)).isDirectory();
+      return statSync(join(dir, spec.source)).isDirectory();
     } catch {
       return false;
     }
@@ -53,67 +56,69 @@ export function findSourceRoot(start: string): string | null {
   return findUp(start, hasSource, dirname);
 }
 
-export function check(root: string): number {
-  const copyDir = join(root, CONTRACTS_DIR);
+export function check(root: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): number {
+  const copyDir = join(root, spec.dir);
   const manifestPath = join(copyDir, MANIFEST_FILE);
   if (!existsSync(manifestPath)) {
-    console.error(`BLOCKED: ${CONTRACTS_DIR}/${MANIFEST_FILE} not found`);
+    console.error(`BLOCKED: ${spec.dir}/${MANIFEST_FILE} not found`);
     return 1;
   }
   let manifest;
   try {
-    manifest = parseManifest(readFileSync(manifestPath, 'utf8'));
+    manifest = parseManifest(readFileSync(manifestPath, 'utf8'), spec);
   } catch (err) {
-    console.error(`BLOCKED: ${CONTRACTS_DIR}/${MANIFEST_FILE}: ${(err as Error).message}`);
+    console.error(`BLOCKED: ${spec.dir}/${MANIFEST_FILE}: ${(err as Error).message}`);
     return 1;
   }
-  const copy = readContractFiles(copyDir);
-  const problems = compareCopyToManifest(manifest, copy);
-  console.log(`manifest: ${manifest.files.length} file(s) listed, ${copy.size} in ${CONTRACTS_DIR}`);
+  const copy = readContractFiles(copyDir, spec);
+  const problems = compareCopyToManifest(manifest, copy, spec);
+  console.log(`manifest: ${manifest.files.length} file(s) listed, ${copy.size} in ${spec.dir}`);
 
-  const sourceRoot = findSourceRoot(root);
+  const sourceRoot = findSourceRoot(root, spec);
   if (sourceRoot === null) {
-    console.log(`WARN: ${SOURCE_DIR} not found above ${root}; source comparison skipped (copy vs manifest still checked)`);
+    console.log(`WARN: ${spec.source} not found above ${root}; source comparison skipped (copy vs manifest still checked)`);
   } else {
-    const sourceProblems = compareCopyToSource(manifest, readContractFiles(join(sourceRoot, SOURCE_DIR)), copy);
-    console.log(`source: compared with ${join(sourceRoot, SOURCE_DIR)}`);
+    const sourceProblems = compareCopyToSource(manifest, readContractFiles(join(sourceRoot, spec.source), spec), copy, spec);
+    console.log(`source: compared with ${join(sourceRoot, spec.source)}`);
     problems.push(...sourceProblems);
   }
   if (problems.length === 0) {
-    console.log(`contract manifest: ${CONTRACTS_DIR} matches ${MANIFEST_FILE}${sourceRoot === null ? '' : ` and ${SOURCE_DIR}`}`);
+    console.log(`${spec.label}: ${spec.dir} matches ${MANIFEST_FILE}${sourceRoot === null ? '' : ` and ${spec.source}`}`);
     return 0;
   }
   for (const p of problems) console.error(`BLOCKED: ${p}`);
   return 1;
 }
 
-export function copy(root: string): number {
-  const copyDir = join(root, CONTRACTS_DIR);
+export function copy(root: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): number {
+  const copyDir = join(root, spec.dir);
   if (existsSync(join(copyDir, MANIFEST_FILE))) {
-    console.error(`BLOCKED: ${CONTRACTS_DIR} is a frozen copy (it has a ${MANIFEST_FILE}). Copy a new version into a new folder instead.`);
+    console.error(`BLOCKED: ${spec.dir} is a frozen copy (it has a ${MANIFEST_FILE}). Copy a new version into a new folder instead.`);
     return 1;
   }
-  const sourceRoot = findSourceRoot(root);
+  const sourceRoot = findSourceRoot(root, spec);
   if (sourceRoot === null) {
-    console.error(`BLOCKED: ${SOURCE_DIR} not found above ${root}`);
+    console.error(`BLOCKED: ${spec.source} not found above ${root}`);
     return 1;
   }
-  const files = readContractFiles(join(sourceRoot, SOURCE_DIR));
+  const files = readContractFiles(join(sourceRoot, spec.source), spec);
   for (const path of files.keys()) {
     const target = join(copyDir, path);
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(sourceRoot, SOURCE_DIR, path), target);
+    copyFileSync(join(sourceRoot, spec.source, path), target);
   }
-  const manifest = buildManifest(readContractFiles(copyDir));
+  const manifest = buildManifest(readContractFiles(copyDir, spec), spec);
   writeFileSync(join(copyDir, MANIFEST_FILE), serialiseManifest(manifest));
-  console.log(`copied ${files.size} file(s) from ${SOURCE_DIR} to ${CONTRACTS_DIR}; wrote ${MANIFEST_FILE}`);
+  console.log(`copied ${files.size} file(s) from ${spec.source} to ${spec.dir}; wrote ${MANIFEST_FILE}`);
   return 0;
 }
 
 export function main(argv: readonly string[]): number {
-  if (argv.length === 0) return check(repoRoot);
-  if (argv.length === 1 && argv[0] === '--copy') return copy(repoRoot);
-  console.error('usage: node scripts/check-manifest.ts [--copy]');
+  const spec = argv.includes('--evals') ? EVALS_SPEC : CONTRACTS_SPEC;
+  const rest = argv.filter((a) => a !== '--evals');
+  if (rest.length === 0) return check(repoRoot, spec);
+  if (rest.length === 1 && rest[0] === '--copy') return copy(repoRoot, spec);
+  console.error('usage: node scripts/check-manifest.ts [--evals] [--copy]');
   return 2;
 }
 

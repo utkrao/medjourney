@@ -71,6 +71,8 @@ step "import boundary and purity (src/core)" node scripts/check-imports.ts
 step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
 step "contract manifest (contracts/v1.3 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
 step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic flags, real hospital names)" node scripts/check-synthetic.ts
+# WP-09: the eval set copy, frozen like the contracts.
+step "eval-set manifest (evals/v1.2 vs MANIFEST.json, and Sprint-1/planner/evals when found)" node scripts/check-manifest.ts --evals
 
 # Slots for checks that arrive with later packages. Each becomes a real step
 # above when its package lands. Never delete a step to make the gate pass.

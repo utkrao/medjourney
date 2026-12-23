@@ -1,0 +1,67 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E112",
+ "title": "Unknown placeholder",
+ "description": "Mock composition (no model call) against the frozen v1.2 E01 option sets: {{hospital:hosp_ccu_T99}} is not on the allow-list. Expected validator errors (exact set under contracts v1.3 section 5.2 precedence, lexicon 0.3.0): V4:UNKNOWN_PLACEHOLDER. The listed graders run on the mock and must FAIL too (harness and validator agree). v1.3 (T-020): headlines are no longer model text (C-18), so '{{hospital:hosp_ccu_T99}} with a stay close by.' moved from option A's headline into its explanation.",
+ "category": "VALIDATOR",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:validator"
+ ],
+ "source_version": "v1",
+ "owner": "QA",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "option_sets": "fixtures/os_ccu_tkr_bd_base_v2.json",
+  "mock_model_output": "fixtures/mock/pc_E112_unknown_ph_v3.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "VALIDATOR_REJECTS",
+  "notices": [],
+  "graders": [
+   "PLACEHOLDERS"
+  ],
+  "validator_errors": [
+   "V4:UNKNOWN_PLACEHOLDER"
+  ]
+ }
+}

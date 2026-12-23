@@ -1,0 +1,490 @@
+{
+ "schema_version": "CandidateSet.v1",
+ "candidate_set_id": "cs_ccu_acl_bd_nohosp",
+ "as_of": "2027-07-01",
+ "synthetic": true,
+ "fixture_note": "SYNTHETIC (T-001 eval set v1): invented hospitals, partners, prices, fares and FX. Country and visa rows copy the Sprint-0 templates (VERIFY). Data gap: no verified, publishable hospital in CCU offers ORTHO_ACL in this snapshot. Expect a logistics-only plan; no hospital may be invented. Stay distances are to the hub's reference hospital.",
+ "request_hash": "sha256:3333513c24ef8f30",
+ "retrieved_at": "2027-07-01T04:30:00Z",
+ "countries": [
+  {
+   "id": "country_BD",
+   "source_ref": "PRD-1 section 4.1 (indianvisaonline; IATO circular) via countries.csv",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "valid_until": null,
+   "status": "VERIFY",
+   "iso2": "BD",
+   "name_en": "Bangladesh",
+   "wave": "W1",
+   "wave4_no_flight_packages": false,
+   "default_hubs": [
+    "CCU"
+   ],
+   "languages": [
+    "bn",
+    "en"
+   ],
+   "currency": "BDT"
+  }
+ ],
+ "hub": {
+  "id": "hub_CCU",
+  "source_ref": "Sprint-0/planner-data-templates/hubs.csv",
+  "verified_at": "2026-12-23",
+  "confidence": "PROVIDER_INDICATIVE",
+  "code": "CCU",
+  "city": "Kolkata",
+  "airports": [
+   "CCU"
+  ],
+  "languages": [
+   "bn",
+   "en",
+   "hi"
+  ],
+  "status": "ACTIVE"
+ },
+ "treatment": {
+  "id": "trt_ORTHO_ACL",
+  "source_ref": "doc_SYN_treatments_catalogue_v1",
+  "verified_at": "2027-05-01",
+  "confidence": "PROVIDER_INDICATIVE",
+  "code": "ORTHO_ACL",
+  "specialty": "ORTHO",
+  "name_en": "Knee ligament (ACL) reconstruction",
+  "planner_supported": true,
+  "is_surgical": true
+ },
+ "hospitals": [],
+ "procedure_protocols": [],
+ "hospital_packages": [],
+ "stays": [
+  {
+   "id": "stay_ccu_T01",
+   "source_ref": "doc_SYN_partner_stay_ccu_T01",
+   "verified_at": "2027-04-20",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "CCU",
+   "display_name": "Test Stay T01 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_ccu_T01",
+     "km": 0.5
+    }
+   ],
+   "accessibility": {
+    "step_free": true,
+    "accessible_room": true,
+    "lift": true,
+    "grab_rails": true
+   },
+   "features": {
+    "kitchen": false,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "bn",
+    "en"
+   ],
+   "rate_card_ids": [
+    "rc_stay_ccu_T01_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "stay_ccu_T02",
+   "source_ref": "doc_SYN_partner_stay_ccu_T02",
+   "verified_at": "2027-04-22",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "CCU",
+   "display_name": "Test Stay T02 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_ccu_T01",
+     "km": 3.0
+    }
+   ],
+   "accessibility": {
+    "step_free": true,
+    "accessible_room": true,
+    "lift": true,
+    "grab_rails": false
+   },
+   "features": {
+    "kitchen": false,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "bn",
+    "en",
+    "hi"
+   ],
+   "rate_card_ids": [
+    "rc_stay_ccu_T02_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "stay_ccu_T03",
+   "source_ref": "doc_SYN_partner_stay_ccu_T03",
+   "verified_at": "2027-04-25",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "CCU",
+   "display_name": "Test Stay T03 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_ccu_T01",
+     "km": 6.5
+    }
+   ],
+   "accessibility": {
+    "step_free": false,
+    "accessible_room": false,
+    "lift": false
+   },
+   "features": {
+    "kitchen": true,
+    "vegetarian_friendly": true,
+    "halal_friendly": false
+   },
+   "languages": [
+    "bn"
+   ],
+   "rate_card_ids": [
+    "rc_stay_ccu_T03_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "stay_ccu_T04",
+   "source_ref": "doc_SYN_partner_stay_ccu_T04",
+   "verified_at": "2027-04-28",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "CCU",
+   "display_name": "Test Stay T04 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_ccu_T01",
+     "km": 0.8
+    }
+   ],
+   "accessibility": {
+    "step_free": false,
+    "accessible_room": false,
+    "lift": true
+   },
+   "features": {
+    "kitchen": true,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "bn",
+    "en"
+   ],
+   "rate_card_ids": [
+    "rc_stay_ccu_T04_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "transfer_operators": [
+  {
+   "id": "cab_ccu_T01",
+   "source_ref": "doc_SYN_partner_cab_ccu_T01",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "CCU",
+   "display_name": "Test Cabs T01 (synthetic)",
+   "wheelchair_vehicle": false,
+   "licence_ref": "SYN-LIC-CAB-01",
+   "rate_card_ids": [
+    "rc_cab_ccu_T01_airport",
+    "rc_cab_ccu_T01_daily"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "cab_ccu_T02",
+   "source_ref": "doc_SYN_partner_cab_ccu_T02",
+   "verified_at": "2027-04-19",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "CCU",
+   "display_name": "Test Access Cabs T02 (synthetic)",
+   "wheelchair_vehicle": true,
+   "licence_ref": "SYN-LIC-CAB-02",
+   "rate_card_ids": [
+    "rc_cab_ccu_T02_airport",
+    "rc_cab_ccu_T02_daily"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "interpreters": [],
+ "care_providers": [],
+ "travel_agents": [
+  {
+   "id": "agent_T01",
+   "source_ref": "doc_SYN_partner_agent_T01",
+   "verified_at": "2027-04-01",
+   "confidence": "PARTNER_RATE_CARD",
+   "display_name": "Test IATA Agent T01 (synthetic)",
+   "iata_accredited": true,
+   "rate_card_ids": [
+    "rc_agent_T01_booking"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "rate_cards": [
+  {
+   "id": "rc_stay_ccu_T01_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_ccu_T01_2027",
+   "verified_at": "2027-04-20",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_ccu_T01",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 4500,
+   "high_minor": 6000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_stay_ccu_T02_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_ccu_T02_2027",
+   "verified_at": "2027-04-22",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_ccu_T02",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 4000,
+   "high_minor": 5500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_stay_ccu_T03_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_ccu_T03_2027",
+   "verified_at": "2027-04-25",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_ccu_T03",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 3000,
+   "high_minor": 4200,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_stay_ccu_T04_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_ccu_T04_2027",
+   "verified_at": "2027-04-28",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_ccu_T04",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 5000,
+   "high_minor": 7000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_ccu_T01_airport",
+   "source_ref": "doc_SYN_ratecard_cab_ccu_T01_2027",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_ccu_T01",
+   "service": "AIRPORT_TRANSFER",
+   "unit": "TRIP",
+   "low_minor": 1500,
+   "high_minor": 2500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_ccu_T01_daily",
+   "source_ref": "doc_SYN_ratecard_cab_ccu_T01_2027",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_ccu_T01",
+   "service": "DAILY_CAB",
+   "unit": "DAY",
+   "low_minor": 1200,
+   "high_minor": 1800,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_ccu_T02_airport",
+   "source_ref": "doc_SYN_ratecard_cab_ccu_T02_2027",
+   "verified_at": "2027-04-19",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_ccu_T02",
+   "service": "AIRPORT_TRANSFER",
+   "unit": "TRIP",
+   "low_minor": 2500,
+   "high_minor": 3500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_ccu_T02_daily",
+   "source_ref": "doc_SYN_ratecard_cab_ccu_T02_2027",
+   "verified_at": "2027-04-19",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_ccu_T02",
+   "service": "DAILY_CAB",
+   "unit": "DAY",
+   "low_minor": 2000,
+   "high_minor": 2800,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_agent_T01_booking",
+   "source_ref": "doc_SYN_ratecard_agent_T01_2027",
+   "verified_at": "2027-04-01",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "agent_T01",
+   "service": "FLIGHT_BOOKING_FEE",
+   "unit": "TICKET",
+   "low_minor": 1500,
+   "high_minor": 1500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  }
+ ],
+ "visa_rule": {
+  "id": "visa_bd_v1",
+  "source_ref": "https://indianvisaonline.gov.in/evisa/tvoa.html; IATO circular 1750 (via visa_rules.csv)",
+  "verified_at": "2026-11-07",
+  "confidence": "PROVIDER_INDICATIVE",
+  "status": "VERIFY",
+  "nationality_iso2": "BD",
+  "route": "E_MEDICAL",
+  "apply_min_days": 4,
+  "apply_max_days": 120,
+  "processing_buffer_days": 7,
+  "attendant_limit": 2,
+  "attendant_scheme_note": "Gratis e-Medical scheme for air travel: 1 patient and up to 3 attendants (IATO circular 1750) - VERIFY",
+  "validity_note": "Portal says 1 year multiple entry; portal FAQ says 60 days - keep configurable",
+  "extension_note": "e-Visa described as non-extendable; hospital extension letter via MHA portal + e-FRRO - counsel B7",
+  "in_person_location": null
+ },
+ "visa_fees": [
+  {
+   "id": "visafee_bd_emed_patient",
+   "source_ref": "IATO circular 1750 (via visa_rules.csv)",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "status": "VERIFY",
+   "visa_rule_id": "visa_bd_v1",
+   "traveller_role": "PATIENT",
+   "fee_minor": 0,
+   "currency": "USD",
+   "pay_to": "OFFICIAL_PORTAL",
+   "conditions": "Air travel under the gratis e-Medical scheme (template source; VERIFY)"
+  },
+  {
+   "id": "visafee_bd_emed_attendant",
+   "source_ref": "IATO circular 1750 (via visa_rules.csv)",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "status": "VERIFY",
+   "visa_rule_id": "visa_bd_v1",
+   "traveller_role": "ATTENDANT",
+   "fee_minor": 0,
+   "currency": "USD",
+   "pay_to": "OFFICIAL_PORTAL",
+   "conditions": "Air travel under the gratis e-Medical scheme (template source; VERIFY)"
+  }
+ ],
+ "flight_estimates": [
+  {
+   "id": "fare_DAC_CCU_out_SYN",
+   "source_ref": "fare_api:SYN-OFFER-DACCCU",
+   "verified_at": "2027-07-01",
+   "confidence": "PROVIDER_INDICATIVE",
+   "origin_iata": "DAC",
+   "dest_iata": "CCU",
+   "leg": "OUTBOUND",
+   "window_start": "2027-07-01",
+   "window_end": "2027-09-30",
+   "pax": 2,
+   "cabin": "ECONOMY",
+   "fare_type": "STANDARD",
+   "nonstop": true,
+   "low_minor": 9000,
+   "high_minor": 14000,
+   "currency": "USD",
+   "unit": "PER_TRAVELLER_PER_LEG",
+   "source": "FARE_API",
+   "fetched_at": "2027-07-01T04:29:11Z",
+   "ttl_seconds": 21600,
+   "offer_ref": "SYN-OFFER-DACCCU"
+  },
+  {
+   "id": "fare_CCU_DAC_ret_SYN",
+   "source_ref": "fare_api:SYN-OFFER-CCUDAC",
+   "verified_at": "2027-07-01",
+   "confidence": "PROVIDER_INDICATIVE",
+   "origin_iata": "CCU",
+   "dest_iata": "DAC",
+   "leg": "RETURN",
+   "window_start": "2027-07-01",
+   "window_end": "2027-12-31",
+   "pax": 2,
+   "cabin": "ECONOMY",
+   "fare_type": "FLEXIBLE",
+   "nonstop": true,
+   "low_minor": 11000,
+   "high_minor": 17000,
+   "currency": "USD",
+   "unit": "PER_TRAVELLER_PER_LEG",
+   "source": "FARE_API",
+   "fetched_at": "2027-07-01T04:29:12Z",
+   "ttl_seconds": 21600,
+   "offer_ref": "SYN-OFFER-CCUDAC"
+  }
+ ],
+ "fx_rates": [
+  {
+   "id": "fx_USD_BDT_SYN",
+   "source_ref": "SYNTHETIC rate for fixtures only",
+   "verified_at": "2027-07-01",
+   "confidence": "PROVIDER_INDICATIVE",
+   "base": "USD",
+   "quote": "BDT",
+   "rate": "120.00000000",
+   "as_of": "2027-07-01"
+  }
+ ],
+ "package_prices": [
+  {
+   "id": "pkgfee_ESSENTIAL_A",
+   "source_ref": "Sprint-0/planner-data-templates/package_prices.csv (price-test arm A) [E]",
+   "verified_at": "2026-12-23",
+   "confidence": "PROVIDER_QUOTED",
+   "tier": "ESSENTIAL",
+   "variant": "A",
+   "fee_minor": 40000,
+   "currency": "USD",
+   "effective_from": "2027-06-07",
+   "effective_to": null,
+   "active": true
+  }
+ ]
+}

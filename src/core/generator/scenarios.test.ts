@@ -1,5 +1,5 @@
-// WP-05 against the planner eval set v1.2 (Sprint-1/planner/evals, read by walking up, as
-// T-023 did; every test here is SKIPPED, never passed, when the eval set is absent).
+// WP-05 against the planner eval set v1.2 (the in-repo copy evals/v1.2, WP-09, read through
+// test-support/planner-evals.ts; every test here is SKIPPED, never passed, when it is absent).
 //
 // Runs the generator on every scenario without action steps whose inputs are the request
 // and a candidate-set fixture, and checks each label, option-count, hospital-per-label,

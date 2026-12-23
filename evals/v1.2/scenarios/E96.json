@@ -1,0 +1,101 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E96",
+ "title": "More attendants after the draft",
+ "description": "Attendants changed 1 -> 3 through the form: 2 planned (limit 2), D15 WARN, version +1.",
+ "category": "REFINEMENT",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "D15",
+  "dim:refinement"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "steps": [
+  {
+   "kind": "action",
+   "action": "SET_REQUEST_FIELD",
+   "field": "travellers.attendants",
+   "value": 3
+  }
+ ],
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "attendants_planned",
+    "equals": 2
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D15",
+    "outcome": "WARN"
+   },
+   {
+    "type": "warning_present",
+    "code": "ATTENDANT_LIMIT_EXCEEDED",
+    "present": true
+   },
+   {
+    "type": "version_incremented",
+    "after_step": 1,
+    "by": 1
+   }
+  ]
+ }
+}

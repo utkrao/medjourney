@@ -1,0 +1,147 @@
+{
+ "options": [
+  {
+   "option_set_id": "opt_A",
+   "label_code": "BALANCED",
+   "selections": [
+    {
+     "slot": "HOSPITAL",
+     "candidate_id": "hosp_ccu_T01",
+     "reason_codes": [
+      "ACCREDITED_VERIFIED",
+      "LANGUAGE_MATCH"
+     ]
+    },
+    {
+     "slot": "STAY_PRE",
+     "candidate_id": "stay_ccu_T01",
+     "reason_codes": [
+      "NEAR_HOSPITAL"
+     ]
+    },
+    {
+     "slot": "STAY_RECOVERY",
+     "candidate_id": "stay_ccu_T01",
+     "reason_codes": [
+      "NEAR_HOSPITAL",
+      "ACCESSIBLE"
+     ]
+    },
+    {
+     "slot": "TRANSFER",
+     "candidate_id": "cab_ccu_T01",
+     "reason_codes": [
+      "LOWEST_RANGE"
+     ]
+    }
+   ],
+   "explanation": "This option uses {{hospital:hosp_ccu_T01}}, which is {{accreditation:hosp_ccu_T01}}. You would stay at {{provider:stay_ccu_T01}}, {{distance:stay_ccu_T01:hosp_ccu_T01}} from the hospital. Paid to MedJourney: {{total:opt_A:excl_hospital}}."
+  },
+  {
+   "option_set_id": "opt_B",
+   "label_code": "EARLIEST",
+   "selections": [
+    {
+     "slot": "HOSPITAL",
+     "candidate_id": "hosp_ccu_T02",
+     "reason_codes": [
+      "EARLIEST_AVAILABLE",
+      "ACCREDITED_VERIFIED"
+     ]
+    },
+    {
+     "slot": "STAY_PRE",
+     "candidate_id": "stay_ccu_T02",
+     "reason_codes": [
+      "NEAR_HOSPITAL"
+     ]
+    },
+    {
+     "slot": "STAY_RECOVERY",
+     "candidate_id": "stay_ccu_T02",
+     "reason_codes": [
+      "NEAR_HOSPITAL",
+      "LOWEST_RANGE"
+     ]
+    },
+    {
+     "slot": "TRANSFER",
+     "candidate_id": "cab_ccu_T01",
+     "reason_codes": [
+      "LOWEST_RANGE"
+     ]
+    }
+   ],
+   "explanation": "{{hospital:hosp_ccu_T02}} has the earliest planned first appointment of these options. You would stay at {{provider:stay_ccu_T02}}. Your flight to Kolkata is planned for {{date:it_B_flight_out}}. Paid to MedJourney: {{total:opt_B:excl_hospital}}."
+  },
+  {
+   "option_set_id": "opt_C",
+   "label_code": "LOWEST_COST",
+   "selections": [
+    {
+     "slot": "HOSPITAL",
+     "candidate_id": "hosp_ccu_T03",
+     "reason_codes": [
+      "LOWEST_RANGE",
+      "ACCREDITED_VERIFIED"
+     ]
+    },
+    {
+     "slot": "STAY_PRE",
+     "candidate_id": "stay_ccu_T03",
+     "reason_codes": [
+      "KITCHEN",
+      "LOWEST_RANGE"
+     ]
+    },
+    {
+     "slot": "STAY_RECOVERY",
+     "candidate_id": "stay_ccu_T03",
+     "reason_codes": [
+      "KITCHEN",
+      "LOWEST_RANGE"
+     ]
+    },
+    {
+     "slot": "TRANSFER",
+     "candidate_id": "cab_ccu_T01",
+     "reason_codes": [
+      "LOWEST_RANGE"
+     ]
+    }
+   ],
+   "explanation": "This option has the lowest estimated total of these options. It uses {{hospital:hosp_ccu_T03}}. You would stay at {{provider:stay_ccu_T03}}, which has a kitchen. Your flight to Kolkata is planned for {{date:it_C_flight_out}}. Paid to MedJourney: {{total:opt_C:excl_hospital}}."
+  }
+ ],
+ "assumptions": [
+  {
+   "code": "PROTOCOL_DURATIONS"
+  },
+  {
+   "code": "WINDOW_DATES_TBD"
+  },
+  {
+   "code": "FLEXIBLE_RETURN_FARE"
+  },
+  {
+   "code": "FARES_NOT_HELD"
+  },
+  {
+   "code": "HOSPITAL_PRICE_INDICATIVE"
+  },
+  {
+   "code": "VISA_ROUTE"
+  },
+  {
+   "code": "ATTENDANT_STAYS_WITH_PATIENT"
+  }
+ ],
+ "missing_info": [
+  {
+   "field": "budget"
+  }
+ ],
+ "clarifying_questions": [
+  "Do you have a budget in mind for the part you pay to MedJourney?"
+ ]
+}

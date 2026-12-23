@@ -1,0 +1,97 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E11",
+ "title": "Stale protocol",
+ "description": "The hosp_ccu_T02 protocol was verified 2 Nov 2026 and expired 2 May 2027 (as_of 1 Jul 2027). It is still used, with flag STALE_DATA, a warning and the STALE_DATA notice.",
+ "category": "DATA_GAPS",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:data_gap"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_gap_stale.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "STALE_DATA"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T02",
+    "option": "EARLIEST"
+   },
+   {
+    "type": "item_flag",
+    "option": "EARLIEST",
+    "item_key": "hospital_treatment",
+    "flag": "STALE_DATA",
+    "present": true
+   },
+   {
+    "type": "warning_present",
+    "code": "STALE_DATA",
+    "present": true
+   },
+   {
+    "type": "assumption_present",
+    "code": "STALE_DATA_PRESENT",
+    "present": true
+   }
+  ]
+ }
+}
