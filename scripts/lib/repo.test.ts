@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { CODE_ROOTS, isTestCode, isUnder, repoRoot, SKIP_DIRS, walkFiles } from './repo.ts';
 import { testArgs } from '../run-tests.ts';
@@ -10,6 +13,19 @@ test('the walk finds repo files and never enters skipped folders', () => {
   for (const f of files) {
     const top = f.split('/');
     assert.ok(!top.some((seg) => SKIP_DIRS.has(seg)), f);
+  }
+});
+
+test('a linked worktree\'s .git file is skipped like the .git folder (T-022)', () => {
+  const base = mkdtempSync(join(tmpdir(), 'mj-walk-'));
+  try {
+    writeFileSync(join(base, '.git'), 'gitdir: /elsewhere/.git/worktrees/x\n');
+    writeFileSync(join(base, 'a.txt'), 'a');
+    mkdirSync(join(base, 'node_modules'));
+    writeFileSync(join(base, 'node_modules', 'b.txt'), 'b');
+    assert.deepEqual(walkFiles(base), ['a.txt']);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
   }
 });
 
