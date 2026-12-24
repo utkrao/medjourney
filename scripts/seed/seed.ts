@@ -16,6 +16,31 @@ import { convertTemplates, serialiseSeed, TABLE_SPECS, TEMPLATES_DIR } from './c
 
 export const SEED_DIR = 'fixtures/seed';
 
+/**
+ * Review K-10 (T-040; T-042c): the seed's reference rows (visa rules, package fees) keep their template IDs (convert.ts:
+ * "reference rows keep their values and provenance"), and the contract and eval fixtures name some of the same IDs with
+ * other content. Neither side can be renamed here: the seed must equal the converter's output for the Sprint-0
+ * templates, the fixtures are frozen copies of Sprint-1/planner, and `visa_rules_id_format` leaves no room for a seed
+ * scope. So the rule for WP-14's loader is ONE SET PER DATABASE: a development database loads the seed, a test database
+ * the fixtures, never both. This lists the records that would clash (same ID, different content; provenance fields
+ * aside), so the loader can refuse a mixed load and a test pins the list.
+ */
+export const PROVENANCE_FIELDS: readonly string[] = Object.freeze(['source_ref', 'verified_at', 'confidence', 'synthetic']);
+
+export function referenceClashes(seedRows: readonly Record<string, unknown>[], fixtureRows: readonly Record<string, unknown>[]): { id: string; fields: string[] }[] {
+  const out = new Map<string, Set<string>>();
+  for (const s of seedRows) {
+    for (const f of fixtureRows) {
+      if (typeof s['id'] !== 'string' || s['id'] !== f['id']) continue;
+      for (const k of new Set([...Object.keys(s), ...Object.keys(f)])) {
+        if (PROVENANCE_FIELDS.includes(k) || JSON.stringify(s[k] ?? null) === JSON.stringify(f[k] ?? null)) continue;
+        out.set(s['id'], (out.get(s['id']) ?? new Set()).add(k));
+      }
+    }
+  }
+  return [...out].map(([id, fields]) => ({ id, fields: [...fields].sort() })).sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
 /** The templates folder above `root`, or null when it isn't there (e.g. a copy outside the MedJourney folder). */
 export function findTemplates(root: string): string | null {
   const base = findUp(root, (dir) => existsSync(join(dir, TEMPLATES_DIR)), dirname);

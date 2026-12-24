@@ -199,6 +199,15 @@ function anchorFor(option: OptionSetsOptionSet, keys: readonly ItemKey[], field:
   return null;
 }
 
+/**
+ * The anchor the renderer gives `item` in `option` (null when its key has none). R-7: ADD_ITEM reads it for a service a
+ * P10 recompose left out, which the version's plan doesn't show.
+ */
+export function itemAnchor(option: OptionSetsOptionSet, item: Pick<OptionSetsOptionSet['items'][number], 'item_key' | 'dates'>): RenderedPlanItem['dates']['anchor'] {
+  const a = ANCHORS[item.item_key];
+  return a === undefined ? null : anchorFor(option, a[0], a[1], item.dates.start);
+}
+
 function renderedDates(option: OptionSetsOptionSet, dates: OptionSetsItemDates, anchor: readonly [ItemKey[], 'start' | 'end'] | undefined): RenderedPlanItem['dates'] {
   return {
     start: dates.start,
@@ -509,7 +518,8 @@ function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsI
     pay_to: item.pay_to,
     depends_on: [...item.depends_on],
     rule_refs: [...item.rule_refs],
-    locked: false,
+    // PC-7 (contracts §7.3): an item the generator pinned for the user (P10 recompose) is still locked.
+    locked: item.fixed_by === 'LOCKED_BY_USER',
     edited_by: 'AI',
     explain: { reason_codes: [...reasons] as RenderedPlanItem['explain']['reason_codes'], text_template: null },
   };
@@ -704,19 +714,13 @@ export type RenderPlanInput = {
   config: RenderConfig;
 };
 
-/** Renders a PLAN or LOGISTICS_ONLY RenderedPlan. Pure. */
-export function renderPlan(input: RenderPlanInput): RenderedPlan {
-  const { request, candidateSet: cs, optionSets: os, composition: comp, config } = input;
-  if (!canRender(request.language)) throw new RenderError(`no ${request.language} catalogue text yet (BN cells are placeholders, FA-8): only ${RENDER_LANGUAGES.join(', ')} renders`);
-  if (input.generated_by.explanation_shown !== config.explanation_shown) throw new RenderError('generated_by.explanation_shown must equal the explanation_shown flag');
-  if (os.option_sets.length === 0) throw new RenderError('a plan needs at least one option (use renderNoticePlan)');
-  if (input.costs.length !== os.option_sets.length || input.runs.length !== os.option_sets.length) throw new RenderError('one cost and one rule run per option');
+/** The placeholder context of a plan: per option its cost, totals text, items with their costed lines, and milestones. */
+function buildContext(cs: CandidateSet, os: OptionSets, costs: readonly OptionCost[], config: RenderConfig): Ctx {
   if (cs.hub === null) throw new RenderError('a plan needs the hub record');
-
   const ctx: Ctx = { cs, os, config, costs: new Map(), totals: new Map(), items: new Map(), milestones: new Map(), hubCity: cs.hub.city, stale: staleRecordIds(cs, config.stale_after_months) };
   os.option_sets.forEach((option, i) => {
-    const cost = input.costs[i] as OptionCost;
-    if (cost.option_id !== option.option_set_id) throw new RenderError(`cost ${cost.option_id} is not for ${option.option_set_id}`);
+    const cost = costs[i] as OptionCost;
+    if (cost === undefined || cost.option_id !== option.option_set_id) throw new RenderError(`cost ${cost?.option_id} is not for ${option.option_set_id}`);
     ctx.costs.set(option.option_set_id, cost);
     ctx.totals.set(option.option_set_id, totalsText(cost, cs, config));
     option.items.forEach((item, j) => {
@@ -726,6 +730,29 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
     });
     for (const m of option.milestones) ctx.milestones.set(m.milestone_id, m);
   });
+  return ctx;
+}
+
+/**
+ * Resolves the placeholders of a validated model text (a chat reply, API v1.2 P5 step 9; T05-m4) against a version's
+ * working set: the same context renderPlan builds, so a value reads exactly as in the version's own texts. Throws
+ * RenderError on a token it can't resolve (the caller treats that as a failed reply, never shows it).
+ */
+export function placeholderResolver(input: { candidateSet: CandidateSet; optionSets: OptionSets; costs: readonly OptionCost[]; config: RenderConfig }): (text: string) => string {
+  const ctx = buildContext(input.candidateSet, input.optionSets, input.costs, input.config);
+  return (text) => resolvePlaceholders(ctx, text);
+}
+
+/** Renders a PLAN or LOGISTICS_ONLY RenderedPlan. Pure. */
+export function renderPlan(input: RenderPlanInput): RenderedPlan {
+  const { request, candidateSet: cs, optionSets: os, composition: comp, config } = input;
+  if (!canRender(request.language)) throw new RenderError(`no ${request.language} catalogue text yet (BN cells are placeholders, FA-8): only ${RENDER_LANGUAGES.join(', ')} renders`);
+  if (input.generated_by.explanation_shown !== config.explanation_shown) throw new RenderError('generated_by.explanation_shown must equal the explanation_shown flag');
+  if (os.option_sets.length === 0) throw new RenderError('a plan needs at least one option (use renderNoticePlan)');
+  if (input.costs.length !== os.option_sets.length || input.runs.length !== os.option_sets.length) throw new RenderError('one cost and one rule run per option');
+  if (cs.hub === null) throw new RenderError('a plan needs the hub record');
+
+  const ctx = buildContext(cs, os, input.costs, config);
 
   const residenceId = cs.countries.find((c) => c.iso2 === request.origin.country)?.id ?? null;
   // Review G-2: STALE_DATA follows the records of the final picks (the model may pick rank 2 or 3).

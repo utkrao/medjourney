@@ -1,4 +1,4 @@
-// WP-09: MOVE_ITEM_DATE on the reference plan (contracts v1.4 README §7.1, §7.2), checked by hand
+// WP-09: user edits on the reference plan (contracts README §7.1, §7.2; §7.4 for REMOVE_ITEM and ADD_ITEM), checked by hand
 // against E01's option A: arrival 15 Jul, first appointment 16 Jul, admission 17–18 Jul,
 // visa decision 12 Jul.
 
@@ -73,14 +73,14 @@ describe('MOVE_ITEM_DATE (contracts §7.1)', () => {
     assert.equal(item(r.plan, 'opt_A', 'flight_out')?.flags.includes('CONFLICT'), false);
   });
 
-  test('a malformed step is refused', () => {
+  test('a malformed step throws (the scenario schema stops it first); an absent item or a backwards range is a refusal (v1.5.1, L-2)', () => {
     assert.throws(() => move({ offset_days: 1, new_date: '2027-07-11' }), /exactly one of/);
     assert.throws(() => move({ offset_days: undefined }), /exactly one of/);
     assert.throws(() => move({ offset_days: 1, option: '*' }), /needs one option/);
     assert.throws(() => move({ offset_days: 1, option: 'opt_Z' }), /no option opt_Z/);
     assert.throws(() => move({ offset_days: 1, date_field: undefined }), /date_field/);
-    assert.throws(() => move({ offset_days: 1, item_key: 'equipment' }), /has no equipment/);
-    assert.throws(() => move({ offset_days: -30, item_key: 'stay_recovery', date_field: 'end' }), /negative number of nights/);
+    assert.equal(move({ offset_days: 1, item_key: 'equipment' }).refusal, 'ITEM_NOT_IN_VERSION');
+    assert.equal(move({ offset_days: -30, item_key: 'stay_recovery', date_field: 'end' }).refusal, 'INVALID_RANGE');
     assert.equal(optionIndex(step0.option_sets as never, 'LOWEST_COST'), 2);
   });
 });
@@ -189,6 +189,27 @@ describe('PC-10 (contracts v1.5 §7.4): REMOVE_ITEM and ADD_ITEM on E01, checked
     const r2 = addItem(input({ kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: 'transfer' }, { plan: moved.plan, os: moved.optionSets, comp: moved.composition }));
     assert.equal(item(r2.plan, 'opt_A', 'transfer')?.dates.start, '2027-07-16');
     assert.equal(outcomes(r2.plan, r2.optionSets)('D6'), 'FLAG');
+  });
+
+  test('review L-2 (contracts v1.5.1 §7.4): an item the version does not hold is a refusal, never a harness error', () => {
+    // Never planned on an Essential plan, never emitted by the generator, and already removed: all three refuse with no version.
+    for (const key of ['care_physio', 'care_nursing', 'equipment', 'interpreter', 'stay_attendant_inpatient']) {
+      const r = remove(key);
+      assert.deepEqual([r.refusal, r.plan === step0.plan, r.changes.length], ['ITEM_NOT_IN_VERSION', true, 0], key);
+    }
+    const once = remove('transfer');
+    const twice = removeItem(input({ kind: 'action', action: 'REMOVE_ITEM', option: 'opt_A', item_key: 'transfer' }, { plan: once.plan, os: once.optionSets, comp: once.composition }));
+    assert.deepEqual([twice.refusal, twice.plan === once.plan], ['ITEM_NOT_IN_VERSION', true], 'a repeated "Remove" tap');
+    const moveGone = moveItemDate({ step: { kind: 'action', action: 'MOVE_ITEM_DATE', option: 'opt_A', item_key: 'transfer', date_field: 'start', offset_days: 1 } as EvalScenarioActionStep, plan: once.plan, os: once.optionSets, comp: once.composition, cs: base.candidate_set as NonNullable<typeof base.candidate_set>, request: base.request, config: pipelineConfig('A'), clock: '2027-07-01T05:00:00Z' });
+    assert.equal(moveGone.refusal, 'ITEM_NOT_IN_VERSION', 'MOVE_ITEM_DATE on a removed item');
+  });
+
+  test('review L-2 / X-5: a date move that leaves an item ending before it starts is INVALID_RANGE (negative nights), never a throw', () => {
+    // stay_pre on option A runs 15 Jul to 17–18 Jul: its end three days earlier is 14–15 Jul, before its start.
+    const r = move({ item_key: 'stay_pre', date_field: 'end', offset_days: -3 });
+    assert.deepEqual([r.refusal, r.plan === step0.plan, r.changes.length], ['INVALID_RANGE', true, 0]);
+    const ok = move({ item_key: 'stay_pre', date_field: 'end', offset_days: -1 });
+    assert.equal(ok.refusal, null, 'one night fewer is still a valid stay (REMOVE_NIGHT)');
   });
 
   test('limits: what cannot be removed, and why (§7.4 table); a locked item; ADD_ITEM refusals', () => {

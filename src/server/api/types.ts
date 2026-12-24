@@ -1,4 +1,4 @@
-// Planner API shapes (WP-16 part 1; API contract v1.1 §3, §5; contracts/api-v1.1.1/schemas).
+// Planner API shapes (WP-16; API contract v1.2.1 §3, §5; contracts/api-v1.2.3/schemas).
 //
 // Hand-written TypeScript views of PlanEvent.v1, PlanView.v1 and the parts of PlanDiff.v1 the server reads
 // (ADR-013: the JSON Schemas are the contract of record and win on any difference). The tests check every event
@@ -96,7 +96,7 @@ export type PlanSessionView = {
   journey_id: string | null;
   active_run_id: string | null;
   undo: { available: boolean; restores_version: number | null };
-  chat: { enabled: boolean; disabled_reason: 'C8_MISSING' | 'READ_ONLY' | 'LIMIT_REACHED' | null; turns_today: number; turns_limit: number };
+  chat: { enabled: boolean; disabled_reason: 'C8_MISSING' | 'READ_ONLY' | 'LIMIT_REACHED' | 'NO_VERSION' | null; turns_today: number; turns_limit: number };
 };
 
 /** PlanView.v1: what P2, P3 (and later P8, P9, P11, P14) return. */

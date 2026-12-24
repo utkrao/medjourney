@@ -12,11 +12,12 @@ import { apiChecker, readApiContract } from './test-support/api-contracts.ts';
 import { apiHarness, compE01, cookieOf, E01_IDS, gate } from './test-support/harness.ts';
 import { readEvents } from './test-support/sse.ts';
 import type { PlanDiff, PlanView, VersionList } from './types.ts';
+import { MJ_CONTRACT } from './config.ts';
 
 /** A JSON read: 200, the §2.1 headers, valid against PlanView.v1. */
 async function viewOf(res: Response): Promise<PlanView> {
   assert.equal(res.status, 200);
-  assert.deepEqual([res.headers.get('cache-control'), res.headers.get('content-type'), res.headers.get('mj-contract')], ['no-store', 'application/json; charset=utf-8', 'api-v1.1; contracts-v1.4']);
+  assert.deepEqual([res.headers.get('cache-control'), res.headers.get('content-type'), res.headers.get('mj-contract')], ['no-store', 'application/json; charset=utf-8', MJ_CONTRACT]);
   const view = (await res.json()) as PlanView;
   assert.deepEqual(apiChecker.check('PlanView.v1.json', view), []);
   return view;
@@ -84,7 +85,7 @@ describe('P2 · GET /api/v1/plans/{plan_id}', () => {
     const res = await h.create();
     const cookie = cookieOf(res);
     const during = await viewOf(await h.get('/api/v1/plans/pln_SYN_1', { cookie }));
-    assert.deepEqual([during.plan, during.plan_session.active_run_id, during.plan_session.current_version, during.plan_session.chat.disabled_reason], [null, res.headers.get('mj-run-id'), null, 'READ_ONLY']);
+    assert.deepEqual([during.plan, during.plan_session.active_run_id, during.plan_session.current_version, during.plan_session.chat.disabled_reason, during.plan_session.read_only], [null, res.headers.get('mj-run-id'), null, 'NO_VERSION', false], 'review J-11: no version yet is NO_VERSION, never READ_ONLY with read_only false');
     held.open();
     await readEvents(res.body);
     const after = await viewOf(await h.get('/api/v1/plans/pln_SYN_1', { cookie }));
@@ -127,6 +128,7 @@ describe('P4 · GET /api/v1/plans/{plan_id}/versions', () => {
     const res = await h.get('/api/v1/plans/pln_E01_example/versions', { cookie });
     assert.equal(res.headers.get('cache-control'), 'no-store');
     const list = (await res.json()) as VersionList;
+    assert.deepEqual(apiChecker.check('PlanVersionList.v1.json', list), [], 'API v1.2: P4 validates against PlanVersionList.v1');
     assert.deepEqual(list, {
       plan_id: 'pln_E01_example',
       current_version: 2,
@@ -135,7 +137,12 @@ describe('P4 · GET /api/v1/plans/{plan_id}/versions', () => {
         { version: 1, parent_version: null, created_at: '2027-07-01T04:30:05Z', created_by: 'AI', outcome: 'PLAN', review_state: 'PENDING_COORDINATOR', cause_action: null, changes_count: 0, options_changed: [] },
       ],
     });
-    assert.deepEqual(((await (await h.get('/api/v1/plans/pln_E01_example/versions?before=2', { cookie })).json()) as VersionList).versions.map((v) => v.version), [1]);
+    const page = (await (await h.get('/api/v1/plans/pln_E01_example/versions?before=2', { cookie })).json()) as VersionList;
+    assert.deepEqual([page.versions.map((v) => v.version), apiChecker.check('PlanVersionList.v1.json', page)], [[1], []]);
+    // The schema refuses what P4 must never send: a version 1 with a cause, or a parent with no version 1 rule.
+    const bad = structuredClone(list);
+    (bad.versions[1] as { cause_action: string | null }).cause_action = 'SET_LOCK';
+    assert.ok(apiChecker.check('PlanVersionList.v1.json', bad).length > 0);
     for (const before of ['0', 'x', '']) assert.deepEqual(await errorCode(await h.get(`/api/v1/plans/pln_E01_example/versions?before=${before}`, { cookie })), [400, 'VALIDATION_FAILED'], before);
   });
 });
@@ -170,9 +177,10 @@ describe('access (API §2.4): one answer for every plan that is not the caller�
     for (const path of ['/api/v1/plans/pln_E01_example', '/api/v1/plans/pln_E01_example/versions/1', '/api/v1/plans/pln_E01_example/versions']) assert.deepEqual(await errorCode(await h.get(path, { cookie })), [410, 'PLAN_EXPIRED'], path);
   });
 
-  test('part-2 routes, wrong methods and unknown paths are 404 PLAN_NOT_FOUND; an unexpected fault is 500 with an alert, never a stack', async () => {
+  test('wrong methods and unknown paths are 404 PLAN_NOT_FOUND; an unexpected fault is 500 with an alert, never a stack', async () => {
     const { h, cookie } = await plannedE01();
-    for (const [method, path] of [['POST', '/api/v1/plans/pln_E01_example/messages'], ['DELETE', '/api/v1/plans/pln_E01_example'], ['GET', '/api/v1/plans'], ['PUT', '/api/v1/plans/pln_E01_example/items/it_A_visa/lock'], ['GET', '/api/v2/plans'], ['GET', '/api/v1/plans/pln_E01_example/runs/run_E01_create']] as const) {
+    // Every planner route is built (P10, P12–P14 in T-042c); wrong methods and unknown paths stay 404.
+    for (const [method, path] of [['GET', '/api/v1/plans/pln_E01_example/edits'], ['GET', '/api/v1/plans/pln_E01_example/items/it_A_transfer/regenerate'], ['GET', '/api/v1/plans/pln_E01_example/claim'], ['PUT', '/api/v1/plans/pln_E01_example'], ['GET', '/api/v1/plans/pln_E01_example/options/opt_A/request-journey'], ['GET', '/api/v1/plans'], ['DELETE', '/api/v1/plans/pln_E01_example/messages'], ['GET', '/api/v1/plans/pln_E01_example/items/it_A_visa/lock'], ['GET', '/api/v2/plans'], ['GET', '/api/v1/plans/pln_E01_example/runs/run_E01_create']] as const) {
       assert.deepEqual(await errorCode(await h.api.handle(new Request(`https://app.medjourney.invalid${path}`, { method, headers: { cookie } }))), [404, 'PLAN_NOT_FOUND'], `${method} ${path}`);
     }
     const broken = apiHarness({ store: { ...h.store, getSession: async () => { throw new Error('synthetic outage with /secret/path'); } } });

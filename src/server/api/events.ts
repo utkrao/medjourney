@@ -6,8 +6,8 @@
 
 import type { HubCode, NoticeCode, Severity } from '../../core/contracts/types/common.ts';
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
-import { PROGRESS_LABELS, PROGRESS_TEMPLATES, text, WARNING_CHIP_TEMPLATES, type ProgressLabel } from '../../core/render/catalogue.ts';
-import type { RenderConfig } from '../../core/render/render.ts';
+import { noticeTemplate, PROGRESS_LABELS, PROGRESS_TEMPLATES, text, WARNING_CHIP_TEMPLATES, type ProgressLabel } from '../../core/render/catalogue.ts';
+import { noticeText, type RenderConfig } from '../../core/render/render.ts';
 import type { PipelineStage } from '../planner/pipeline.ts';
 import type { ConfigSlot, DoneData, NoticeData, OptionData, ProgressData, WarningData } from './types.ts';
 import { clientOption } from './views.ts';
@@ -79,7 +79,7 @@ export const NOTICE_PRIORITY: readonly NoticeCode[] = Object.freeze([
   'STALE_DATA',
 ] as const);
 
-/** Each notice code's severity (catalogue v1.4 §1 "Effect · severity"; PlanEvent.v1 pins one per code). */
+/** Each notice code's severity (catalogue v1.5 §1 "Effect · severity"; PlanEvent.v1 pins one per code). */
 export const NOTICE_SEVERITY: Readonly<Record<NoticeCode, Severity>> = Object.freeze({
   EMERGENCY: 'BLOCK',
   CLINICAL_QUESTION: 'INFO',
@@ -109,14 +109,32 @@ export const NOTICE_SEVERITY: Readonly<Record<NoticeCode, Severity>> = Object.fr
   PREFERRED_HOSPITAL_NOT_PLACED: 'INFO', // contracts v1.5 (Q17)
 });
 
-/** The configuration slots a template's text was filled from (a dropped slot is not listed). */
+/**
+ * The configuration slots a template's text was filled from (a dropped slot is not listed), in the order the text uses
+ * them (API v1.2 §5, H-2: the EMERGENCY notice lists EMERGENCY_NUMBER, then HOTLINE when a line is configured).
+ */
 export function configSlots(templateId: string, render: Pick<RenderConfig, 'reply_time' | 'hotline'>): ConfigSlot[] {
   const t = text(templateId);
-  const slots: ConfigSlot[] = [];
-  if (t.includes('[REPLY_TIME]') && render.reply_time !== null) slots.push('REPLY_TIME');
-  if (t.includes('{?HOTLINE:') && render.hotline !== null) slots.push('HOTLINE');
-  if (t.includes('[EMERGENCY NUMBER]')) slots.push('EMERGENCY_NUMBER');
-  return slots;
+  const found: [number, ConfigSlot][] = [];
+  if (t.includes('[REPLY_TIME]') && render.reply_time !== null) found.push([t.indexOf('[REPLY_TIME]'), 'REPLY_TIME']);
+  if (t.includes('{?HOTLINE:') && render.hotline !== null) found.push([t.indexOf('{?HOTLINE:'), 'HOTLINE']);
+  if (t.includes('[EMERGENCY NUMBER]')) found.push([t.indexOf('[EMERGENCY NUMBER]'), 'EMERGENCY_NUMBER']);
+  return found.sort((a, b) => a[0] - b[0]).map(([, slot]) => slot);
+}
+
+/** Chat replies a screen or the model's show_notice can send (catalogue §1: "chat replies"). EMERGENCY is an ALERT. */
+export const CHAT_REPLY_CODES: readonly NoticeCode[] = Object.freeze(['CLINICAL_QUESTION', 'GUARANTEE_REQUEST', 'TOURISM_NOT_AVAILABLE', 'OUT_OF_SCOPE', 'OTHER_PERSON_DATA_REQUEST', 'HEALTH_DETAIL_REMINDER'] as const);
+
+/**
+ * A TURN-scope notice payload (P5 chat, P7 regenerate; API §2.10, §5): the catalogue text of its TURN template with
+ * configuration filled, never a promise (PC-5). EMERGENCY is always an ALERT (H-2: its text carries India's number and
+ * the hotline sentence only when a line is configured); chat replies are CHAT_REPLY; change-turn notices take the
+ * caller's presentation (CHAT_REPLY in a chat turn, BANNER in a regenerate turn, T33-m4).
+ */
+export function turnNoticeData(code: NoticeCode, render: RenderConfig, presentation: 'BANNER' | 'CHAT_REPLY'): NoticeData {
+  const template_id = noticeTemplate(code, 'TURN');
+  const shown = code === 'EMERGENCY' ? 'ALERT' : CHAT_REPLY_CODES.includes(code) ? 'CHAT_REPLY' : presentation;
+  return { code, template_id, text: noticeText(code, render, 'TURN'), severity: NOTICE_SEVERITY[code], scope: 'TURN', presentation: shown, config_slots: configSlots(template_id, render), plan_unchanged: true };
 }
 
 /**

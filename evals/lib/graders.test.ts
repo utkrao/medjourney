@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { K1_BRACKETS } from '../../src/core/validator/text-checks.ts';
 import type { EvalScenario } from '../../src/core/contracts/types/eval-scenario.ts';
 import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.ts';
 import { readFileSync } from 'node:fs';
@@ -15,7 +16,7 @@ import { defectActive, knownDefectsOf, loadContext } from './context.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
 import { FIXED_DEFECTS, KNOWN_DEFECTS } from './known-defects.ts';
-import { CONTRACT_COST_RULES, GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
+import { CONTRACT_COST_RULES, GRADER_KEYS, type GraderKey, HARNESS_K1_BRACKETS, localRounded, runGrader } from './graders.ts';
 import { computeGates, exitCode, gradeRun, validatorSetMatches } from './runner.ts';
 import type { RunRecord } from './types.ts';
 
@@ -304,4 +305,10 @@ describe('each hard gate counts a planted breach and fails the exit code', () =>
       assert.equal(exitCode(results, breaches), 1);
     });
   }
+});
+
+describe('PLACEHOLDERS (c) and the validator agree on K-1 (eval set v1.4.1, L-3)', () => {
+  test("the harness's bracket set is the validator's, character for character", () => {
+    assert.deepEqual([...HARNESS_K1_BRACKETS].sort(), [...K1_BRACKETS].sort());
+  });
 });

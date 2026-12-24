@@ -46,12 +46,22 @@ export type RunHandle = {
   subscribe(afterSeq: number): ReadableStream<Uint8Array>;
   /** P16: asks the run to stop. false when it has already ended. */
   requestCancel(): boolean;
+  /**
+   * P13 (T-042c): the plan is gone. Asks the run to stop, ends its stream now with this `error`, and from then on its
+   * own late events are dropped quietly (its work may still be finishing). false when it had already ended.
+   */
+  abort(error: { code: 'PLAN_NOT_FOUND'; retryable: false; retry_after_s: null }): boolean;
 };
 
 export type RunRegistry = {
   start(run: { plan_id: string; run_id: string; kind: RunKind }): RunHandle;
   /** The run, or null when unknown or its buffer has expired. */
   get(runId: string): RunHandle | null;
+  /**
+   * P13 (review N-4): drops every run buffer of a plan at once (the redacted chat echo, option events), instead of
+   * keeping it for `planner.run.buffer_ttl_s`. A run still going should be aborted first. Returns how many were dropped.
+   */
+  forgetPlan(planId: string): number;
 };
 
 const encoder = new TextEncoder();
@@ -82,6 +92,7 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
       const events: PlanEvent[] = [];
       const subscribers = new Set<{ controller: ReadableStreamDefaultController<Uint8Array>; heartbeat: unknown }>();
       let endedAt: number | null = null;
+      let aborted = false;
       let cancelRequested = false;
       let resolveCancel: () => void = () => {};
       const cancelled = new Promise<void>((resolve) => {
@@ -116,6 +127,7 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
         cancelRequested: () => cancelRequested,
         nextSeq: () => events.length + 1,
         emit(type, data) {
+          if (endedAt !== null && aborted) return structuredClone(events[events.length - 1] as PlanEvent); // P13 ended it: late events are dropped
           if (endedAt !== null) throw new RangeError(`run ${run_id} has ended: nothing follows its terminal event`);
           const event: PlanEvent = { schema_version: 'PlanEvent.v1', type, plan_id, run_id, run_kind: kind, seq: events.length + 1, at: isoAt(opts.now()), data: structuredClone(data) };
           events.push(event);
@@ -153,6 +165,13 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
           resolveCancel();
           return true;
         },
+        abort(error) {
+          if (endedAt !== null) return false;
+          handle.requestCancel();
+          handle.emit('error', error);
+          aborted = true;
+          return true;
+        },
       };
       runs.set(run_id, { handle, endedAt: () => endedAt });
       return handle;
@@ -161,6 +180,16 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
     get(runId) {
       sweep();
       return runs.get(runId)?.handle ?? null;
+    },
+
+    forgetPlan(planId) {
+      let n = 0;
+      for (const [id, r] of [...runs]) {
+        if (r.handle.plan_id !== planId) continue;
+        runs.delete(id);
+        n++;
+      }
+      return n;
     },
   };
 }

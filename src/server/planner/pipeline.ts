@@ -37,6 +37,9 @@ import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } from '../../core/cost/cost.ts';
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
 import { generateOptionSets, planHub, type GenerateResult } from '../../core/generator/generate.ts';
+import { runRulesWithPins, type LockedOption, type PinAudit } from '../../core/generator/pins.ts';
+import type { RemovedServices } from '../../core/generator/removed.ts';
+import { screenRecordText, type RefusedRecord } from '../../core/generator/record-text.ts';
 import { buildComposeView, DEFAULT_PROJECTION_CONFIG, ProjectionError, type ProjectionConfig } from '../../core/projections/projections.ts';
 import { canRender, RENDER_LANGUAGES, renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
 import { screenRequest, screenTreatment, type ScreenStop } from '../../core/render/request-screen.ts';
@@ -143,9 +146,33 @@ export type PipelineTrace = {
   retrieved_ids: string[];
   /** The composition the plan was rendered from (ai_traces.output); null when no attempt passed. */
   composition: PlanComposition | null;
+  /** PC-7 (P10 recompose): the locks kept and dropped; null when the generator didn't run or no lock was given. */
+  pins?: PinAudit | null;
+  /** Review X-5: records refused by the record-text rule (contracts v1.5.2 §5.2 rule 4), IDs only; absent when none. */
+  records_refused?: RefusedRecord[];
 };
 
-export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null };
+/**
+ * What a PLAN or LOGISTICS_ONLY version was built from (WP-16 part 2, T-042a): the candidate set, the generator's option
+ * sets, the accepted composition and the cost engine's result per option. The API stores it with the version, never
+ * sends it, and uses it to resolve a chat reply's placeholders exactly as the version's own texts (API v1.2 P5) and,
+ * in T-042b, to edit the version (P9, as evals/lib/edit.ts does on the same four inputs).
+ */
+export type WorkingSet = {
+  candidateSet: CandidateSet;
+  optionSets: OptionSets;
+  composition: PlanComposition;
+  costs: OptionCost[];
+  /**
+   * Review X-6 (contracts v1.5.2 §7.4): a P10 recompute's own generator run, every item in the generator's form
+   * (removed items included), so ADD_ITEM restores from the latest generator run. On a P10 recompose that left out
+   * services the patient removed (R-7, v1.5.4), the run's option sets with those services put back. Absent on any other
+   * compose version, whose `optionSets` are the generator's.
+   */
+  generated?: OptionSets;
+};
+
+export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null; workingSet: WorkingSet | null };
 
 /** A request or a produced plan that fails its schema. Paths and keywords only, never values (they may be personal data). */
 export class PipelineSchemaError extends Error {
@@ -208,8 +235,14 @@ export function recordIds(cs: CandidateSet): string[] {
   return [...ids].sort();
 }
 
+/**
+ * What a compose run on an existing plan adds (API P10 recompose): the parent version's locked items (PC-7, §7.3) and
+ * the services the patient removed (R-7, contracts v1.5.4 §7.3, §7.4), which the generator leaves out.
+ */
+export type PipelineExtras = { locked?: readonly LockedOption[]; removed?: readonly RemovedServices[] };
+
 /** Runs one plan request through the offline pipeline. */
-export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG): Promise<PipelineResult> {
+export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG, extras: PipelineExtras = {}): Promise<PipelineResult> {
   assertSchema(deps, 'PlanRequest.v1.json', request, 'the plan request');
   // 0. Review W-2: a language the catalogue can't render stops here, before the screen, retrieval or any model call.
   if (!canRender(request.language)) throw new LanguageNotAvailableError(request.language);
@@ -220,9 +253,11 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
   const attempts: AttemptTrace[] = [];
   const retrieved = new Set<string>();
   let labels: LabelAudit | null = null;
+  let pins: PinAudit | null = null;
+  let refused: RefusedRecord[] = [];
   let hub: HubCode | null = null;
   const sofar = () => ({ attempts, labels, retrieved_ids: [...retrieved].sort() });
-  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition });
+  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition, ...(pins === null ? {} : { pins }), ...(refused.length === 0 ? {} : { records_refused: refused }) });
   // P16 checkpoints: a cancelled run stops before its next stage or model call, and discards an answer that arrives after it.
   const checkpoint = (): void => {
     if (control.cancelled?.() === true) throw new PipelineCancelledError(sofar());
@@ -231,9 +266,9 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
     checkpoint();
     control.onStage?.(s, hub);
   };
-  const finish = (plan: RenderedPlan, trace: PipelineTrace, optionSets: OptionSets | null): PipelineResult => {
+  const finish = (plan: RenderedPlan, trace: PipelineTrace, optionSets: OptionSets | null, workingSet: WorkingSet | null = null): PipelineResult => {
     assertSchema(deps, 'RenderedPlan.v1.json', plan, 'the rendered plan');
-    return { plan, trace, optionSets };
+    return { plan, trace, optionSets, workingSet };
   };
   const noticeOnly = (stop: ScreenStop, asOf: string): PipelineResult =>
     finish(
@@ -260,17 +295,27 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
 
     // 2. Retrieval, then the treatment screen.
     stage('retrieving');
-    const cs = await deps.retrieval.candidates(request);
-    for (const id of recordIds(cs)) retrieved.add(id);
+    const retrievedSet = await deps.retrieval.candidates(request);
+    for (const id of recordIds(retrievedSet)) retrieved.add(id);
+    // Review X-5: a record whose shown text breaks the record-text rule doesn't enter the run (record-text.ts); one the
+    // run can't do without sends it to the coordinator hand-off below. Never a stream error.
+    const screened = screenRecordText(retrievedSet);
+    const cs = screened.candidateSet;
+    refused = [...screened.dropped, ...screened.blocking];
     hub = cs.hub?.code ?? hub;
     const treatmentStop = screenTreatment(request, cs.treatment);
     if (treatmentStop !== null) return noticeOnly(treatmentStop, cs.as_of);
 
     // 3. Generator: skeleton (scheduling) and options; its label audit goes to the trace (H-1).
     stage('scheduling');
-    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
+    const locked = extras.locked ?? [];
+    const removed = extras.removed ?? [];
+    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner, ...(locked.length > 0 ? { locked } : {}), ...(removed.length > 0 ? { removed } : {}) });
     const os = generated.optionSets;
     labels = generated.labels;
+    if (locked.length > 0) pins = generated.pins;
+    // PC-7 (§7.3): V5 runs the rules with the locked-item exception on options that kept locks (none without `locked`).
+    const pinsOf = new Map(generated.pins.options.map((o) => [o.option_id, o]));
     stage('generating_options');
     const displayCurrency = cs.countries.find((c) => c.iso2 === request.origin.country)?.currency ?? null;
 
@@ -305,6 +350,7 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
 
     // 4. Projections P0–P2, checked against ModelView before any call. A record that breaks them goes to a coordinator
     //    (API §2.6: a ProjectionError is the coordinator hand-off, never a raw exception; the API raises the alert).
+    if (screened.blocking.length > 0) return fallback('PROJECTION_ERROR');
     let view: ReturnType<typeof buildComposeView>;
     try {
       view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
@@ -355,7 +401,9 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       const runs: RuleRun[] = os.option_sets.map((option, i) => {
         const totals = (costs[i] as OptionCost).totals;
         const optionLowMinor = request.budget === undefined ? undefined : optionLowForBudget(totals, request.budget.currency, cs.fx_rates);
-        return runRules(buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules }), 'AI_DRAFT', planner.rules);
+        const facts = buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules });
+        const pinned = pinsOf.get(option.option_set_id);
+        return pinned === undefined ? runRules(facts, 'AI_DRAFT', planner.rules) : runRulesWithPins(facts, planner.rules, pinned);
       });
       const stage2 = validatePostCosting(stage1, {
         rule_results: runs.flatMap((run, i) => run.results.map((r) => ({ option_id: os.option_sets[i]?.option_set_id ?? null, rule: r.rule, outcome: r.outcome, codes: r.codes }))),
@@ -380,7 +428,8 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
         validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
         config: config.render,
       });
-      return finish(plan, traceOf(plan.outcome, null, comp), os);
+      // R-7: a service the generator left out keeps its generator form in the working set, for ADD_ITEM (§7.4, X-6).
+      return finish(plan, traceOf(plan.outcome, null, comp), os, { candidateSet: cs, optionSets: os, composition: comp, costs, ...(generated.restorable === null ? {} : { generated: generated.restorable }) });
     }
     return fallback('VALIDATION_FAILED');
   } catch (e) {

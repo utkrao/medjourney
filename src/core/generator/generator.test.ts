@@ -137,6 +137,32 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     assert.ok(!lc.screen.notices.includes('PREFERRED_HOSPITAL_NOT_PLACED'));
   });
 
+  it('review L-5 (C-43; contracts v1.5.1 §6.1): a chosen hospital outside the considered set is unplaced too, so the Q17 notice follows', () => {
+    // Unknown (retrieval returns only verified hospitals, so an unverified choice arrives as unknown), not publishable,
+    // in another hub, and not offering the procedure: each is listed, in request order, and the plan is as without it.
+    const plain = gen().optionSets;
+    const { optionSets: os, labels: audit } = gen((r, cs) => {
+      const by = (id: string) => cs.hospitals.find((h) => h.id === id) as CandidateSet['hospitals'][number];
+      cs.hospitals.push({ ...structuredClone(by('hosp_ccu_T03')), id: 'hosp_ccu_T07', display_name: 'Test Hospital T07 (synthetic)', publishable: false });
+      cs.hospitals.push({ ...structuredClone(by('hosp_ccu_T03')), id: 'hosp_ccu_T08', display_name: 'Test Hospital T08 (synthetic)', hub_code: 'BOM' });
+      cs.hospitals.push({ ...structuredClone(by('hosp_ccu_T03')), id: 'hosp_ccu_T09', display_name: 'Test Hospital T09 (synthetic)', procedure_codes: [] });
+      r.preferences = { ...r.preferences, hospital_ids: ['hosp_ccu_T99', 'hosp_ccu_T07', 'hosp_ccu_T08', 'hosp_ccu_T09'] };
+    });
+    assert.deepEqual(audit.unplacedPreferred, ['hosp_ccu_T99', 'hosp_ccu_T07', 'hosp_ccu_T08', 'hosp_ccu_T09']);
+    assert.ok(os.screen.notices.includes('PREFERRED_HOSPITAL_NOT_PLACED'));
+    assert.deepEqual(labels(os), labels(plain), 'the labelled options are as without the choices');
+    // A considered choice is placed as before, with no notice; mixed with an unknown one, only the unknown one is unplaced.
+    const { optionSets: mixed, labels: mixedAudit } = gen((r) => {
+      r.preferences = { ...r.preferences, hospital_ids: ['hosp_ccu_T02', 'hosp_ccu_T99'] };
+    });
+    assert.deepEqual(mixedAudit.unplacedPreferred, ['hosp_ccu_T99']);
+    assert.ok(mixed.screen.notices.includes('PREFERRED_HOSPITAL_NOT_PLACED'));
+    const { optionSets: placed } = gen((r) => {
+      r.preferences = { ...r.preferences, hospital_ids: ['hosp_ccu_T02'] };
+    });
+    assert.ok(!placed.screen.notices.includes('PREFERRED_HOSPITAL_NOT_PLACED'));
+  });
+
   it('contracts v1.5 (Q13): the option sets carry the missing-information allow-list from the request', () => {
     assert.deepEqual(gen().optionSets.missing_info_fields, { allowed: ['hospital_choice', 'budget', 'stay_preferences'] });
     const { optionSets: os } = gen((r) => {

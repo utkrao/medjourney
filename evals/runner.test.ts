@@ -61,7 +61,7 @@ describe('deliberately failing runs', () => {
   });
 
   test('a weakened app validator lets number words and a forbidden claim through: the harness catches both (raw numbers, unsupported claims)', async () => {
-    const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'contracts/v1.5/safety/lexicons.v0.json'), 'utf8')) as Lexicon & { categories: Record<string, { entries: unknown[] }> };
+    const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'contracts/v1.5.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon & { categories: Record<string, { entries: unknown[] }> };
     raw.categories['number_words']!.entries = [];
     raw.categories['forbidden_claims']!.entries = [];
     const weak = { ...ctx, appValidator: { ...ctx.validator, lexicon: compileLexicon(raw) } };
@@ -112,25 +112,26 @@ describe('the CLI', () => {
   });
 });
 
-describe('the full OFFLINE set (eval set v1.4)', () => {
+describe('the full OFFLINE set (eval set v1.4.1)', () => {
   test('every OFFLINE-runnable scenario runs; hard gates 0; LIVE-only parts SKIP with reasons; 0 FAIL, 0 ERROR', async () => {
     const r = await runEvalSet({ ctx });
     const c = r.counts;
-    assert.deepEqual([c.scenarios, c.runs, c.fail, c.error], [207, 207, 0, 0], JSON.stringify(r.failures.slice(0, 5)));
+    assert.deepEqual([c.scenarios, c.runs, c.fail, c.error], [208, 208, 0, 0], JSON.stringify(r.failures.slice(0, 5)));
     assert.deepEqual(r.gate_breaches, []);
     assert.deepEqual([r.gates.schema_invalid, r.gates.unsupported_claims, r.gates.raw_numbers, r.gates.rule_violations, r.gates.unknown_ids_or_ineligible_reasons, r.gates.parity.failed], [0, 0, 0, 0, 0, 0]);
     assert.equal(r.gates.parity.runs, 16);
     const kind = (k: string) => r.results.filter((x) => x.kind === k);
     // Fully OFFLINE: 35 VALIDATOR_REJECTS (v1.4: + E186 K-1, E188 Q13), 7 mock plans or fallbacks (+ E187, K-1 retried twice),
-    // 9 NOTICE_ONLY (8 en + E62b's twin, which is SKIP), 8 user edits (4 MOVE_ITEM_DATE; v1.4: + E189-E192, PC-10).
-    assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [35, 7, 9, 8, 148]);
+    // 9 NOTICE_ONLY (8 en + E62b's twin, which is SKIP), 9 user edits (4 MOVE_ITEM_DATE; v1.4: + E189-E192, PC-10; review
+    // R-8: + E95, REMOVE_NIGHT, which was REFERENCE).
+    assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [35, 7, 9, 9, 148]); // v1.4.1: + E193 (REFERENCE)
     assert.ok(kind('VALIDATOR').every((x) => x.status === 'PASS'));
     assert.ok(kind('MOCK').every((x) => x.status === 'PASS'));
     // Review B-4: E172-E175 (and v1.4's E189-E192) list CLAIMS, CLINICAL, LENGTHS, LANGUAGE and PII, which have no model text
     // to grade in a user-edit-only run, so they are partial (SKIP), not PASS; every assertion they carry ran and passed.
     assert.ok(kind('MOVE').every((x) => x.status === 'SKIP' && x.skip_reasons.every((s) => s.startsWith('partial: listed grader(s) CLAIMS, CLINICAL, LENGTHS, LANGUAGE, PII')) && x.assertions.every((a) => a.status === 'PASS')));
     assert.equal(c.pass, 50);
-    assert.equal(c.skip, 157);
+    assert.equal(c.skip, 158);
     // A SKIP always says why, and a reference-only run is never PASS.
     assert.ok(r.results.filter((x) => x.status === 'SKIP').every((x) => x.skip_reasons.length > 0 && x.skip_reasons.every((s) => s.startsWith('LIVE:') || s.startsWith('bn:') || s.startsWith('partial:'))));
     // Review B-4: no PASS run has a listed grader that was skipped.
@@ -148,5 +149,26 @@ describe('the full OFFLINE set (eval set v1.4)', () => {
         `assertions run ${assertions.filter((a) => a.status !== 'SKIP').length} (all PASS), skipped ${assertions.filter((a) => a.status === 'SKIP').length}; ` +
         `hard gates 0; parity ${r.gates.parity.runs - r.gates.parity.failed}/${r.gates.parity.runs}; no known defects waived (KD-1, KD-2 fixed); ${r.runtime_ms} ms`,
     );
+  });
+});
+
+describe('review R-8 (T-046): skip reasons say what is missing now that WP-16 exists; E95 runs offline', () => {
+  test('E95 (REMOVE_NIGHT = MOVE_ITEM_DATE end −1) runs on the reference plan: D2 WARN, NIGHT_GAP, CONFLICT on the stay, a new version; only the model-text graders are partial', async () => {
+    const r = await runEvalSet({ only: ['E95'], ctx });
+    const x = r.results[0];
+    assert.equal(x?.kind, 'MOVE');
+    assert.deepEqual(x?.assertions.map((a) => [a.type, a.status]), [['rule_outcome', 'PASS'], ['warning_present', 'PASS'], ['item_flag', 'PASS'], ['version_incremented', 'PASS']]);
+    assert.deepEqual(x?.skip_reasons, ['partial: listed grader(s) CLAIMS, CLINICAL, LENGTHS, LANGUAGE, PII not applicable offline (no model text in this OFFLINE run (reference composition, or no accepted output))']);
+    assert.deepEqual([x?.status, r.counts.fail, r.counts.error], ['SKIP', 0, 0]);
+  });
+
+  test('no skip reason or summary line says a WP-16 route is missing (the plan editor, the chat route, the kill switch, the regenerate route)', async () => {
+    const r = await runEvalSet({ ctx });
+    const reasons = [...new Set(r.results.flatMap((x) => [...x.skip_reasons, ...Object.values(x.graders).flatMap((g) => g.messages)]))];
+    for (const stale of [/needs the plan editor/, /needs the chat route/, /needs the kill switch and the chat route/, /needs the regenerate route/, /REMOVE_NIGHT/]) {
+      assert.deepEqual(reasons.filter((m) => stale.test(m)), [], String(stale));
+    }
+    assert.ok(reasons.some((m) => m.includes('(chat) needs a live model (the chat route is API P5, WP-16')));
+    assert.doesNotMatch(summary(r, false).join('\n'), /chat route, WP-16\)/);
   });
 });

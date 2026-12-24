@@ -1,5 +1,5 @@
 // Eval harness context (WP-09): the contract schemas, the lexicon and the validator
-// dependencies, built from the frozen contracts copy (CONTRACTS_DIR, contracts/v1.5). Harness code may do
+// dependencies, built from the frozen contracts copy (CONTRACTS_DIR, contracts/v1.5.4). Harness code may do
 // I/O (it is not src/core); it never opens a socket, reads a key or reads the environment.
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -40,7 +40,7 @@ export const defectActive = (ctx: EvalContext, id: string): boolean => knownDefe
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
-/** Builds the context from `<root>/<CONTRACTS_DIR>` (contracts/v1.5). */
+/** Builds the context from `<root>/<CONTRACTS_DIR>` (contracts/v1.5.4). */
 export function loadContext(root: string = REPO_ROOT): EvalContext {
   const contracts = join(root, CONTRACTS_DIR);
   const schemaDir = join(contracts, 'schemas');

@@ -1,0 +1,103 @@
+{
+ "schema_version": "RenderedPlan.v1",
+ "plan_id": "pln_E19_example",
+ "itinerary_id": "iti_E19_example",
+ "version": 1,
+ "parent_version": null,
+ "created_at": "2027-07-01T05:00:01Z",
+ "created_by": "AI",
+ "origin": "AI_PLANNER",
+ "review_state": "NOT_REQUIRED",
+ "ai_trace_id": "trc_E19_example",
+ "generated_by": {
+  "mode": "NONE",
+  "model": null,
+  "answered_by_model": null,
+  "effort": null,
+  "prompt_version": null,
+  "schema_version": null,
+  "generator_version": "optgen-1.5.1",
+  "rules_version": "rules-1.2.0",
+  "cost_engine_version": "cost-1.2.0",
+  "explanation_shown": false
+ },
+ "language": "en",
+ "outcome": "NOTICE_ONLY",
+ "disclaimer_code": "NONE",
+ "as_of": "2027-07-01",
+ "inputs_snapshot": {
+  "origin": {
+   "country": "AF"
+  },
+  "nationality": "AF",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1
+  },
+  "timing": {
+   "mode": "FLEXIBLE"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "candidate_set_id": null,
+ "option_sets_id": null,
+ "hub": null,
+ "visa": null,
+ "currency": {
+  "plan_currency": "USD",
+  "display_currency": null,
+  "fx_rate_id": null,
+  "fx_rate": null
+ },
+ "assumptions": [],
+ "missing_info": [],
+ "clarifying_questions": [],
+ "notices": [
+  {
+   "code": "HOLD_COUNTRY",
+   "template_id": "ntc_hold_country.v2"
+  }
+ ],
+ "warnings": [
+  {
+   "code": "HOLD_COUNTRY",
+   "severity": "BLOCK",
+   "rule_ref": "D19"
+  }
+ ],
+ "required_confirmations": [],
+ "options": [],
+ "rendered": {
+  "language": "en",
+  "disclaimer_text": null,
+  "visa_lines": [],
+  "options": [],
+  "assumptions": [],
+  "missing_info": [],
+  "clarifying_questions": [],
+  "notices": [
+   {
+    "code": "HOLD_COUNTRY",
+    "text": "We can't plan this journey online right now. Please leave your details. Our team will contact you within 2 business days."
+   }
+  ],
+  "warnings": [
+   {
+    "code": "HOLD_COUNTRY",
+    "option_id": null,
+    "item_id": null,
+    "text": null,
+    "shown": false
+   }
+  ]
+ },
+ "validation": {
+  "passed": true,
+  "attempts": 0,
+  "checks_run": [],
+  "failures": []
+ }
+}

@@ -184,7 +184,7 @@ describe('P16 · POST /api/v1/plans/{plan_id}/runs/{run_id}/cancel', () => {
     assert.deepEqual(await errorCode(await h.post(path, {}, { cookie: ca, 'content-type': 'text/plain' })), [415, 'UNSUPPORTED_MEDIA_TYPE']);
     assert.deepEqual(await errorCode(await h.post(path, {}, { cookie: ca, 'idempotency-key': 'k' })), [400, 'IDEMPOTENCY_KEY_REQUIRED']);
     const extra = await h.post(path, { reason: 'changed my mind' }, { cookie: ca });
-    assert.deepEqual([extra.status, ((await extra.json()) as { error: { fields: unknown } }).error.fields], [400, [{ path: '/reason', reason: 'UNKNOWN_FIELD' }]]);
+    assert.deepEqual([extra.status, ((await extra.json()) as { error: { fields: unknown } }).error.fields], [400, [{ path: '', reason: 'UNKNOWN_FIELD' }]], 'review K-4: never the member name');
     assert.deepEqual(await errorCode(await h.post(path, {}, { cookie: cb })), [404, 'PLAN_NOT_FOUND']);
     assert.deepEqual(await errorCode(await h.post(`/api/v1/plans/pln_SYN_1/runs/${b.headers.get('mj-run-id')}/cancel`, {}, { cookie: ca })), [404, 'RUN_NOT_FOUND']);
     h.advance(30 * 86_400_000);

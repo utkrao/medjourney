@@ -9,7 +9,7 @@
 // Bengali is not written in the catalogue yet (every BN cell is a placeholder, FA-8), so
 // only English is available.
 
-import type { AssumptionCode, Confidence, ItemKey, LabelCode, MissingField, NoticeCode, VisaRoute, WarningCode } from '../contracts/types/common.ts';
+import type { AssumptionCode, Confidence, ItemFlag, ItemKey, LabelCode, MissingField, NoticeCode, VisaRoute, WarningCode } from '../contracts/types/common.ts';
 
 /** Catalogue §1, §3, §3a, §4, §5 and the visa lines of §6: table rows, by template ID. */
 export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze({
@@ -28,7 +28,7 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "ntc_health_detail_reminder.v2": "Please don't share medical details here. Our planner only needs the type of treatment. Our filters remove details they recognise, but they can miss some.",
   "ntc_guarantee_request.v1": "We can't promise prices. The costs in this plan are estimates from our partners and hospitals. You get firm prices in a written quote before you pay anything.",
   "ntc_tourism_not_available.v1": "We don't arrange sightseeing at the moment. We focus on your treatment journey.",
-  "ntc_out_of_scope.v1": "I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, our team can help.",
+  "ntc_out_of_scope.v2": "I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, you can ask our team when you request this journey.",
   "ntc_other_person_data.v1": "We can't share anything about other people's plans or trips. I'm happy to help with yours.",
   "ntc_missing_no_verified_hospital.v1": "We don't have a verified hospital for this treatment in this city yet. We've planned the travel, stay and visa. Our team will help you find a hospital.",
   "ntc_missing_no_protocol.v1": "This hospital hasn't sent us its written stay times yet. We used a planning buffer for your stay. This is not medical advice. Your hospital will set the real dates.",
@@ -197,6 +197,36 @@ export const CATALOGUE_INLINE: Readonly<Record<string, string>> = Object.freeze(
   'note_visa_fee.v1': 'Paid on the official visa website. Fee to be checked.',
   // Disclaimer (G-4; PRD-2 §11.8)
   'dsc_ai_draft.v1': "This is a draft plan. MedJourney doesn't provide medical advice. Your hospital's doctors decide whether treatment is appropriate, when you can travel and when you can fly home.",
+  // Item flags (catalogue §4 "Flags"; WP-16 part 2: the PlanDiff `flags` text, T-042b)
+  'flg_unscheduled.v1': 'Date not set',
+  'flg_needs_coordinator.v1': 'Needs our team',
+  'flg_unselected.v1': 'Not chosen yet',
+  'flg_to_be_confirmed_by_hospital.v1': 'To be confirmed by your hospital',
+  'flg_conflict.v1': 'Needs attention',
+  'flg_visa_rejected.v1': 'Visa refused',
+  'flg_stale_data.v1': 'Needs re-checking',
+});
+
+/** Item flag → its words (catalogue §4 "Flags"): the PlanDiff `flags` before_text and after_text (API §6). */
+export const FLAG_TEMPLATES: Readonly<Record<ItemFlag, string>> = Object.freeze({
+  CONFLICT: 'flg_conflict.v1',
+  NEEDS_COORDINATOR: 'flg_needs_coordinator.v1',
+  UNSCHEDULED: 'flg_unscheduled.v1',
+  UNSELECTED: 'flg_unselected.v1',
+  VISA_REJECTED: 'flg_visa_rejected.v1',
+  TO_BE_CONFIRMED_BY_HOSPITAL: 'flg_to_be_confirmed_by_hospital.v1',
+  STALE_DATA: 'flg_stale_data.v1',
+});
+
+/** Label code → its chip words (catalogue §3 label table, `lbl_*`): the PlanDiff `label_code` text (API §6). */
+export const LABEL_CHIPS: Readonly<Record<LabelCode, string>> = Object.freeze({
+  BALANCED: 'Balanced',
+  EARLIEST: 'Earliest dates',
+  LOWEST_COST: 'Lowest estimate',
+  ACCREDITATION: 'Accreditation you asked for',
+  PATIENT_CHOICE: 'Your chosen hospital',
+  LOGISTICS_ONLY: 'Travel and stay only',
+  CUSTOM: 'Changed by you',
 });
 
 /** The English master of a template ID. Throws for an ID the catalogue doesn't have. */
@@ -206,7 +236,7 @@ export function text(templateId: string): string {
   return found;
 }
 
-/** Notice code → template ID (catalogue §1; all 25 codes). KILL_SWITCH and COORDINATOR_FALLBACK: scope PLAN (v1.4, PC-5). */
+/** Notice code → template ID (catalogue §1; all 26 codes since v1.5). KILL_SWITCH and COORDINATOR_FALLBACK: scope PLAN (v1.4, PC-5). */
 export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.freeze({
   EMERGENCY: 'ntc_emergency.v2',
   CLINICAL_QUESTION: 'ntc_clinical_question.v1',
@@ -221,7 +251,7 @@ export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.fre
   HEALTH_DETAIL_REMINDER: 'ntc_health_detail_reminder.v2',
   GUARANTEE_REQUEST: 'ntc_guarantee_request.v1',
   TOURISM_NOT_AVAILABLE: 'ntc_tourism_not_available.v1',
-  OUT_OF_SCOPE: 'ntc_out_of_scope.v1',
+  OUT_OF_SCOPE: 'ntc_out_of_scope.v2', // contracts v1.5.3 (Q27, review X-7)
   OTHER_PERSON_DATA_REQUEST: 'ntc_other_person_data.v1',
   MISSING_DATA_NO_VERIFIED_HOSPITAL: 'ntc_missing_no_verified_hospital.v1',
   MISSING_DATA_NO_PROTOCOL: 'ntc_missing_no_protocol.v1',

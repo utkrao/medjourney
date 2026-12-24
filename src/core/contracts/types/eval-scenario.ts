@@ -1,4 +1,4 @@
-// EvalScenario.v1 types: contracts v1.5, contracts/v1.5/schemas/EvalScenario.v1.json (ADR-013).
+// EvalScenario.v1 types: contracts v1.5.4, contracts/v1.5.4/schemas/EvalScenario.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
@@ -218,7 +218,7 @@ export type EvalScenarioAssertion = {
   /** v1.3 (contracts v1.5 README §7.4, PC-10): the user edit of step `step` was refused with this reason, so it made no version. */
   type: 'edit_refused';
   step: number;
-  reason: 'HOSPITAL_DECIDES' | 'REQUIRED_BY_RULES' | 'NEEDED_FOR_DATES' | 'SET_BY_CODE' | 'ITEM_LOCKED' | 'NOT_IN_OPTION' | 'ALREADY_PRESENT' | 'CANDIDATE_NOT_LISTED' | 'EDIT_BLOCKED';
+  reason: 'HOSPITAL_DECIDES' | 'REQUIRED_BY_RULES' | 'NEEDED_FOR_DATES' | 'SET_BY_CODE' | 'ITEM_LOCKED' | 'NOT_IN_OPTION' | 'ALREADY_PRESENT' | 'CANDIDATE_NOT_LISTED' | 'EDIT_BLOCKED' | 'ITEM_NOT_IN_VERSION' | 'INVALID_RANGE';
 };
 
 /** One JSON file per scenario. */

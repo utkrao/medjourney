@@ -24,7 +24,7 @@ import {
   RECORD_ID_PREFIXES,
 } from './synthetic.ts';
 
-const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
+const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
 const rules = compileRules(lexicon);
 const rulesOf = (text: string, names = true): string[] => scanText(text, 'x', rules, names).map((f) => f.rule);
 const ones = (n: number): string => '1'.repeat(n);
@@ -199,7 +199,7 @@ describe('synthetic flags', () => {
   });
 
   test('the contracts copy: CandidateSet is the one format with the flag in v1.3', () => {
-    const schema = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5/schemas/CandidateSet.v1.json'), 'utf8'));
+    const schema = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5.4/schemas/CandidateSet.v1.json'), 'utf8'));
     assert.deepEqual([...syntheticFormats([schema])], ['CandidateSet.v1']);
   });
 });

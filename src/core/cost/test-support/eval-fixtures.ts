@@ -1,7 +1,7 @@
 // Cost-engine inputs for eval scenarios E20 and E125 (test code; WP-04).
 //
 // When this was written the eval set's candidate sets were not in app/ (WP-09 has since
-// copied them to evals/v1.4/fixtures/ (unchanged since v1.2); cost.test.ts A-9 compares this transcription with
+// copied them to evals/v1.4.1/fixtures/ (unchanged since v1.2); cost.test.ts A-9 compares this transcription with
 // that copy), and no OptionSets exists for either scenario (the generator, WP-05, builds
 // them). So:
 // - the records the cost engine reads are transcribed here, field for field, from

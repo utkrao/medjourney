@@ -1,4 +1,4 @@
-// Slot candidates and eligible reason codes (WP-05): contracts v1.3 README §6.1.
+// Slot candidates and eligible reason codes (WP-05): contracts README (frozen copy: CONTRACTS_DIR) §6.1.
 //
 // - D10 filters before ranking: WALKING_AID needs step-free stays; WHEELCHAIR also an
 //   accessible room and a wheelchair cab. No candidate left -> slot NONE_AVAILABLE.

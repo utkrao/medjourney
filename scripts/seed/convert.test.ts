@@ -247,6 +247,17 @@ describe('synthetic identities and provenance', () => {
     assert.deepEqual([rule?.['source_ref'], rule?.['verified_at'], rule?.['apply_max_days'], rule?.['validity_note']], ['https://example.invalid/visa', '2026-11-07', 120, 'Note, with comma']);
   });
 
+  test('review X-5 (contracts v1.5.2 §5.2 rule 4): a hub city or a visa rule\'s in-person location holding a bracket character never enters the seed', () => {
+    const hubs = run({ 'hubs.csv': `${HUBS}DEL,Del【hi】,Delhi,DEL,hi|en,PLANNED,\n` })['hubs.csv'];
+    assert.match(hubs?.errors.join() ?? '', /hubs\.csv:4: city holds a bracket character/);
+    assert.deepEqual(hubs?.file.rows.map((r) => r['code']), ['CCU', 'BOM']);
+    const out = run({
+      'countries.csv': 'iso2,name_en,wave,wave4_no_flight_packages,default_hubs,languages,currency,visa_route_summary,source_ref,verified_at,status,notes\nBD,Bangladesh,W1,false,CCU,bn|en,BDT,E_MEDICAL,PRD-1 §4.1,2026-11-07,VERIFY,a note\n',
+      'visa_rules.csv': 'id,nationality_iso2,route,apply_min_days,apply_max_days,processing_buffer_days,attendant_limit,validity_note,extension_note,in_person_location,source_ref,verified_at,status\nvisa_bd_v1,BD,IN_PERSON_MEDICAL,4,120,7,2,,,"Embassy ［Dhaka］",https://example.invalid/visa,2026-11-07,VERIFY\n',
+    });
+    assert.match(out['visa_rules.csv']?.errors.join() ?? '', /in_person_location holds a bracket character/);
+  });
+
   test('cross-template references: a default hub, a nationality or a hospital hub that does not exist is an error', () => {
     const out = run({
       'countries.csv': 'iso2,name_en,wave,wave4_no_flight_packages,default_hubs,languages,currency,visa_route_summary,source_ref,verified_at,status,notes\nKE,Kenya,W1,false,DEL,en,KES,,,,VERIFY,\n',

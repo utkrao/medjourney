@@ -3,13 +3,19 @@
 // access lives in scripts/check-manifest.ts.
 //
 // Two frozen copies use these rules, each described by a CopySpec:
-// - contracts/v1.5/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
+// - contracts/v1.5.4/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
 //   files README.md and spike-runbook.md (T-041; since T-032a, review R-5: the README defines
 //   the validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
-// - evals/v1.4/: Sprint-1/planner/evals/{scenarios,fixtures} plus the root files README.md,
-//   coverage.md and human-rubric.md (eval set v1.4, T-041; review H-8: the eval README holds
+// - evals/v1.4.1/: Sprint-1/planner/evals/{scenarios,fixtures} plus the root files README.md,
+//   coverage.md and human-rubric.md (eval set v1.4.1, T-047; since v1.4, T-041, review H-8: the eval README holds
 //   rules the harness implements, so it is frozen like the contracts README);
-// - contracts/api-v1.1.1/: Sprint-2/api/{schemas,examples} plus api-contract-v1.md (API contract
+// - contracts/api-v1.2.3/: Sprint-2/api/{schemas,examples} plus api-contract-v1.md (API contract v1.2.3, the T-042
+//   fix pass 2 after QA T-046: the OUT_OF_SCOPE text pattern and the R-1 to R-7 behaviours; earlier API v1.2.2, the
+//   T-042 fix pass of the T-045 review: the OUT_OF_SCOPE pin, Q27, and the fix-pass behaviours; earlier API v1.2.1, T-042c:
+//   contracts v1.5.1, the 30-character no-bracket patterns, the E29 examples, P10/P12/P13/P14 as built, P17 enquiries;
+//   earlier copies contracts/api-v1.2, T-042a: contracts v1.5 adopted, H-2, J-11, K-2, K-5, K-6, K-8, PlanVersionList
+//   and PlanMessageList; and
+//   contracts/api-v1.1.1, API contract
 //   v1.1, T-032b, with T-035's nits H-4 and H-6; v1.1.1 adds T-039's documentation lines J-1, J-4,
 //   J-6; T-038 freezes it for WP-16's contract tests).
 // A copy is never edited in place: a spec change goes to Sprint-1/planner/ first, with a
@@ -18,7 +24,7 @@
 
 import { createHash } from 'node:crypto';
 
-export const CONTRACTS_VERSION = 'v1.5';
+export const CONTRACTS_VERSION = 'v1.5.4';
 export const CONTRACTS_DIR = `contracts/${CONTRACTS_VERSION}`;
 export const SOURCE_DIR = 'Sprint-1/planner';
 export const COPIED_FOLDERS = ['schemas', 'examples', 'rules', 'safety', 'prompts'] as const;
@@ -55,17 +61,17 @@ export const CONTRACTS_SPEC: Readonly<CopySpec> = Object.freeze({
   note: 'Frozen copy. Never edit these files here: change Sprint-1/planner first (with a version bump), then copy into a new contracts/<version>/ folder.',
 });
 
-/** Eval set v1.4 (T-041, bound to contracts v1.5): scenarios and fixtures (mocks are under fixtures/mock), plus the eval README, coverage and rubric (H-8). */
-export const EVALSET_VERSION = 'evalset-1.4.0';
+/** Eval set v1.4.1 (T-047, bound to contracts v1.5.1): scenarios and fixtures (mocks are under fixtures/mock), plus the eval README, coverage and rubric (H-8). */
+export const EVALSET_VERSION = 'evalset-1.4.1';
 export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
   label: 'eval-set manifest',
-  dir: 'evals/v1.4',
+  dir: 'evals/v1.4.1',
   source: 'Sprint-1/planner/evals',
   folders: Object.freeze(['scenarios', 'fixtures']),
   rootFiles: Object.freeze(['README.md', 'coverage.md', 'human-rubric.md']),
   versionKey: 'evalset_version',
   version: EVALSET_VERSION,
-  note: 'Frozen copy of eval set v1.4. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
+  note: 'Frozen copy of eval set v1.4.1. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
 });
 
 /**
@@ -73,7 +79,7 @@ export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
  * examples and the contract text. WP-16 checks every event and response against these schemas (API §9). From WP-16 on,
  * a schema change bumps the schema file's version (C-32) and is copied into a new contracts/api-<version>/ folder.
  */
-export const API_CONTRACT_VERSION = 'api-v1.1.1';
+export const API_CONTRACT_VERSION = 'api-v1.2.3';
 export const API_SPEC: Readonly<CopySpec> = Object.freeze({
   label: 'API contract manifest',
   dir: `contracts/${API_CONTRACT_VERSION}`,
@@ -82,7 +88,7 @@ export const API_SPEC: Readonly<CopySpec> = Object.freeze({
   rootFiles: Object.freeze(['api-contract-v1.md']),
   versionKey: 'api_contract_version',
   version: API_CONTRACT_VERSION,
-  note: 'Frozen copy of API contract v1.1.1 (v1.1 plus documentation lines; schemas unchanged). Never edit these files here: change Sprint-2/api first (a schema change bumps its file version, C-32), then copy into a new contracts/api-<version>/ folder.',
+  note: 'Frozen copy of API contract v1.2.3 (T-042 fix pass 2, on contracts v1.5.4). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.',
 });
 
 /** OS clutter that is never part of a contract and never counts as drift. */

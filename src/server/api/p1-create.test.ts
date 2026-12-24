@@ -19,6 +19,7 @@ import { harness as pipelineHarness, referenceComposition } from '../planner/tes
 import { isoAt } from './http.ts';
 import { createMemoryStore } from './memory-store.ts';
 import { apiChecker, readApiContract, streamProblems } from './test-support/api-contracts.ts';
+import { MJ_CONTRACT } from './config.ts';
 import { configWith } from './test-support/config.ts';
 import { apiHarness, bodyE01, compE01, cookieOf, csE01, E01_IDS, gate, requestE01, T0 } from './test-support/harness.ts';
 import { readEvents } from './test-support/sse.ts';
@@ -60,7 +61,7 @@ describe('P1 success: E01 end to end through the API', () => {
     const res = await h.create();
     assert.deepEqual(
       ['content-type', 'cache-control', 'x-accel-buffering', 'mj-plan-id', 'mj-run-id', 'mj-contract'].map((k) => res.headers.get(k)),
-      ['text/event-stream; charset=utf-8', 'no-store', 'no', 'pln_E01_example', 'run_E01_create', 'api-v1.1; contracts-v1.4'],
+      ['text/event-stream; charset=utf-8', 'no-store', 'no', 'pln_E01_example', 'run_E01_create', MJ_CONTRACT],
     );
     assert.match(res.headers.get('set-cookie') ?? '', /^mj_device=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/api; Max-Age=2592000$/);
     const events = await checkedEvents(res);
@@ -154,6 +155,18 @@ describe('P1 success: fallbacks, the kill switch and screens', () => {
     req.travellers.mobility = ['STRETCHER_NEEDED'];
     await checkedEvents(await h.create(bodyE01({ request: req })));
     assert.equal(reads, 2, 'a run a screen stops never reads it: no read at the start of a run');
+  });
+
+  test('review K-8: a flag store that cannot be read counts as on: the coordinator hand-off, no model call, never an error; alerted', async () => {
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });
+    h.flags.killSwitch = async () => {
+      throw new Error('flag store down (synthetic)');
+    };
+    const events = await checkedEvents(await h.create());
+    assert.deepEqual(events.map((e) => e.type).filter((t) => t !== 'progress'), ['notice', 'done']);
+    assert.deepEqual([(events.at(-2)?.data as { code: string }).code, (events.at(-1)?.data as { outcome: string; model_called: boolean }).outcome, (events.at(-1)?.data as { model_called: boolean }).model_called], ['KILL_SWITCH', 'COORDINATOR_FALLBACK', false]);
+    assert.equal(h.transport.calls.length, 0, 'no model call');
+    assert.deepEqual(h.alerts.map((a) => [a.code, a.error]), [['FLAG_STORE_ERROR', 'Error']], 'alerted with the error class only, never its message');
   });
 
   test('the kill switch is read live: switched off again, the next P1 composes', async () => {
@@ -306,10 +319,11 @@ describe('P1 documented errors (API §2.6, §4 P1)', () => {
   test('400 VALIDATION_FAILED: unknown members, the PlanRequest shape and the normaliser rule, with paths only (no value echoed)', async () => {
     const h = apiHarness();
     const e1 = await errorOf(await h.create(bodyE01({ note: 'hello' })));
-    assert.deepEqual([e1['code'], e1['retryable'], e1['fields']], ['VALIDATION_FAILED', false, [{ path: '/note', reason: 'UNKNOWN_FIELD' }]]);
+    assert.deepEqual([e1['code'], e1['retryable'], e1['fields']], ['VALIDATION_FAILED', false, [{ path: '', reason: 'UNKNOWN_FIELD' }]], 'review K-4: the parent path, never the member name');
     const passport = readContract('examples/invalid/PlanRequest.has-passport-field.json') as Record<string, unknown> & { travellers: Record<string, unknown> };
     const e2 = await errorOf(await h.create(bodyE01({ request: passport })));
-    assert.deepEqual(e2['fields'], [{ path: '/request/travellers/patient_name', reason: 'UNKNOWN_FIELD' }, { path: '/request/passport_number', reason: 'UNKNOWN_FIELD' }]);
+    assert.deepEqual(e2['fields'], [{ path: '/request/travellers', reason: 'UNKNOWN_FIELD' }, { path: '/request', reason: 'UNKNOWN_FIELD' }], 'review K-4: parent paths');
+    assert.equal(JSON.stringify(e2).includes('patient_name') || JSON.stringify(e2).includes('passport'), false, 'review K-4: no member name is echoed');
     for (const value of [passport['passport_number'], passport.travellers['patient_name']]) assert.equal(JSON.stringify(e2).includes(String(value)), false, 'no submitted value is echoed');
     const e3 = await errorOf(await h.create(bodyE01({ request: { ...clone(requestE01), consent_c8: false } })));
     assert.deepEqual(e3['fields'], [{ path: '/request/consent_c8', reason: 'CONST' }]);
@@ -405,6 +419,56 @@ describe('review J-1: the generation cap holds under simultaneous requests', () 
     assert.equal(other.status, 200);
     held.open();
     await Promise.all([checkedEvents(first), checkedEvents(pair.find((r) => r.status === 200) as Response), checkedEvents(other)]);
+  });
+});
+
+describe('review K-3 (T-040, C-40): three regressions the part-1 tests missed', () => {
+  test('(1) notice-before-option order: E184 streams its PLAN notice (Q17) before its options, through the stream checker', { skip: EVALS_SKIP }, async () => {
+    const s = readEval('scenarios/E184.json') as { request: PlanRequest; fixtures: { candidate_set: string } };
+    const cs = readEval(s.fixtures.candidate_set) as CandidateSet;
+    const probe = pipelineHarness({ recordings: [{ route: 'compose', response: endTurn({}) }], countryConfig: cs, candidates: cs });
+    const os = (await runPlanPipeline(s.request, probe.deps, configWith().pipeline)).optionSets as OptionSets;
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(referenceComposition(os)) }], countryConfig: cs, candidates: cs });
+    const events = await checkedEvents(await h.create(bodyE01({ request: s.request }))); // streamProblems: notice* before option+
+    const k = kinds(events).filter((x) => x !== 'progress');
+    assert.equal(k[0], 'notice:PREFERRED_HOSPITAL_NOT_PLACED');
+    assert.ok(k.indexOf('option') > k.lastIndexOf('notice:PREFERRED_HOSPITAL_NOT_PLACED') && k.filter((x) => x === 'option').length >= 2, k.join(' '));
+    // The checker itself refuses the swapped order (PB03), so this test fails if the server sends options first.
+    const swapped = [...events];
+    const n = swapped.findIndex((e) => e.type === 'notice');
+    const o = swapped.findIndex((e) => e.type === 'option');
+    [swapped[n], swapped[o]] = [swapped[o] as PlanEvent, swapped[n] as PlanEvent];
+    assert.ok(streamProblems(swapped.map((e, i) => ({ ...e, seq: i + 1 }))).some((p) => /comes after a later kind/.test(p)));
+  });
+
+  test('(2) J-5(a) single flight: limit + 1 simultaneous same-device, same-key requests all re-attach to one run and use one daily plan', async () => {
+    const limit = 3;
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: limit }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 2 }] });
+    const device = { cookie: `mj_device=${'C'.repeat(43)}`, 'idempotency-key': '01JFZ8Q4W5T7RS9ABCDEF12399' };
+    const all = await Promise.all(Array.from({ length: limit + 1 }, () => h.create(bodyE01(), device)));
+    assert.deepEqual(all.map((r) => r.status), Array(limit + 1).fill(200), 'none gets 429: duplicates wait for the request in flight, then re-attach');
+    assert.equal(new Set(all.map((r) => r.headers.get('mj-run-id'))).size, 1, 'one run');
+    const streams = await Promise.all(all.map(checkedEvents));
+    for (const s of streams) assert.deepEqual(s, streams[0]);
+    assert.equal(h.transport.calls.length, 1, 'one model call');
+    const next = await h.create(bodyE01(), { cookie: device.cookie });
+    assert.equal(next.status, 200, 'one daily plan used, so another key still plans');
+    await checkedEvents(next);
+  });
+
+  test('(3) idempotency keys are scoped to the device: the same key and body from two devices make two runs, neither sees the other\'s events', async () => {
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01), times: 2 }] });
+    const key = '01JFZ8Q4W5T7RS9ABCDEF12398';
+    const a = await h.create(bodyE01(), { cookie: `mj_device=${'D'.repeat(43)}`, 'idempotency-key': key });
+    const b = await h.create(bodyE01(), { cookie: `mj_device=${'E'.repeat(43)}`, 'idempotency-key': key });
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    assert.notEqual(a.headers.get('mj-run-id'), b.headers.get('mj-run-id'), 'two runs');
+    assert.notEqual(a.headers.get('mj-plan-id'), b.headers.get('mj-plan-id'), 'two plans');
+    const [ea, eb] = await Promise.all([checkedEvents(a), checkedEvents(b)]);
+    assert.ok(ea.every((e) => e.plan_id === a.headers.get('mj-plan-id')) && eb.every((e) => e.plan_id === b.headers.get('mj-plan-id')), 'each stream holds only its own plan\'s events');
+    assert.equal(h.transport.calls.length, 2, 'two model calls: nothing was re-attached across devices');
+    // The other device can't read the first device's plan either (404, API §2.4).
+    assert.equal((await h.get(`/api/v1/plans/${a.headers.get('mj-plan-id')}`, { cookie: `mj_device=${'E'.repeat(43)}` })).status, 404);
   });
 });
 

@@ -1,38 +1,52 @@
-// The planner API, part 1 (WP-16; API contract v1.1 §1–§5, §9; C-32, C-34; brief T-038).
+// The planner API (WP-16; API contract v1.2 §1–§5, §9; C-32, C-34; briefs T-038, T-042a).
 //
 //   POST /api/v1/plans                                  P1  create plan (stream, COMPOSE)
 //   GET  /api/v1/plans/{plan_id}                        P2  current version (PlanView)
 //   GET  /api/v1/plans/{plan_id}/versions/{n}           P3  version n (PlanView)
-//   GET  /api/v1/plans/{plan_id}/versions               P4  version list
+//   GET  /api/v1/plans/{plan_id}/versions               P4  version list (PlanVersionList)
+//   POST /api/v1/plans/{plan_id}/messages               P5  chat turn (stream, CHAT)          chat.ts (part 2)
+//   GET  /api/v1/plans/{plan_id}/messages               P6  chat history (PlanMessageList)    chat.ts (part 2)
+//   POST /api/v1/plans/{plan_id}/items/{item_id}/regenerate P7 regenerate (stream, REGENERATE) regenerate.ts
+//   PUT  /api/v1/plans/{plan_id}/items/{item_id}/lock   P8  lock or unlock (PlanView)         edits.ts (part 2)
 //   GET  /api/v1/plans/{plan_id}/runs/{run_id}/events   P15 resume a run's events (stream)
 //   POST /api/v1/plans/{plan_id}/runs/{run_id}/cancel   P16 cancel a run (202)
 //
 // Framework-neutral: `handle(Request) → Response` on the Node 26 Web globals, SSE over ReadableStream (C-34). The
 // node:http adapter (node-adapter.ts) is for local runs; tests call `handle` directly and bind no port.
-// Every route not built yet (P5–P14, part 2) and every unknown path answers 404 PLAN_NOT_FOUND. No handler lets a raw
+// Every route not built yet (P7, P9–P14: T-042a/T-042b) and every unknown path answers 404 PLAN_NOT_FOUND. No handler lets a raw
 // exception out: anything unexpected is 500 INTERNAL_ERROR (or a stream `error`) with an alert of codes and IDs.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { deepFreeze } from '../../core/freeze.ts';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { compareIsoDates } from '../../core/dates/dates.ts';
 import { ulid } from '../../core/ids/ids.ts';
 import { canRender } from '../../core/render/render.ts';
-import { faultTrace, PipelineCancelledError, runPlanPipeline, type PipelineControl, type PipelineDeps, type PipelineResult, type TraceSoFar } from '../planner/pipeline.ts';
+import { faultTrace, PipelineCancelledError, runPlanPipeline, type PipelineControl, type PipelineDeps, type PipelineExtras, type PipelineResult, type Retrieval, type TraceSoFar } from '../planner/pipeline.ts';
 import { ApiStartupError, assertStartable, type ApiConfig } from './config.ts';
 import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } from './device.ts';
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
-import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
+import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, optionalJsonBody, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
 import type { FlagStore, RateCounter } from './limits.ts';
 import { createRunRegistry, type RunHandle, type Timers } from './runs.ts';
-import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord } from './store.ts';
+import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord, VersionRecord } from './store.ts';
 import { composeTraceRow } from './traces.ts';
-import type { PlanEvent } from './types.ts';
+import type { PlanDiff, PlanEvent } from './types.ts';
+import { planDiff } from './diff.ts';
 import { planSessionView, planView, versionListItem } from './views.ts';
+import type { HandlerContext } from './context.ts';
+import { editItem, lockItem, undo } from './edits.ts';
+import { regenerateItem } from './regenerate.ts';
+import { chatHistoryList, chatTurn } from './chat.ts';
+import { requestChanges } from './request-changes.ts';
+import { claimPlan, deletePlan, requestJourney } from './lifecycle.ts';
+import { createEnquiry, createLogTransport, type EnquiryTransport } from './enquiries.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
-export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns';
+export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
-export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
+export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR' | 'RECORD_TEXT'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
 
 export type PlannerApiDeps = {
   /** The WP-08 pipeline's I/O: the validator, the model (the replay transport, WP-10) and retrieval. */
@@ -52,6 +66,13 @@ export type PlannerApiDeps = {
   botCheck: (token: string) => boolean | Promise<boolean>;
   alert: (alert: ApiAlert) => void;
   timers?: Timers;
+  /**
+   * The account session (WP-20: the auth provider is not chosen yet, API §12). Returns the signed-in user's ID
+   * (`usr_…`) or null. Absent: no accounts, every caller is anonymous, and P12 and P14 answer 401.
+   */
+  accounts?: { userOf(request: Request): Promise<string | null> };
+  /** Where a new enquiry is announced (P17). Default: the local log transport; there is no outbound email (C-44). */
+  enquiries?: EnquiryTransport;
 };
 
 export type PlannerApi = {
@@ -73,6 +94,17 @@ type Route =
   | { id: 'P2'; plan: string }
   | { id: 'P3'; plan: string; n: string }
   | { id: 'P4'; plan: string }
+  | { id: 'P5'; plan: string }
+  | { id: 'P6'; plan: string }
+  | { id: 'P7'; plan: string; item: string }
+  | { id: 'P9'; plan: string }
+  | { id: 'P10'; plan: string }
+  | { id: 'P12'; plan: string; option: string }
+  | { id: 'P13'; plan: string }
+  | { id: 'P14'; plan: string }
+  | { id: 'P17'; plan: string }
+  | { id: 'P11'; plan: string }
+  | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
   | { id: 'P16'; plan: string; run: string };
 
@@ -82,8 +114,17 @@ function match(method: string, path: string): Route | null {
   const parts = path.slice(BASE.length + 1).split('/');
   const [plan, a, b, c] = parts;
   if (plan === undefined || plan === '') return null;
-  if (parts.length === 1) return method === 'GET' ? { id: 'P2', plan } : null;
+  if (parts.length === 1) return method === 'GET' ? { id: 'P2', plan } : method === 'DELETE' ? { id: 'P13', plan } : null;
   if (parts.length === 2 && a === 'versions') return method === 'GET' ? { id: 'P4', plan } : null;
+  if (parts.length === 2 && a === 'edits') return method === 'POST' ? { id: 'P9', plan } : null;
+  if (parts.length === 2 && a === 'undo') return method === 'POST' ? { id: 'P11', plan } : null;
+  if (parts.length === 2 && a === 'request-changes') return method === 'POST' ? { id: 'P10', plan } : null;
+  if (parts.length === 2 && a === 'claim') return method === 'POST' ? { id: 'P14', plan } : null;
+  if (parts.length === 2 && a === 'enquiries') return method === 'POST' ? { id: 'P17', plan } : null;
+  if (parts.length === 4 && a === 'options' && b !== undefined && c === 'request-journey') return method === 'POST' ? { id: 'P12', plan, option: b } : null;
+  if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
+  if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
+  if (parts.length === 4 && a === 'items' && b !== undefined && c === 'regenerate') return method === 'POST' ? { id: 'P7', plan, item: b } : null;
   if (parts.length === 3 && a === 'versions' && b !== undefined) return method === 'GET' ? { id: 'P3', plan, n: b } : null;
   if (parts.length === 4 && a === 'runs' && b !== undefined && c === 'events') return method === 'GET' ? { id: 'P15', plan, run: b } : null;
   if (parts.length === 4 && a === 'runs' && b !== undefined && c === 'cancel') return method === 'POST' ? { id: 'P16', plan, run: b } : null;
@@ -94,8 +135,12 @@ function match(method: string, path: string): Route | null {
 const P1_MEMBERS = ['request', 'consent', 'bot_check_token'] as const;
 
 /** Creates the planner API. Throws ApiStartupError when it must not start (H-3 and the other config.ts rules). */
-export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): PlannerApi {
+export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): PlannerApi {
+  // Review K-7: a deep-frozen copy, so the start-up checks (H-3, J-3, K-2, C-20) hold for the server's whole life: a
+  // later change to the caller's object (or a handler's mistake) can't reach emergency_number or explanation_shown.
+  const config: ApiConfig = deepFreeze(structuredClone(given));
   assertStartable(config);
+  const deps: PlannerApiDeps & { enquiries: EnquiryTransport } = { ...input, enquiries: input.enquiries ?? createLogTransport() };
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
   const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
@@ -103,6 +148,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
   /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
   const inflight = new Map<string, Promise<void>>();
   let generations = 0;
+  /** The caller of the request being handled (API §2.4): its device hash and its account, if signed in. */
+  const access = new AsyncLocalStorage<{ device: string | null; user: string | null }>();
   const nowIso = () => isoAt(deps.now());
   const alert = (a: Omit<ApiAlert, 'error'> & { error: unknown }) => {
     try {
@@ -112,14 +159,34 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     }
   };
 
+  /**
+   * FLAG-1, read before every model call (API §2.10). Review K-8 (decided in C-40; API v1.2 §2.10): a flag store that
+   * can't be read counts as ON, so the run takes its kill-switch path (the coordinator hand-off keeps the answers) and
+   * never ends in an error. The failed read is alerted with codes and IDs only.
+   */
+  async function killSwitchOn(where: { request_id: string; plan_id: string; run_id: string }): Promise<boolean> {
+    try {
+      return (await deps.flags.killSwitch()) === true;
+    } catch (e) {
+      alert({ code: 'FLAG_STORE_ERROR', error: e, ...where });
+      return true;
+    }
+  }
+
   // ---------------------------------------------------------------- access (API §2.4)
 
-  /** The caller's own anonymous plan, or 404 (a plan's existence is never revealed); 410 once expired. */
-  async function ownedSession(planId: string, device: string | null): Promise<PlanSessionRecord> {
+  /**
+   * The caller's own plan, or 404 (a plan's existence is never revealed); 410 once expired (API §2.4). An anonymous plan
+   * opens with the device cookie that made it; a claimed plan (P14) only with its owner's account session, never with
+   * the cookie. `scope` is the caller's key scope (the device hash, or the user for a signed-in caller).
+   */
+  async function ownedSession(planId: string, scope: string | null): Promise<PlanSessionRecord> {
     if (!PLAN_ID.test(planId)) throw new ApiError('PLAN_NOT_FOUND');
+    const who = access.getStore() ?? { device: scope, user: null };
     const s = await deps.store.getSession(planId);
-    // Part 1 has no accounts: a claimed plan (user_id set) is never opened by the device cookie.
-    if (s === null || s.user_id !== null || device === null || s.anon_device_hash === null || !sameHash(s.anon_device_hash, device)) throw new ApiError('PLAN_NOT_FOUND');
+    if (s === null) throw new ApiError('PLAN_NOT_FOUND');
+    const mine = s.user_id !== null ? who.user !== null && who.user === s.user_id : who.device !== null && s.anon_device_hash !== null && sameHash(s.anon_device_hash, who.device);
+    if (!mine) throw new ApiError('PLAN_NOT_FOUND');
     if (s.expires_at !== null && nowIso() >= s.expires_at) throw new ApiError('PLAN_EXPIRED');
     return s;
   }
@@ -134,11 +201,14 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
 
   // ---------------------------------------------------------------- writes (API §2.1, §2.4, §2.5)
 
-  /** Origin allow-list (403), JSON content type (415) and a ULID or UUIDv4 Idempotency-Key (400), before the body is read. */
-  function writeChecks(request: Request): string {
+  /**
+   * Origin allow-list (403), JSON content type (415) and a ULID or UUIDv4 Idempotency-Key (400), before the body is read.
+   * `bodyOptional` (P13, P16; review K-9): a request with no Content-Type may come without a body (optionalJsonBody).
+   */
+  function writeChecks(request: Request, opts: { bodyOptional?: boolean } = {}): string {
     const origin = request.headers.get('origin');
     if (origin === null || !config.allowed_origins.includes(origin)) throw new ApiError('ORIGIN_NOT_ALLOWED');
-    if (!isJson(request)) throw new ApiError('UNSUPPORTED_MEDIA_TYPE');
+    if (!isJson(request) && !(opts.bodyOptional === true && request.headers.get('content-type') === null)) throw new ApiError('UNSUPPORTED_MEDIA_TYPE');
     const key = request.headers.get('idempotency-key');
     if (key === null || !(ULID_PATTERN.test(key) || UUID_V4_PATTERN.test(key))) throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
     return key;
@@ -314,6 +384,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
 
   /** One generation slot (§2.7 planner.max_concurrent_generations): taken at once; released once, by the request or by the run it is handed to. */
   function takeSlot(): { handOver(): () => void; releaseUnlessHanded(): void } {
+    if (generations >= config.max_concurrent_generations) throw new ApiError('SERVICE_UNAVAILABLE', { retry_after_s: config.unavailable_retry_after_s });
     generations++;
     let held = true;
     let handed = false;
@@ -339,8 +410,11 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
    * checkpoints; then version 1, its trace and the run's end in one transaction; then the version's notices,
    * options and warnings; then `done`. A cancel (P16) ends the stream at once with `done` CANCELLED and stores no
    * version; the trace follows if a model call had started.
+   * P10 recompose (T-042c) runs the same: with `parent` the version is parent + 1 with its PlanDiff (cause RECOMPOSE,
+   * created_by AI), `extras` carries the locked items (PC-7), `retrieval` the candidate set P10 already read, and the
+   * run's `done` is stored with it for a replay.
    */
-  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot>; refund: () => Promise<void> }): Promise<void> {
+  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot>; refund: () => Promise<void>; parent?: VersionRecord | null; cause?: PlanDiff['cause']; extras?: PipelineExtras; retrieval?: Retrieval; storeTerminal?: boolean }): Promise<void> {
     const { run, ids } = p;
     const progress = createProgressTracker();
     let modelCalled = false;
@@ -350,18 +424,19 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
         const data = progress.next(stage, hub);
         if (data !== null && !run.ended()) run.emit('progress', data);
       },
-      killSwitch: () => deps.flags.killSwitch(),
+      killSwitch: () => killSwitchOn({ request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }),
       cancelled: () => run.cancelRequested(),
     };
     const pipelineDeps: PipelineDeps = {
       ...deps.pipeline,
+      ...(p.retrieval === undefined ? {} : { retrieval: p.retrieval }),
       clock: nowIso,
       newId: (kind) => (kind === 'plan' ? ids.plan : kind === 'itinerary' ? ids.itinerary : kind === 'trace' ? ids.trace : newId('os')),
       control,
     };
     // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles.
     const releaseSlot = p.slot.handOver();
-    const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline)
+    const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline, p.extras ?? {})
       .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, error }))
       .finally(releaseSlot);
     const first = await Promise.race([settled, run.cancelled.then(() => 'cancel' as const)]);
@@ -391,7 +466,23 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     }
 
     const { plan, trace } = first.result;
+    // P10 recompose: the version follows its parent, and the diff says what the new answers changed (API §6).
+    const parent = p.parent ?? null;
+    let diff: PlanDiff | null = null;
+    if (parent !== null) {
+      Object.assign(plan, { version: parent.n + 1, parent_version: parent.n });
+      // A locked item the run kept (PC-7) keeps the user's mark too. Review N-6: a lock follows its hospital (PC-7
+      // reading 1), whose option letter may change, so the parent item is found by hospital and item key.
+      for (const o of plan.options) for (const it of o.items) {
+        if (!it.locked) continue;
+        const was = parent.plan.options.find((x) => x.hospital_id === o.hospital_id)?.items.find((x) => x.item_key === it.item_key && x.locked);
+        if (was?.edited_by === 'USER' && was.provider_ref === it.provider_ref) it.edited_by = 'USER';
+      }
+      diff = planDiff({ parent: parent.plan, child: plan, cause: p.cause ?? { action: 'RECOMPOSE', via: 'UI' }, created_at: plan.created_at, undoable: true });
+    }
     if (trace.fallback_reason === 'PROJECTION_ERROR') alert({ code: 'PROJECTION_ERROR', error: new ProjectionAlert(), request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+    // Review X-5: a record broke the record-text rule and was refused; the trace names it (kind, ID), the alert carries codes.
+    if ((trace.records_refused?.length ?? 0) > 0) alert({ code: 'RECORD_TEXT', error: new RecordTextAlert(), request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
     // Every payload is built before anything is stored, so a payload that can't be built ends the run with nothing
     // stored, and once the version is stored its events always go out (§2.8: nothing shown is ever taken back).
     let events: { type: 'notice' | 'option' | 'warning'; data: PlanEvent['data'] }[];
@@ -408,11 +499,12 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       return;
     }
     const doneSeq = run.nextSeq() + events.length;
+    const done = versionCreatedData(plan, modelCalled);
     try {
       await deps.store.commitCompose({
-        version: { id: newId('ver'), itinerary_id: ids.itinerary, n: 1, parent_n: null, created_by: plan.created_by, diff: null, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, created_at: plan.created_at },
+        version: { id: newId('ver'), itinerary_id: ids.itinerary, n: plan.version, parent_n: plan.parent_version, created_by: plan.created_by, diff, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, working_set: first.result.workingSet, created_at: plan.created_at },
         trace: composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan, trace, cancelled: false, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }),
-        run: { id: ids.run, ended_at: nowIso(), last_seq: doneSeq },
+        run: { id: ids.run, ended_at: nowIso(), last_seq: doneSeq, ...(p.storeTerminal === true ? { terminal: done as unknown as Record<string, unknown> } : {}) },
       });
     } catch (e) {
       // Nothing was stored, so nothing of the version is shown (§2.8) and no reply is promised (C-13).
@@ -422,7 +514,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     }
     // §2.8: sent only now that the version is stored.
     for (const e of events) run.emit(e.type, e.data);
-    run.emit('done', versionCreatedData(plan, modelCalled));
+    run.emit('done', done);
   }
 
   /** Review J-2: the COMPOSE row of a run a code fault ended after at least one model call. A store failure here is alerted, never thrown. */
@@ -452,7 +544,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     const current = itinerary?.current_version_n == null ? null : await deps.store.getVersion(itinerary.id, itinerary.current_version_n);
     const active = await deps.store.activeRun(session.id);
     const turns = (await deps.rates.peek(`chat:${session.id}`, DAY_MS, deps.now())).count;
-    return { itinerary, current, sessionView: planSessionView({ session, current, activeRunId: active?.id ?? null, chatTurnsToday: turns, chatTurnsLimit: config.chat_turns_per_plan_per_day }) };
+    return { itinerary, current, sessionView: planSessionView({ session, current, activeRunId: active?.id ?? null, chatTurnsToday: turns, chatTurnsLimit: config.chat_turns_per_plan_per_day, journeyId: itinerary?.journey_id ?? null }) };
   }
 
   async function getPlan(route: { plan: string }, device: string | null, ctx: ResponseContext): Promise<Response> {
@@ -492,8 +584,9 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
   }
 
   async function cancel(request: Request, url: URL, route: { plan: string; run: string }, device: string | null, ctx: ResponseContext): Promise<Response> {
-    const key = writeChecks(request);
-    const body = parseObject(await readBody(request), {});
+    // Review K-9 (API v1.2.1 P16): the body is optional; a request with no body needs no Content-Type.
+    const key = writeChecks(request, { bodyOptional: true });
+    const body = await optionalJsonBody(request);
     const extra = unknownFields(body, []);
     if (extra.length > 0) throw new ApiError('VALIDATION_FAILED', { fields: extra });
     const session = await ownedSession(route.plan, device);
@@ -515,6 +608,29 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     return jsonResponse(202, response, ctx);
   }
 
+  // ---------------------------------------------------------------- part 2 (chat.ts, edits.ts)
+
+  const hc: HandlerContext = {
+    deps,
+    config,
+    runs,
+    newId,
+    nowIso,
+    alert,
+    ownedSession,
+    writeChecks,
+    sseResponse,
+    track(work) {
+      pending.add(work);
+      void work.finally(() => pending.delete(work));
+    },
+    killSwitchOn,
+    viewOf,
+    takeSlot,
+    composeRun,
+    caller: () => access.getStore() ?? { device: null, user: null },
+  };
+
   // ---------------------------------------------------------------- dispatch
 
   return {
@@ -526,21 +642,11 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
         const route = match(request.method, url.pathname);
         if (route === null) throw new ApiError('PLAN_NOT_FOUND');
         const token = readDeviceToken(request);
-        const device = token === null ? null : deviceHash(deps.deviceKey, token);
-        switch (route.id) {
-          case 'P1':
-            return await createPlan(request, ctx);
-          case 'P2':
-            return await getPlan(route, device, ctx);
-          case 'P3':
-            return await getVersion(route, device, ctx);
-          case 'P4':
-            return await listVersions(route, url, device, ctx);
-          case 'P15':
-            return await resume(request, route, device, ctx);
-          case 'P16':
-            return await cancel(request, url, route, device, ctx);
-        }
+        const deviceOnly = token === null ? null : deviceHash(deps.deviceKey, token);
+        // T-042c: the account session, if any (WP-20 supplies it). Keys and limits are scoped to the user when signed in.
+        const user = deps.accounts === undefined ? null : await deps.accounts.userOf(request);
+        const device = user !== null ? `usr:${user}` : deviceOnly;
+        return await access.run({ device: deviceOnly, user }, () => dispatch(route, request, url, device, ctx));
       } catch (e) {
         if (e instanceof ApiError) return errorResponse(e, ctx);
         alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: null, run_id: null });
@@ -551,11 +657,61 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       while (pending.size > 0) await Promise.all([...pending]);
     },
   };
+
+  async function dispatch(route: Route, request: Request, url: URL, device: string | null, ctx: ResponseContext): Promise<Response> {
+      try {
+        switch (route.id) {
+          case 'P1':
+            return await createPlan(request, ctx);
+          case 'P2':
+            return await getPlan(route, device, ctx);
+          case 'P3':
+            return await getVersion(route, device, ctx);
+          case 'P4':
+            return await listVersions(route, url, device, ctx);
+          case 'P5':
+            return await chatTurn(hc, request, url, route, device, ctx);
+          case 'P6':
+            return await chatHistoryList(hc, route, url, device, ctx);
+          case 'P7':
+            return await regenerateItem(hc, request, url, route, device, ctx);
+          case 'P8':
+            return await lockItem(hc, request, url, route, device, ctx);
+          case 'P9':
+            return await editItem(hc, request, url, route, device, ctx);
+          case 'P10':
+            return await requestChanges(hc, request, url, route, device, ctx);
+          case 'P11':
+            return await undo(hc, request, url, route, device, ctx);
+          case 'P12':
+            return await requestJourney(hc, request, url, route, device, ctx);
+          case 'P13':
+            return await deletePlan(hc, request, url, route, device, ctx);
+          case 'P14':
+            return await claimPlan(hc, request, url, route, device, ctx);
+          case 'P17':
+            return await createEnquiry(hc, request, url, route, device, ctx);
+          case 'P15':
+            return await resume(request, route, device, ctx);
+          case 'P16':
+            return await cancel(request, url, route, device, ctx);
+        }
+      } catch (e) {
+        if (e instanceof ApiError) return errorResponse(e, ctx);
+        alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: null, run_id: null });
+        return errorResponse(new ApiError('INTERNAL_ERROR'), ctx);
+      }
+  }
 }
 
 /** An error's class name (the only part of an error that is ever stored or alerted). */
 function errorName(e: unknown): string {
   return e instanceof Error ? e.name : 'Error';
+}
+
+/** Names a record refused by the record-text rule in an alert (review X-5; contracts v1.5.2 §5.2 rule 4). */
+class RecordTextAlert extends Error {
+  override name = 'RecordTextError';
 }
 
 /** Names a ProjectionError hand-off in an alert (the pipeline handled the error itself; only its name travels). */

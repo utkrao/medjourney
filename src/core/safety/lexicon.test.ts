@@ -11,7 +11,7 @@ const raw = readContract('safety/lexicons.v0.json') as Lexicon;
 const lexicon = compileLexicon(raw);
 
 describe('lexicon 0.3.0 stays UNREVIEWED (FA-8)', () => {
-  test('version 0.3.0 (written for contracts v1.3, unchanged in v1.4); neither review recorded; compiled lexicon reports reviewed = false', () => {
+  test('version 0.3.0 (written for contracts v1.3, unchanged since); neither review recorded; compiled lexicon reports reviewed = false', () => {
     assert.equal(raw.lexicon_version, '0.3.0');
     assert.equal(raw.contracts_version, 'v1.3');
     assert.equal(raw.review.clinical_advisor.reviewed, false);

@@ -1,5 +1,5 @@
-// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.1.1, manifest-checked by
-// `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.4 plus the API schemas,
+// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.3, manifest-checked by
+// `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5.1 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
 
@@ -9,31 +9,16 @@ import { createChecker, type Checker } from '../../../core/contracts/checker.ts'
 import { loadSchemas } from '../../../core/test-support/contracts.ts';
 import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 
-/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.1.1) in this repository (or in the pre-commit snapshot). */
+/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.3) in this repository (or in the pre-commit snapshot). */
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**
- * Contracts v1.5 (T-041) changed these exact strings, which the frozen API v1.1.1 examples carry as contracts v1.4
- * rendered them: the LOWEST_COST headline (T33-m5), the two superlative "Why this?" lines (Y-3), the PROTOCOL_DURATIONS
- * sentence (design note §6.4 proposal 4) and the generator version (Q13, Q17). The API copy is T-042a's and is never
- * edited here, so the examples are read as contracts v1.5 renders them, one listed replacement each, applied to the raw
- * JSON text. Nothing else in an example moves. T-042a regenerates the examples in API v1.2 and deletes this table.
+ * Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'). API v1.2.1
+ * (T-042c) carries contracts v1.5.1 text (optgen-1.5.1, the E29 change), so examples are read as they are: the
+ * overlay CONTRACTS_V151_EXAMPLE_TEXT is gone.
  */
-export const CONTRACTS_V15_EXAMPLE_TEXT: readonly (readonly [string, string])[] = Object.freeze([
-  ['hdl_lowest_cost.v2', 'hdl_lowest_cost.v3'],
-  ['the lowest estimated total of the options we suggested', 'the lowest cost estimate of the options we suggested'],
-  ['It has the earliest planned first appointment of these options:', 'It has the earliest planned first appointment of the options we suggested:'],
-  ['It has the lowest estimated total of these options:', 'It has the lowest cost estimate of the options we suggested:'],
-  ['asm_protocol_durations.v2', 'asm_protocol_durations.v3'],
-  ["Stay times come from each hospital's own written ranges.", 'Where a hospital gave us written stay times, we used them.'],
-  ['optgen-1.4.0', 'optgen-1.5.0'],
-] as const);
-
-/** Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'); examples read as contracts v1.5 renders them. */
 export function readApiContract(rel: string): unknown {
-  let text = readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8');
-  if (rel.startsWith('examples/')) for (const [from, to] of CONTRACTS_V15_EXAMPLE_TEXT) text = text.replaceAll(from, to);
-  return JSON.parse(text);
+  return JSON.parse(readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8'));
 }
 
 /** Sorted file names of a folder of the API copy. */
@@ -41,7 +26,7 @@ export function apiContractFiles(folder: string): string[] {
   return readdirSync(join(API_CONTRACTS_DIR, folder)).filter((f) => f.endsWith('.json')).sort();
 }
 
-/** One checker over contracts v1.4 and the API schemas (PlanEvent, PlanDiff and PlanView refer to RenderedPlan and Common). */
+/** One checker over contracts v1.5 and the API schemas (PlanEvent, PlanDiff and PlanView refer to RenderedPlan and Common). */
 export const apiChecker: Checker = createChecker([...loadSchemas(), ...apiContractFiles('schemas').map((f) => readApiContract(`schemas/${f}`))]);
 
 /** The parts of an event the stream rules read. */
@@ -87,6 +72,58 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
       if (o.data['version'] !== options[0]?.data['version']) problems.push(`option ${i + 1} is of another version`);
     });
   }
+  if (first.run_kind === 'CHAT') problems.push(...chatOrderProblems(events));
+  if (first.run_kind === 'REQUEST_CHANGE') {
+    // API §2.8 REQUEST_CHANGE (P10 recompute, T-042c): progress* → notice* → (plan_changed → option+ → warning*)? → done.
+    const rank: Record<string, number> = { progress: 0, notice: 1, plan_changed: 2, option: 3, warning: 4, done: 5, error: 5 };
+    let last = -1;
+    for (const e of events) {
+      const r = rank[e.type];
+      if (r === undefined) problems.push(`${e.type} is not a REQUEST_CHANGE event`);
+      else if (r < last) problems.push(`${e.type} at seq ${e.seq} comes after a later kind`);
+      else last = r;
+    }
+    const changed = events.filter((e) => e.type === 'plan_changed').length;
+    const options = events.filter((e) => e.type === 'option');
+    if (changed > 1) problems.push('more than one plan_changed');
+    if ((changed === 1) !== (options.length > 0)) problems.push('a plan_changed is followed by its options, and options come only after one');
+    options.forEach((o, i) => {
+      if (o.data['index'] !== i + 1 || o.data['count'] !== options.length) problems.push(`option ${i + 1}: index ${String(o.data['index'])} of ${String(o.data['count'])}`);
+    });
+  }
+  return problems;
+}
+
+/**
+ * API §2.8 CHAT order with T05-m1 (v1.1) and the v1.2 notes: `message`(USER) first (an EMERGENCY in a session with no
+ * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; a PLAN notice only at the end of a
+ * change block (v1.2.3, R-3); any other notice, and the one `message`(ASSISTANT), end the turn: only the terminal event
+ * may follow. A screened turn has no model-phase event.
+ */
+export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
+  const problems: string[] = [];
+  const isNotice = (e: StreamEvent | undefined, code?: string) => e?.type === 'notice' && (code === undefined || e.data['code'] === code);
+  const first = events[0];
+  const userFirst = first?.type === 'message' && first.data['role'] === 'USER';
+  if (!userFirst && !isNotice(first, 'EMERGENCY')) problems.push('a CHAT run starts with message(USER)');
+  let ended = false;
+  events.forEach((e, i) => {
+    if (i === 0) return;
+    if (e.type === 'done' || e.type === 'error') return;
+    // A change turn's regenerate closes its tool_status after its notice (REGENERATE order inside a CHAT run, T-042b).
+    if (ended && !(e.type === 'tool_status' && e.data['state'] !== 'STARTED')) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
+    if (e.type === 'message' && e.data['role'] === 'USER') problems.push(`a second message(USER) at seq ${e.seq}`);
+    if (isNotice(e, 'HEALTH_DETAIL_REMINDER')) {
+      if (!(i === 1 && userFirst)) problems.push(`HEALTH_DETAIL_REMINDER at seq ${e.seq} is not right after message(USER)`);
+      return;
+    }
+    // A PLAN-scope notice belongs to a change block (a regenerate's MISSING_DATA_*): it ends the block, right after its
+    // option or warning events (API v1.2.3 §2.8, R-3). A TURN notice or the reply ends the turn.
+    if (e.type === 'notice' && e.data['scope'] === 'PLAN' && !['option', 'warning'].includes(events[i - 1]?.type ?? '')) problems.push(`a PLAN notice at seq ${e.seq} is not at the end of a change block`);
+    if ((e.type === 'notice' && e.data['scope'] !== 'PLAN') || (e.type === 'message' && e.data['role'] === 'ASSISTANT')) ended = true;
+  });
+  const done = events[events.length - 1];
+  if (done?.type === 'done' && done.data['no_change_reason'] === 'SCREENED' && events.some((e) => ['tool_status', 'action_required', 'plan_changed', 'option', 'warning'].includes(e.type) || (e.type === 'message' && e.data['role'] === 'ASSISTANT'))) problems.push('a screened turn has a model-phase event');
   return problems;
 }
 

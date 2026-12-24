@@ -124,3 +124,18 @@ describe('run registry and SSE framing (API §2.8)', () => {
     assert.throws(() => reg.start({ plan_id: 'pln_SYN_g', run_id: 'run_SYN_g', kind: 'COMPOSE' }), /exists/);
   });
 });
+
+describe('review N-4 (T-045): P13 drops a plan\'s run buffers at once', () => {
+  test('forgetPlan removes every run of that plan (aborted or ended) and no other; nothing is left to replay', () => {
+    const { reg } = registry();
+    const a1 = reg.start({ plan_id: 'pln_A', run_id: 'run_A1', kind: 'CHAT' });
+    const a2 = reg.start({ plan_id: 'pln_A', run_id: 'run_A2', kind: 'COMPOSE' });
+    const b = reg.start({ plan_id: 'pln_B', run_id: 'run_B1', kind: 'CHAT' });
+    a1.emit('done', { result: 'NO_CHANGE', version: 1, parent_version: null, outcome: null, option_count: null, review_state: null, no_change_reason: 'ANSWERED', model_called: true });
+    a2.abort({ code: 'PLAN_NOT_FOUND', retryable: false, retry_after_s: null });
+    b.emit('progress', progress);
+    assert.equal(reg.forgetPlan('pln_A'), 2);
+    assert.deepEqual([reg.get('run_A1'), reg.get('run_A2'), reg.get('run_B1')?.run_id], [null, null, 'run_B1']);
+    assert.equal(reg.forgetPlan('pln_A'), 0);
+  });
+});

@@ -1,4 +1,4 @@
-// Option generator (WP-05): Engine Spec v1 §6 as refined by contracts v1.3 README §6.
+// Option generator (WP-05): Engine Spec v1 §6 as refined by contracts README (frozen copy: CONTRACTS_DIR) §6.
 //
 // generateOptionSets(request, candidate set) -> OptionSets.v1. Pure: no clock (as_of is
 // the candidate set's), no I/O, no model. Steps:
@@ -17,6 +17,16 @@
 //    code) or notices (a notice code).
 // 6. Mandatory and allowed assumption codes (README §6.4), the missing-information allow-list
 //    (v1.5 §6.4a, Q13), placeholders, notices (v1.5: PREFERRED_HOSPITAL_NOT_PLACED, Q17).
+// PC-7 (README §7.3; T-042c, C-45): with `locked` (API P10 recompose), locked items are pinned (pins.ts): a locked
+// hospital keeps an option, each new option keeps its hospital's locked items with fixed_by LOCKED_BY_USER, and step 5
+// runs the rules with the §7.3 exception (runRulesWithPins). A BLOCK resting on a lock throws LockedItemBlockError.
+// Without `locked` (every P1), nothing changes.
+// API P10 recompute (T-042c): with `layout`, the options are the parent version's (same hospitals, labels and order), so
+// a new window or new travellers rebuild every option's skeleton, items and costs while labels are not re-assigned
+// (the caller re-checks them with V16, contracts §7.2); a layout hospital no longer considered throws (P10 recomposes).
+// R-7 (contracts v1.5.4 §7.3, §7.4; C-48): with `removed` (API P10 recompose), the services the patient removed are left
+// out of the option that holds their hospital, as locks follow it, from the first build on: labels, costs, rules,
+// notices and assumptions read the option as the patient will see it. `restorable` keeps their generator form (ADD_ITEM).
 
 import type { CandidateSet, CandidateSetCountry, CandidateSetFlightEstimate } from '../contracts/types/candidate-set.ts';
 import {
@@ -47,6 +57,8 @@ import { eligibleStays, verifiedAccreditations, type Mobility } from './candidat
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, GeneratorInputError, type PlannerConfig } from './config.ts';
 import { assignLabels, balancedScores, isFullTie, type HospitalMetrics, type LabelResult } from './labels.ts';
 import { buildOption, rankOneStayKm, type BuiltOption, type Flights, type HospitalPlan, type PlanContext } from './options.ts';
+import { applyPins, LockedItemBlockError, lockedHospitals, runRulesWithPins, type LockedOption, type PinAudit, type PinnedOption } from './pins.ts';
+import { leaveOut, removedKeys, withLeftOut, type LeftOut, type RemovedServices } from './removed.ts';
 import { buildSchedule, planVisa } from './skeleton.ts';
 import { missingInfoFields } from './missing-info.ts';
 import { staleRecordIds } from './stale.ts';
@@ -59,6 +71,14 @@ export type GenerateInput = {
   /** The session's price-test variant (evals fixtures.price_variant). Default "A". */
   priceVariant?: string;
   config?: PlannerConfig;
+  /** PC-7 (README §7.3): the parent version's locked items, per parent option (API P10 recompose). Absent or empty: none. */
+  locked?: readonly LockedOption[];
+  /** API P10 recompute: the parent's options, in order (label and hospital); labels are kept, not assigned. */
+  layout?: readonly { label: LabelCode; hospital_id: string | null }[];
+  /** Step 5's rule context: AI_DRAFT (compose, the default) or USER_EDIT (API P10 recompute, a user version, §2.11). */
+  rule_context?: 'AI_DRAFT' | 'USER_EDIT';
+  /** R-7 (§7.3, §7.4): the services the patient removed, per parent option's hospital (API P10 recompose). Absent or empty: none. */
+  removed?: readonly RemovedServices[];
 };
 
 export type GenerateResult = {
@@ -69,6 +89,10 @@ export type GenerateResult = {
   rules: RuleRun[];
   /** Superlative labels skipped and preferred hospitals not placed (audit; README §6.1). */
   labels: Pick<LabelResult, 'skipped' | 'unplacedPreferred'>;
+  /** PC-7: the locks kept per option and the ones dropped, with why (empty without `locked`). */
+  pins: PinAudit;
+  /** R-7: the option sets with the left-out services put back in their generator form, for ADD_ITEM; null when none was left out. */
+  restorable: OptionSets | null;
 };
 
 const MAX_TRAVELLERS = 5;
@@ -178,12 +202,24 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   const finals: Final[] = [];
   let labels: GenerateResult['labels'] = { skipped: [], unplacedPreferred: [] };
   const preferred = (request.preferences?.hospital_ids ?? []).filter((id) => hospitals.some((h) => h.id === id));
+  // PC-7 reading 1: a locked hospital that is still considered is placed as a chosen hospital (after the request's own).
+  const locked = input.locked ?? [];
+  const keptHospitals = lockedHospitals(locked);
+  const placed = [...preferred, ...keptHospitals.filter((id) => !preferred.includes(id) && hospitals.some((h) => h.id === id))];
   const budgetMinor = request.budget === undefined ? null : majorToMinor(request.budget.max, request.budget.currency);
   const optionLow = (c: OptionCost) => (request.budget === undefined ? null : optionLowForBudget(c.totals, request.budget.currency, cs.fx_rates));
+  // R-7: the services the patient removed leave each build of their hospital's option, the label metrics' included.
+  const removed = input.removed ?? [];
+  const leftOut: LeftOut[] = [];
 
+  const layout = input.layout;
+  if (layout !== undefined && (layout.length === 0 || layout.some((l) => (l.hospital_id === null) !== (hospitals.length === 0) || (l.hospital_id !== null && !hospitals.some((h) => h.id === l.hospital_id))))) {
+    throw new GeneratorInputError('the recompute layout names a hospital that is no longer considered (P10 recomposes)');
+  }
   if (hospitals.length === 0) {
     const plan = planFor(null);
     const built = buildOption({ ctx, plan, optionId: optionId(0), label: 'LOGISTICS_ONLY', rank: 1, hospitalReasons: [] });
+    leftOut.push(leaveOut(built.option, removedKeys(removed, null)));
     built.option.selection_basis = { metric: 'LOGISTICS_ONLY', value: notSure ? 'PROCEDURE_NOT_DECIDED' : 'NO_VERIFIED_HOSPITAL', balanced_score_milli: null };
     finals.push({ built, cost: cost(built.option), plan });
   } else {
@@ -191,6 +227,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     const metrics: HospitalMetrics[] = hospitals.map((h) => {
       const plan = plans.get(h.id) as HospitalPlan;
       const built = buildOption({ ctx, plan, optionId: optionId(0), label: 'BALANCED', rank: 1, hospitalReasons: [] });
+      leaveOut(built.option, removedKeys(removed, h.id));
       return {
         id: h.id,
         accreditations: verifiedAccreditations(h, asOf),
@@ -201,7 +238,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     });
     const scores = balancedScores(metrics);
     const priority: LabelCode = request.preferences?.priority ?? 'BALANCED';
-    const assigned = assignLabels({ metrics, scores, priority, preferred });
+    const assigned = layout === undefined ? assignLabels({ metrics, scores, priority, preferred: placed }) : { options: layout.map((l) => ({ label: l.label, hospitalId: l.hospital_id as string })), skipped: [], unplacedPreferred: [] };
     labels = { skipped: assigned.skipped, unplacedPreferred: assigned.unplacedPreferred };
     const datesTie = isFullTie(metrics, (m) => m.firstAppointmentDay);
     const costTie = isFullTie(metrics, (m) => m.inclMidpoint);
@@ -214,6 +251,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
       const h = plan.hospital as NonNullable<HospitalPlan['hospital']>;
       const m = metrics.find((x) => x.id === hospitalId) as HospitalMetrics;
       const built = buildOption({ ctx, plan, optionId: optionId(i), label, rank: i + 1, hospitalReasons: [] });
+      leftOut.push(leaveOut(built.option, removedKeys(removed, hospitalId)));
       const c = cost(built.option);
       const low = optionLow(c);
       const reasons = new Set<ReasonCode>();
@@ -229,6 +267,37 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
       built.option.selection_basis = selectionBasis(label, plan, c, m, scores.get(hospitalId) ?? null);
       finals.push({ built, cost: c, plan });
     });
+  }
+
+  // C-43 (review L-5; contracts v1.5.1 §6.1): a chosen hospital outside the considered set (not verified, not
+  // publishable, in another hub, not offering the procedure, or unknown) is unplaced too, so the Q17 notice tells the
+  // user and the trace names it (H-1); before, it was dropped silently. Request order, each ID once.
+  {
+    const considered = new Set(hospitals.map((h) => h.id));
+    const requested = [...new Set(request.preferences?.hospital_ids ?? [])];
+    const unplaced = new Set([...labels.unplacedPreferred, ...requested.filter((id) => !considered.has(id))]);
+    // PC-7 reading 1: a locked hospital no longer considered, or not placed, is unplaced too (after the request's own).
+    const lockedUnplaced = keptHospitals.filter((id) => !requested.includes(id) && (!considered.has(id) || unplaced.has(id)));
+    labels = { ...labels, unplacedPreferred: [...requested.filter((id) => unplaced.has(id)), ...lockedUnplaced] };
+  }
+
+  // PC-7: pin each new option's locked items (the parent option with the same hospital); report the locks dropped.
+  const pins: PinAudit = { options: [], unpinned: [] };
+  const pinsOf = new Map<string, PinnedOption>();
+  for (const l of locked) {
+    const f = finals.find((x) => x.built.option.hospital_id === l.hospital_id);
+    if (f === undefined) {
+      const reason = l.hospital_id !== null && keptHospitals.includes(l.hospital_id) ? (hospitals.some((h) => h.id === l.hospital_id) ? 'NOT_PLACED' : 'NOT_RETRIEVABLE') : 'HOSPITAL_NOT_IN_PLAN';
+      for (const it of l.items) pins.unpinned.push({ hospital_id: l.hospital_id, item_key: it.item_key, reason });
+      continue;
+    }
+    const applied = applyPins({ built: f.built, locked: l, ctx, flagOrder: ITEM_FLAGS });
+    pins.unpinned.push(...applied.unpinned);
+    if (applied.pinned.item_ids.length > 0) {
+      pins.options.push(applied.pinned);
+      pinsOf.set(f.built.option.option_set_id, applied.pinned);
+      f.cost = cost(f.built.option); // pinned providers and dates change the option's cost
+    }
   }
 
   // Provisional totals.
@@ -276,16 +345,28 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   const warnings: OptionSetsWarning[] = [];
   const runs: RuleRun[] = [];
   const stale = staleRecordIds(cs, config.stale_after_months);
+  const lockBlocks: LockedItemBlockError['blocked'] = [];
   for (const f of finals) {
     const option = f.built.option;
-    const run = runRules(
-      buildOptionRuleFacts({ optionSets, option, candidateSet: cs, request, activeHubs: config.active_hubs, optionLowMinor: optionLow(f.cost), config: config.rules }),
-      'AI_DRAFT',
-      config.rules,
-    );
+    const facts = buildOptionRuleFacts({ optionSets, option, candidateSet: cs, request, activeHubs: config.active_hubs, optionLowMinor: optionLow(f.cost), config: config.rules });
+    const pinned = pinsOf.get(option.option_set_id);
+    const context = input.rule_context ?? 'AI_DRAFT';
+    const run = pinned !== undefined && context === 'AI_DRAFT' ? runRulesWithPins(facts, config.rules, pinned) : runRules(facts, context, config.rules);
+    if (run.blocked.length > 0 && pinned !== undefined) {
+      // PC-7: a BLOCK on an option holding locks is the lock's (the generator alone never emits one): the caller refuses.
+      for (const r of run.results) if (r.outcome === 'BLOCK') lockBlocks.push({ option_id: option.option_set_id, rule: r.rule, codes: [...r.codes] });
+      continue;
+    }
     if (run.blocked.length > 0) {
       const detail = run.results.filter((r) => r.outcome === 'BLOCK').map((r) => `${r.rule} ${r.codes.join('+')}`).join('; ');
       throw new GeneratorInputError(`${option.option_set_id} (${option.hospital_id ?? 'no hospital'}) breaks ${detail}: the generator does not emit infeasible options`);
+    }
+    // PC-7 (§7.3, G-21): a kept USER_EDIT WARN that flags CONFLICT puts it on the locked item it rests on, as the parent showed.
+    if (pinned !== undefined) {
+      for (const r of run.results) {
+        if (r.outcome !== 'WARN' || !r.codes.includes('CONFLICT')) continue;
+        for (const it of option.items) if (it.fixed_by === 'LOCKED_BY_USER' && it.slot !== 'HOSPITAL' && it.type !== 'HOSPITAL_CONSULT' && it.rule_refs.includes(r.rule) && !it.flags.includes('CONFLICT')) it.flags = inOrder(ITEM_FLAGS, [...it.flags, 'CONFLICT'] as ItemFlag[]);
+      }
     }
     runs.push(run);
     const carried = new Set<string>([
@@ -327,6 +408,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     if (f.plan.hospital !== null && f.plan.schedule.protocol === null) notices.add('MISSING_DATA_NO_PROTOCOL');
     if (f.plan.hospital !== null && f.plan.package === null) notices.add('MISSING_DATA_HOSPITAL_PRICE');
   }
+  if (lockBlocks.length > 0) throw new LockedItemBlockError(lockBlocks);
   if (hospitals.length === 0) notices.add(notSure ? 'PROCEDURE_NOT_DECIDED' : 'MISSING_DATA_NO_VERIFIED_HOSPITAL');
   if (outbound.source === 'HISTORY' || inbound.source === 'HISTORY') notices.add('MISSING_DATA_FARES_FROM_HISTORY');
   // Q17 (contracts v1.5 §6.1): a chosen hospital that could not be placed (G-3) is told to the user; the trace names it (H-1).
@@ -338,7 +420,8 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   optionSets.assumption_codes = assumptionCodes({ request, cs, ctx, finals: finals.map((f) => ({ ...f, run: runs[finals.indexOf(f)] as RuleRun })), expectedHub, preferredHub, stale });
   optionSets.placeholders = placeholders(optionSets, finals.map((f) => f.built), cs);
 
-  return { optionSets, costs: finals.map((f) => f.cost), rules: runs, labels };
+  const restorable = leftOut.some((l) => l.items.length > 0) ? withLeftOut(optionSets, leftOut) : null;
+  return { optionSets, costs: finals.map((f) => f.cost), rules: runs, labels, pins, restorable };
 }
 
 function selectionBasis(label: LabelCode, plan: HospitalPlan, c: OptionCost, m: HospitalMetrics, score: number | null): OptionSetsOptionSet['selection_basis'] {

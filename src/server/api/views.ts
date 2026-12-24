@@ -33,20 +33,26 @@ export function clientPlan(plan: RenderedPlan): RenderedPlan {
 }
 
 /** Outcomes a patient can't edit (API §2.6 PLAN_READ_ONLY NOT_EDITABLE_OUTCOME). */
-const NOT_EDITABLE: readonly RenderedPlan['outcome'][] = ['NOTICE_ONLY', 'COORDINATOR_FALLBACK'];
+export const NOT_EDITABLE: readonly RenderedPlan['outcome'][] = ['NOTICE_ONLY', 'COORDINATOR_FALLBACK'];
 
 /**
- * The `plan_session` block (API §3) for the session's current version. Part 1 has no journeys (P12) and no accounts
- * (P14), so `journey_id` is null and a session reached through its device is ANONYMOUS.
+ * The `plan_session` block (API §3) for the session's current version. T-042c: a claimed session (P14) is CLAIMED with
+ * no `expires_at`; a requested journey (P12) sets `journey_id` and makes the plan read-only (JOURNEY_REQUESTED, which
+ * comes before NOT_EDITABLE_OUTCOME): later changes are the coordinator's.
  */
-export function planSessionView(p: { session: PlanSessionRecord; current: VersionRecord | null; activeRunId: string | null; chatTurnsToday: number; chatTurnsLimit: number }): PlanSessionView {
+export function planSessionView(p: { session: PlanSessionRecord; current: VersionRecord | null; activeRunId: string | null; chatTurnsToday: number; chatTurnsLimit: number; journeyId?: string | null }): PlanSessionView {
   const { session, current } = p;
+  const journeyId = p.journeyId ?? null;
   const notEditable = current !== null && NOT_EDITABLE.includes(current.plan.outcome);
-  const readOnly = notEditable;
-  // Undo (API §3): the current version has a parent, was made by a change that can be undone, is not itself an undo.
-  const undoable = current !== null && current.parent_n !== null && current.diff !== null && current.diff.undoable && current.diff.cause.action !== 'UNDO' && !readOnly;
-  // Chat needs a version to talk about: with none (a P1 cancelled before version 1) it is off, like a read-only plan.
-  const chatReason = session.consent_c8_at === null ? 'C8_MISSING' : readOnly || current === null ? 'READ_ONLY' : p.chatTurnsToday >= p.chatTurnsLimit ? 'LIMIT_REACHED' : null;
+  const readOnly = notEditable || journeyId !== null;
+  // Undo (API §3): the current version has a parent, was made by a change that can be undone, is not itself an undo, and
+  // the plan is not read-only, except a NOTICE_ONLY or COORDINATOR_FALLBACK version P10 recomposed: "Undo returns to the
+  // plan" (API §4 P10 screens and kill switch; T-042c).
+  const recomposedNotice = notEditable && journeyId === null && current?.diff?.cause.action === 'RECOMPOSE';
+  const undoable = current !== null && current.parent_n !== null && current.diff !== null && current.diff.undoable && current.diff.cause.action !== 'UNDO' && (!readOnly || recomposedNotice);
+  // Chat needs a version to talk about. Review J-11 (API v1.2 §3): with none (a P1 cancelled before version 1) the reason is
+  // NO_VERSION, so READ_ONLY now always comes with read_only true. The first reason that applies, in the contract's order.
+  const chatReason = session.consent_c8_at === null ? 'C8_MISSING' : readOnly ? 'READ_ONLY' : p.chatTurnsToday >= p.chatTurnsLimit ? 'LIMIT_REACHED' : current === null ? 'NO_VERSION' : null;
   return {
     plan_id: session.id,
     state: session.user_id === null ? 'ANONYMOUS' : 'CLAIMED',
@@ -55,8 +61,8 @@ export function planSessionView(p: { session: PlanSessionRecord; current: Versio
     expires_at: session.expires_at,
     current_version: current?.n ?? null,
     read_only: readOnly,
-    read_only_reason: notEditable ? 'NOT_EDITABLE_OUTCOME' : null,
-    journey_id: null,
+    read_only_reason: journeyId !== null ? 'JOURNEY_REQUESTED' : notEditable ? 'NOT_EDITABLE_OUTCOME' : null,
+    journey_id: journeyId,
     active_run_id: p.activeRunId,
     undo: undoable ? { available: true, restores_version: current?.parent_n ?? null } : { available: false, restores_version: null },
     chat: { enabled: chatReason === null, disabled_reason: chatReason, turns_today: p.chatTurnsToday, turns_limit: p.chatTurnsLimit },

@@ -1,0 +1,1168 @@
+[
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "message",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 1,
+  "at": "2027-07-01T04:52:30Z",
+  "data": {
+   "message_id": "pmsg_E29_t1_user",
+   "turn_n": 1,
+   "role": "USER",
+   "text_source": "USER_REDACTED",
+   "text": "Can you find a cheaper stay?",
+   "redaction_counts": {},
+   "version": 1
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "tool_status",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 2,
+  "at": "2027-07-01T04:52:33Z",
+  "data": {
+   "tool": "request_plan_change",
+   "state": "STARTED",
+   "option_id": "opt_A",
+   "slot": "STAY_RECOVERY"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "tool_status",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 3,
+  "at": "2027-07-01T04:52:33Z",
+  "data": {
+   "tool": "regenerate_item",
+   "state": "STARTED",
+   "option_id": "opt_A",
+   "slot": "STAY_RECOVERY"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "plan_changed",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 4,
+  "at": "2027-07-01T04:52:40Z",
+  "data": {
+   "from_version": 1,
+   "to_version": 2,
+   "diff": {
+    "schema_version": "PlanDiff.v1",
+    "plan_id": "pln_E01_example",
+    "from_version": 1,
+    "to_version": 2,
+    "created_at": "2027-07-01T04:52:40Z",
+    "created_by": "USER",
+    "rule_context": "USER_EDIT",
+    "cause": {
+     "action": "REGENERATE_ITEM",
+     "via": "CHAT",
+     "option_id": "opt_A",
+     "item_id": "it_A_stay_recovery",
+     "slot": "STAY_RECOVERY",
+     "change_type": "CHEAPER",
+     "constraints": [
+      "LOWER_COST"
+     ]
+    },
+    "undoable": true,
+    "changes": [
+     {
+      "option_id": "opt_A",
+      "item_id": null,
+      "milestone_id": null,
+      "field": "label_code",
+      "before": "BALANCED",
+      "after": "CUSTOM",
+      "before_text": "Balanced",
+      "after_text": "Changed by you",
+      "moved_by": null
+     },
+     {
+      "option_id": "opt_A",
+      "item_id": "it_A_stay_recovery",
+      "milestone_id": null,
+      "field": "provider_ref",
+      "before": "stay_ccu_T01",
+      "after": "stay_ccu_T02",
+      "before_text": "Test Stay T01 (synthetic)",
+      "after_text": "Test Stay T02 (synthetic)",
+      "moved_by": null
+     },
+     {
+      "option_id": "opt_A",
+      "item_id": "it_A_stay_recovery",
+      "milestone_id": null,
+      "field": "cost",
+      "before": {
+       "currency": "USD",
+       "low_minor": 49000,
+       "high_minor": 90000,
+       "raw_low_minor": 49500,
+       "raw_high_minor": 90000,
+       "confidence": "PARTNER_RATE_CARD",
+       "basis": "11-15 nights x 1 room x ROOM_DOUBLE_NIGHT US$45–60",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "doc_SYN_ratecard_stay_ccu_T01_2027",
+       "valid_until": "2027-12-31",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "after": {
+       "currency": "USD",
+       "low_minor": 44000,
+       "high_minor": 83000,
+       "raw_low_minor": 44000,
+       "raw_high_minor": 82500,
+       "confidence": "PARTNER_RATE_CARD",
+       "basis": "11-15 nights x 1 room x ROOM_DOUBLE_NIGHT US$40–55",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "doc_SYN_ratecard_stay_ccu_T02_2027",
+       "valid_until": "2027-12-31",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "before_text": "US$490–900",
+      "after_text": "US$440–830",
+      "moved_by": null
+     },
+     {
+      "option_id": "opt_A",
+      "item_id": "it_A_stay_recovery",
+      "milestone_id": null,
+      "field": "reason_codes",
+      "before": [
+       "NEAR_HOSPITAL",
+       "ACCESSIBLE"
+      ],
+      "after": [
+       "ACCESSIBLE"
+      ],
+      "before_text": null,
+      "after_text": null,
+      "moved_by": null
+     },
+     {
+      "option_id": "opt_A",
+      "item_id": "it_A_contingency",
+      "milestone_id": null,
+      "field": "cost",
+      "before": {
+       "currency": "USD",
+       "low_minor": 11000,
+       "high_minor": 19000,
+       "raw_low_minor": 11100,
+       "raw_high_minor": 19000,
+       "confidence": "PLATFORM_ESTIMATE",
+       "basis": "10% x included lines except hospital and package fee (US$1,110-1,900)",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "config:contingency_pct",
+       "valid_until": null,
+       "inclusions": [],
+       "exclusions": []
+      },
+      "after": {
+       "currency": "USD",
+       "low_minor": 10000,
+       "high_minor": 19000,
+       "raw_low_minor": 10600,
+       "raw_high_minor": 18300,
+       "confidence": "PLATFORM_ESTIMATE",
+       "basis": "10% x included lines except hospital and package fee (US$1,060-1,830)",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "config:contingency_pct",
+       "valid_until": null,
+       "inclusions": [],
+       "exclusions": []
+      },
+      "before_text": "US$110–190",
+      "after_text": "US$100–190",
+      "moved_by": null
+     }
+    ],
+    "totals": [
+     {
+      "option_id": "opt_A",
+      "before": {
+       "currency": "USD",
+       "excl_hospital": {
+        "low_minor": 162000,
+        "high_minor": 249000
+       },
+       "incl_indicative_hospital": {
+        "low_minor": 542000,
+        "high_minor": 769000
+       },
+       "excluded_item_ids": [],
+       "pay_to_hospital_direct": {
+        "low_minor": 380000,
+        "high_minor": 520000
+       },
+       "confidence": "PARTNER_RATE_CARD",
+       "local_display": {
+        "currency": "BDT",
+        "fx_rate_id": "fx_USD_BDT_SYN",
+        "excl_hospital": {
+         "low_minor": 19440000,
+         "high_minor": 29880000
+        },
+        "incl_indicative_hospital": {
+         "low_minor": 65040000,
+         "high_minor": 92280000
+        },
+        "pay_to_hospital_direct": {
+         "low_minor": 45600000,
+         "high_minor": 62400000
+        }
+       },
+       "user_arranged": null,
+       "computed_at": "2027-07-01T04:30:21Z",
+       "engine_version": "cost-1.2.0"
+      },
+      "after": {
+       "currency": "USD",
+       "excl_hospital": {
+        "low_minor": 156000,
+        "high_minor": 242000
+       },
+       "incl_indicative_hospital": {
+        "low_minor": 536000,
+        "high_minor": 762000
+       },
+       "excluded_item_ids": [],
+       "pay_to_hospital_direct": {
+        "low_minor": 380000,
+        "high_minor": 520000
+       },
+       "confidence": "PARTNER_RATE_CARD",
+       "local_display": {
+        "currency": "BDT",
+        "fx_rate_id": "fx_USD_BDT_SYN",
+        "excl_hospital": {
+         "low_minor": 18720000,
+         "high_minor": 29040000
+        },
+        "incl_indicative_hospital": {
+         "low_minor": 64320000,
+         "high_minor": 91440000
+        },
+        "pay_to_hospital_direct": {
+         "low_minor": 45600000,
+         "high_minor": 62400000
+        }
+       },
+       "user_arranged": null,
+       "computed_at": "2027-07-01T04:52:40Z",
+       "engine_version": "cost-1.2.0"
+      },
+      "before_text": {
+       "excl_hospital": "US$1,620–2,490",
+       "incl_indicative_hospital": "US$5,420–7,690",
+       "pay_to_hospital_direct": "US$3,800–5,200",
+       "local_excl_hospital": "৳1,94,400–2,98,800",
+       "local_incl_indicative_hospital": "৳6,50,400–9,22,800",
+       "local_pay_to_hospital_direct": "৳4,56,000–6,24,000",
+       "user_arranged": null,
+       "local_user_arranged": null
+      },
+      "after_text": {
+       "excl_hospital": "US$1,560–2,420",
+       "incl_indicative_hospital": "US$5,360–7,620",
+       "pay_to_hospital_direct": "US$3,800–5,200",
+       "local_excl_hospital": "৳1,87,200–2,90,400",
+       "local_incl_indicative_hospital": "৳6,43,200–9,14,400",
+       "local_pay_to_hospital_direct": "৳4,56,000–6,24,000",
+       "user_arranged": null,
+       "local_user_arranged": null
+      }
+     }
+    ],
+    "warnings_added": [],
+    "warnings_removed": []
+   }
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "option",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 5,
+  "at": "2027-07-01T04:52:40Z",
+  "data": {
+   "version": 2,
+   "index": 1,
+   "count": 1,
+   "option": {
+    "option_id": "opt_A",
+    "label_code": "CUSTOM",
+    "rank": 1,
+    "hospital_id": "hosp_ccu_T01",
+    "flags": [],
+    "explain": {
+     "headline_template_id": "hdl_custom.v1",
+     "headline_template": "{{hospital:hosp_ccu_T01}}: your changed plan",
+     "text_template": "",
+     "reason_codes": [
+      "ACCESSIBLE",
+      "ACCREDITED_VERIFIED",
+      "LANGUAGE_MATCH",
+      "LOWEST_RANGE",
+      "NEAR_HOSPITAL"
+     ]
+    },
+    "totals": {
+     "currency": "USD",
+     "excl_hospital": {
+      "low_minor": 156000,
+      "high_minor": 242000
+     },
+     "incl_indicative_hospital": {
+      "low_minor": 536000,
+      "high_minor": 762000
+     },
+     "excluded_item_ids": [],
+     "pay_to_hospital_direct": {
+      "low_minor": 380000,
+      "high_minor": 520000
+     },
+     "confidence": "PARTNER_RATE_CARD",
+     "local_display": {
+      "currency": "BDT",
+      "fx_rate_id": "fx_USD_BDT_SYN",
+      "excl_hospital": {
+       "low_minor": 18720000,
+       "high_minor": 29040000
+      },
+      "incl_indicative_hospital": {
+       "low_minor": 64320000,
+       "high_minor": 91440000
+      },
+      "pay_to_hospital_direct": {
+       "low_minor": 45600000,
+       "high_minor": 62400000
+      }
+     },
+     "user_arranged": null,
+     "computed_at": "2027-07-01T04:52:40Z",
+     "engine_version": "cost-1.2.0"
+    },
+    "items": [
+     {
+      "item_id": "it_A_hospital_consult",
+      "item_key": "hospital_consult",
+      "slot": null,
+      "type": "HOSPITAL_CONSULT",
+      "provider_ref": "hosp_ccu_T01",
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PROVIDER_INDICATIVE",
+      "source_ref": "prot_hosp_ccu_T01_ORTHO_TKR_UNI",
+      "last_verified_at": null,
+      "dates": {
+       "start": "2027-07-16",
+       "start_latest": "2027-07-16",
+       "end": "2027-07-17",
+       "end_latest": "2027-07-18",
+       "date_confidence": "WINDOW",
+       "anchor": null,
+       "tz": "Asia/Kolkata"
+      },
+      "cost": null,
+      "pay_to": "HOSPITAL_DIRECT",
+      "depends_on": [],
+      "rule_refs": [
+       "D1"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_hospital_treatment",
+      "item_key": "hospital_treatment",
+      "slot": "HOSPITAL",
+      "type": "HOSPITAL_TREATMENT",
+      "provider_ref": "hosp_ccu_T01",
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PROVIDER_INDICATIVE",
+      "source_ref": "prot_hosp_ccu_T01_ORTHO_TKR_UNI;pkg_hosp_ccu_T01_tkr_2027q3",
+      "last_verified_at": null,
+      "dates": {
+       "start": "2027-07-17",
+       "start_latest": "2027-07-18",
+       "end": "2027-07-21",
+       "end_latest": "2027-07-23",
+       "date_confidence": "WINDOW",
+       "anchor": {
+        "item_id": "it_A_hospital_consult",
+        "field": "start",
+        "offset_days": 1
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 380000,
+       "high_minor": 520000,
+       "raw_low_minor": 380000,
+       "raw_high_minor": 520000,
+       "confidence": "PROVIDER_INDICATIVE",
+       "basis": "Hospital package STANDARD_TWIN_SHARING, supplied by the hospital",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "pkg_hosp_ccu_T01_tkr_2027q3",
+       "valid_until": "2027-09-30",
+       "inclusions": [
+        "Surgeon, anaesthesia and theatre fees",
+        "Standard implant",
+        "Inpatient room, twin sharing, with an attendant bed",
+        "Standard medicines and dressings during the stay"
+       ],
+       "exclusions": [
+        "Tests beyond the hospital's standard pre-operative panel",
+        "Extra inpatient nights",
+        "Premium implant upgrade"
+       ]
+      },
+      "pay_to": "HOSPITAL_DIRECT",
+      "depends_on": [
+       "it_A_hospital_consult"
+      ],
+      "rule_refs": [
+       "D2"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [
+        "ACCREDITED_VERIFIED",
+        "LANGUAGE_MATCH"
+       ],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_flight_out",
+      "item_key": "flight_out",
+      "slot": null,
+      "type": "FLIGHT",
+      "provider_ref": "agent_T01",
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PROVIDER_INDICATIVE",
+      "source_ref": "fare_DAC_CCU_out_SYN;rc_agent_T01_booking",
+      "last_verified_at": "2027-07-01",
+      "dates": {
+       "start": "2027-07-15",
+       "start_latest": "2027-07-15",
+       "end": "2027-07-15",
+       "end_latest": "2027-07-15",
+       "date_confidence": "WINDOW",
+       "anchor": {
+        "item_id": "it_A_hospital_consult",
+        "field": "start",
+        "offset_days": -1
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 21000,
+       "high_minor": 31000,
+       "raw_low_minor": 21000,
+       "raw_high_minor": 31000,
+       "confidence": "PROVIDER_INDICATIVE",
+       "basis": "2 travellers x fare US$90–140 + 2 tickets x booking fee US$15",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "fare_api:SYN-OFFER-0001",
+       "valid_until": "2027-07-01",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [
+       "it_A_hospital_consult"
+      ],
+      "rule_refs": [
+       "D1",
+       "D4",
+       "D11",
+       "D14"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_stay_pre",
+      "item_key": "stay_pre",
+      "slot": "STAY_PRE",
+      "type": "ACCOMMODATION",
+      "provider_ref": "stay_ccu_T01",
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PARTNER_RATE_CARD",
+      "source_ref": "rc_stay_ccu_T01_dbl",
+      "last_verified_at": null,
+      "dates": {
+       "start": "2027-07-15",
+       "start_latest": "2027-07-15",
+       "end": "2027-07-17",
+       "end_latest": "2027-07-18",
+       "date_confidence": "WINDOW",
+       "anchor": {
+        "item_id": "it_A_flight_out",
+        "field": "start",
+        "offset_days": 0
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 9000,
+       "high_minor": 18000,
+       "raw_low_minor": 9000,
+       "raw_high_minor": 18000,
+       "confidence": "PARTNER_RATE_CARD",
+       "basis": "2-3 nights x 1 room x ROOM_DOUBLE_NIGHT US$45–60",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "doc_SYN_ratecard_stay_ccu_T01_2027",
+       "valid_until": "2027-12-31",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [
+       "it_A_flight_out",
+       "it_A_hospital_treatment"
+      ],
+      "rule_refs": [
+       "D2"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [
+        "NEAR_HOSPITAL"
+       ],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_stay_recovery",
+      "item_key": "stay_recovery",
+      "slot": "STAY_RECOVERY",
+      "type": "ACCOMMODATION",
+      "provider_ref": "stay_ccu_T02",
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PARTNER_RATE_CARD",
+      "source_ref": "rc_stay_ccu_T02_dbl",
+      "last_verified_at": null,
+      "dates": {
+       "start": "2027-07-21",
+       "start_latest": "2027-07-23",
+       "end": "2027-08-01",
+       "end_latest": "2027-08-07",
+       "date_confidence": "WINDOW",
+       "anchor": {
+        "item_id": "it_A_hospital_treatment",
+        "field": "end",
+        "offset_days": 0
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 44000,
+       "high_minor": 83000,
+       "raw_low_minor": 44000,
+       "raw_high_minor": 82500,
+       "confidence": "PARTNER_RATE_CARD",
+       "basis": "11-15 nights x 1 room x ROOM_DOUBLE_NIGHT US$40–55",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "doc_SYN_ratecard_stay_ccu_T02_2027",
+       "valid_until": "2027-12-31",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [
+       "it_A_hospital_treatment"
+      ],
+      "rule_refs": [
+       "D2"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [
+        "ACCESSIBLE"
+       ],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_transfer",
+      "item_key": "transfer",
+      "slot": "TRANSFER",
+      "type": "TRANSFER",
+      "provider_ref": "cab_ccu_T01",
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PARTNER_RATE_CARD",
+      "source_ref": "rc_cab_ccu_T01_airport;rc_cab_ccu_T01_daily",
+      "last_verified_at": null,
+      "dates": {
+       "start": "2027-07-15",
+       "start_latest": "2027-07-15",
+       "end": "2027-08-01",
+       "end_latest": "2027-08-07",
+       "date_confidence": "WINDOW",
+       "anchor": {
+        "item_id": "it_A_flight_out",
+        "field": "start",
+        "offset_days": 0
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 7000,
+       "high_minor": 14000,
+       "raw_low_minor": 7800,
+       "raw_high_minor": 14000,
+       "confidence": "PARTNER_RATE_CARD",
+       "basis": "2 airport trips + 4-5 cab days (pre-op days + admission, discharge, clearance review)",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "doc_SYN_ratecard_cab_ccu_T01_2027;doc_SYN_ratecard_cab_ccu_T01_2027",
+       "valid_until": "2027-12-31",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [
+       "it_A_flight_out",
+       "it_A_flight_return"
+      ],
+      "rule_refs": [
+       "D6",
+       "D10"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [
+        "LOWEST_RANGE"
+       ],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_visa",
+      "item_key": "visa",
+      "slot": null,
+      "type": "VISA",
+      "provider_ref": null,
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PROVIDER_INDICATIVE",
+      "source_ref": "visa_bd_v1;visafee_bd_emed_patient;visafee_bd_emed_attendant",
+      "last_verified_at": null,
+      "dates": {
+       "start": "2027-07-01",
+       "start_latest": "2027-07-01",
+       "end": "2027-07-12",
+       "end_latest": "2027-07-12",
+       "date_confidence": "WINDOW",
+       "anchor": null,
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 0,
+       "high_minor": 0,
+       "raw_low_minor": 0,
+       "raw_high_minor": 0,
+       "confidence": "PROVIDER_INDICATIVE",
+       "basis": "1 patient + 1 attendant x official fee (gratis e-Medical, air travel; VERIFY)",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "https://indianvisaonline.gov.in/evisa/tvoa.html; IATO circular 1750 (via visa_rules.csv)",
+       "valid_until": null,
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "OFFICIAL_PORTAL",
+      "depends_on": [
+       "it_A_flight_out"
+      ],
+      "rule_refs": [
+       "D4",
+       "D14",
+       "D15"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_flight_return",
+      "item_key": "flight_return",
+      "slot": null,
+      "type": "FLIGHT",
+      "provider_ref": "agent_T01",
+      "status": "ESTIMATED",
+      "flags": [
+       "UNSCHEDULED"
+      ],
+      "confidence": "PROVIDER_INDICATIVE",
+      "source_ref": "fare_CCU_DAC_ret_SYN;rc_agent_T01_booking",
+      "last_verified_at": "2027-07-01",
+      "dates": {
+       "start": "2027-08-01",
+       "start_latest": "2027-08-07",
+       "end": "2027-08-01",
+       "end_latest": "2027-08-07",
+       "date_confidence": "TBD",
+       "anchor": {
+        "item_id": "it_A_hospital_treatment",
+        "field": "end",
+        "offset_days": 11
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 25000,
+       "high_minor": 37000,
+       "raw_low_minor": 25000,
+       "raw_high_minor": 37000,
+       "confidence": "PROVIDER_INDICATIVE",
+       "basis": "2 travellers x flexible fare US$110–170 + 2 tickets x booking fee US$15",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "fare_api:SYN-OFFER-0002",
+       "valid_until": "2027-07-01",
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [
+       "it_A_hospital_treatment"
+      ],
+      "rule_refs": [
+       "D3",
+       "D12",
+       "D13"
+      ],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_package_fee",
+      "item_key": "package_fee",
+      "slot": null,
+      "type": "PACKAGE_FEE",
+      "provider_ref": null,
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PROVIDER_QUOTED",
+      "source_ref": "pkgfee_ESSENTIAL_A",
+      "last_verified_at": null,
+      "dates": {
+       "start": null,
+       "start_latest": null,
+       "end": null,
+       "end_latest": null,
+       "date_confidence": "TBD",
+       "anchor": null,
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 40000,
+       "high_minor": 40000,
+       "raw_low_minor": 40000,
+       "raw_high_minor": 40000,
+       "confidence": "PROVIDER_QUOTED",
+       "basis": "Journey Essential fee, variant A (fixed)",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "Sprint-0/planner-data-templates/package_prices.csv (price-test arm A) [E]",
+       "valid_until": null,
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [],
+      "rule_refs": [],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [],
+       "text_template": null
+      }
+     },
+     {
+      "item_id": "it_A_contingency",
+      "item_key": "contingency",
+      "slot": null,
+      "type": "CONTINGENCY",
+      "provider_ref": null,
+      "status": "ESTIMATED",
+      "flags": [],
+      "confidence": "PLATFORM_ESTIMATE",
+      "source_ref": "config",
+      "last_verified_at": null,
+      "dates": {
+       "start": null,
+       "start_latest": null,
+       "end": null,
+       "end_latest": null,
+       "date_confidence": "TBD",
+       "anchor": null,
+       "tz": "Asia/Kolkata"
+      },
+      "cost": {
+       "currency": "USD",
+       "low_minor": 10000,
+       "high_minor": 19000,
+       "raw_low_minor": 10600,
+       "raw_high_minor": 18300,
+       "confidence": "PLATFORM_ESTIMATE",
+       "basis": "10% x included lines except hospital and package fee (US$1,060-1,830)",
+       "fx_rate_id": null,
+       "margin_minor": null,
+       "source_ref": "config:contingency_pct",
+       "valid_until": null,
+       "inclusions": [],
+       "exclusions": []
+      },
+      "pay_to": "MEDJOURNEY",
+      "depends_on": [],
+      "rule_refs": [],
+      "locked": false,
+      "edited_by": "AI",
+      "explain": {
+       "reason_codes": [],
+       "text_template": null
+      }
+     }
+    ],
+    "milestones": [
+     {
+      "milestone_id": "ms_A_clearance",
+      "milestone_key": "TRAVEL_CLEARANCE",
+      "decided_by": "HOSPITAL",
+      "dates": {
+       "start": "2027-07-31",
+       "start_latest": "2027-08-06",
+       "end": "2027-07-31",
+       "end_latest": "2027-08-06",
+       "date_confidence": "TBD",
+       "anchor": {
+        "item_id": "it_A_hospital_treatment",
+        "field": "end",
+        "offset_days": 10
+       },
+       "tz": "Asia/Kolkata"
+      },
+      "depends_on": [
+       "it_A_hospital_treatment"
+      ],
+      "rule_refs": [
+       "D3"
+      ]
+     }
+    ]
+   },
+   "rendered": {
+    "option_id": "opt_A",
+    "headline": "Test Hospital T01 (synthetic): your changed plan",
+    "explanation": null,
+    "why_lines": [
+     "Test Hospital T01 (synthetic) is JCI and NABH-accredited (checked 10 May 2027).",
+     "Staff at Test Hospital T01 (synthetic) speak your language.",
+     "Test Stay T01 (synthetic) is 0.5 km from the hospital.",
+     "Test Stay T02 (synthetic) has step-free access and an accessible room.",
+     "Test Cabs T01 (synthetic) has the lowest rate of the verified choices."
+    ],
+    "totals_text": {
+     "excl_hospital": "US$1,560–2,420",
+     "incl_indicative_hospital": "US$5,360–7,620",
+     "pay_to_hospital_direct": "US$3,800–5,200",
+     "local_excl_hospital": "৳1,87,200–2,90,400",
+     "local_incl_indicative_hospital": "৳6,43,200–9,14,400",
+     "local_pay_to_hospital_direct": "৳4,56,000–6,24,000",
+     "user_arranged": null,
+     "local_user_arranged": null
+    },
+    "items": [
+     {
+      "item_id": "it_A_hospital_consult",
+      "title": "First hospital appointment and tests before surgery",
+      "provider_text": "Test Hospital T01 (synthetic)",
+      "date_text": "16 Jul 2027 to 17–18 Jul 2027 (planned)",
+      "cost_text": "Included in the hospital's package",
+      "status_text": "Estimated",
+      "confidence_text": "Provider's range",
+      "note": null,
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": null
+     },
+     {
+      "item_id": "it_A_hospital_treatment",
+      "title": "Surgery and hospital stay",
+      "provider_text": "Test Hospital T01 (synthetic)",
+      "date_text": "17–18 Jul 2027 to 21–23 Jul 2027 (planned)",
+      "cost_text": "US$3,800–5,200",
+      "status_text": "Estimated",
+      "confidence_text": "Provider's range",
+      "note": "The hospital's own range, paid directly to it. Not a quote: your hospital's written estimate replaces it.",
+      "includes_text": "Includes: Surgeon, anaesthesia and theatre fees; Standard implant; Inpatient room, twin sharing, with an attendant bed; Standard medicines and dressings during the stay",
+      "excludes_text": "Not included: Tests beyond the hospital's standard pre-operative panel; Extra inpatient nights; Premium implant upgrade",
+      "valid_until_text": "Valid until 30 Sep 2027"
+     },
+     {
+      "item_id": "it_A_flight_out",
+      "title": "Flight to Kolkata",
+      "provider_text": "Test IATA Agent T01 (synthetic)",
+      "date_text": "15 Jul 2027 (planned)",
+      "cost_text": "US$210–310",
+      "status_text": "Estimated",
+      "confidence_text": "Provider's range",
+      "note": null,
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": "Valid until 1 Jul 2027"
+     },
+     {
+      "item_id": "it_A_stay_pre",
+      "title": "Stay before admission",
+      "provider_text": "Test Stay T01 (synthetic)",
+      "date_text": "15 Jul 2027 to 17–18 Jul 2027 (planned)",
+      "cost_text": "US$90–180",
+      "status_text": "Estimated",
+      "confidence_text": "Partner rate",
+      "note": "2–3 nights, 1 room for 2",
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": "Valid until 31 Dec 2027"
+     },
+     {
+      "item_id": "it_A_stay_recovery",
+      "title": "Stay after discharge",
+      "provider_text": "Test Stay T02 (synthetic)",
+      "date_text": "21–23 Jul 2027 to 1–7 Aug 2027 (planned)",
+      "cost_text": "US$440–830",
+      "status_text": "Estimated",
+      "confidence_text": "Partner rate",
+      "note": "11–15 nights, 1 room for 2",
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": "Valid until 31 Dec 2027"
+     },
+     {
+      "item_id": "it_A_transfer",
+      "title": "Airport pickup, drop and hospital cabs",
+      "provider_text": "Test Cabs T01 (synthetic)",
+      "date_text": "15 Jul 2027 to 1–7 Aug 2027 (planned)",
+      "cost_text": "US$70–140",
+      "status_text": "Estimated",
+      "confidence_text": "Partner rate",
+      "note": null,
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": "Valid until 31 Dec 2027"
+     },
+     {
+      "item_id": "it_A_visa",
+      "title": "Medical visas",
+      "provider_text": null,
+      "date_text": "1 Jul 2027 to 12 Jul 2027 (planned)",
+      "cost_text": "US$0",
+      "status_text": "Estimated",
+      "confidence_text": "Official fee",
+      "note": "Paid on the official visa website. Fee to be checked.",
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": null
+     },
+     {
+      "item_id": "it_A_flight_return",
+      "title": "Flight home",
+      "provider_text": "Test IATA Agent T01 (synthetic)",
+      "date_text": "Date not set. Planning range: 1–7 Aug 2027",
+      "cost_text": "US$250–370",
+      "status_text": "Estimated",
+      "confidence_text": "Provider's range",
+      "note": "Flexible fare. We arrange airline help and the medical form with your hospital's advice.",
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": "Valid until 1 Jul 2027"
+     },
+     {
+      "item_id": "it_A_package_fee",
+      "title": "Journey Essential service fee",
+      "provider_text": null,
+      "date_text": "—",
+      "cost_text": "US$400",
+      "status_text": "Estimated",
+      "confidence_text": "Fixed fee",
+      "note": null,
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": null
+     },
+     {
+      "item_id": "it_A_contingency",
+      "title": "Contingency",
+      "provider_text": null,
+      "date_text": "—",
+      "cost_text": "US$100–190",
+      "status_text": "Estimated",
+      "confidence_text": "Planning buffer",
+      "note": null,
+      "includes_text": null,
+      "excludes_text": null,
+      "valid_until_text": null
+     }
+    ],
+    "milestones": [
+     {
+      "milestone_id": "ms_A_clearance",
+      "title": "Clearance to fly home",
+      "tag": "Hospital decides",
+      "date_text": "Set by your hospital. Planning range: 31 Jul – 6 Aug 2027"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "warning",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 6,
+  "at": "2027-07-01T04:52:40Z",
+  "data": {
+   "version": 2,
+   "code": "RETURN_UNSCHEDULED",
+   "severity": "INFO",
+   "rule_ref": "D3",
+   "option_id": "opt_A",
+   "item_id": null,
+   "template_id": "chip_return_unscheduled.v1",
+   "shown": true,
+   "text": "Return flight: date not set until your hospital says you can travel",
+   "is_new": false
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "tool_status",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 7,
+  "at": "2027-07-01T04:52:40Z",
+  "data": {
+   "tool": "regenerate_item",
+   "state": "FINISHED",
+   "option_id": "opt_A",
+   "slot": "STAY_RECOVERY"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "tool_status",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 8,
+  "at": "2027-07-01T04:52:40Z",
+  "data": {
+   "tool": "request_plan_change",
+   "state": "FINISHED",
+   "option_id": "opt_A",
+   "slot": "STAY_RECOVERY"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "message",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 9,
+  "at": "2027-07-01T04:52:44Z",
+  "data": {
+   "message_id": "pmsg_E29_t1_assistant",
+   "turn_n": 1,
+   "role": "ASSISTANT",
+   "text_source": "MODEL_VALIDATED",
+   "text": "I found a stay with a lower rate for after your hospital stay: Test Stay T02 (synthetic). The cost difference is shown under What changed.",
+   "redaction_counts": null,
+   "version": 2
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "done",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E29_chat_t1",
+  "run_kind": "CHAT",
+  "seq": 10,
+  "at": "2027-07-01T04:52:44Z",
+  "data": {
+   "result": "VERSION_CREATED",
+   "version": 2,
+   "parent_version": 1,
+   "outcome": "PLAN",
+   "option_count": 3,
+   "review_state": "PENDING_COORDINATOR",
+   "no_change_reason": null,
+   "model_called": true
+  }
+ }
+]

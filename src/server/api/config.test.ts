@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { DEFAULT_PIPELINE_CONFIG } from '../planner/pipeline.ts';
-import { ApiStartupError, assertStartable, DEFAULT_API_CONFIG, type ApiConfig } from './config.ts';
+import { API_SPEC, CONTRACTS_VERSION } from '../../../scripts/lib/manifest.ts';
+import { ApiStartupError, assertStartable, DEFAULT_API_CONFIG, MJ_CONTRACT, type ApiConfig } from './config.ts';
 import { configWith, SYNTHETIC_CONFIG } from './test-support/config.ts';
 
 const withRender = (render: Partial<ApiConfig['pipeline']['render']>): ApiConfig => configWith({ render });
@@ -69,11 +70,31 @@ describe('assertStartable', () => {
     }
   });
 
+  test('review K-2: a zero-filled emergency number (or hotline) starts only under the test-only setting', () => {
+    const real = (render: Partial<ApiConfig['pipeline']['render']>): ApiConfig => configWith({ allow_synthetic_emergency_number: false, render });
+    assert.equal(DEFAULT_API_CONFIG.allow_synthetic_emergency_number, false, 'off by default: a deployed configuration never sets it');
+    for (const zeros of ['0000-0000', '00', '000 000', '+00 0000']) {
+      assert.throws(() => assertStartable(real({ emergency_number: zeros })), (e: unknown) => e instanceof ApiStartupError && /zero-filled synthetic value/.test((e as Error).message) && /K-2/.test((e as Error).message) && !(e as Error).message.includes(zeros), zeros);
+      assert.doesNotThrow(() => assertStartable(configWith({ allow_synthetic_emergency_number: true, render: { emergency_number: zeros } })), `${zeros} with the test-only setting`);
+    }
+    for (const ok of ['112', '+91 112', '1-0-8', '100']) assert.doesNotThrow(() => assertStartable(real({ emergency_number: ok })), ok);
+    assert.throws(() => assertStartable(real({ emergency_number: '112', hotline: 'TBD' })), /hotline, when set, must be a dialable number/);
+    assert.throws(() => assertStartable(real({ emergency_number: '112', hotline: '0000 0000' })), /hotline/);
+    assert.doesNotThrow(() => assertStartable(real({ emergency_number: '112', hotline: '+91 33 1234 5678' })));
+    assert.equal(SYNTHETIC_CONFIG.allow_synthetic_emergency_number, true, 'the test configuration sets it on purpose');
+  });
+
   test('the contract defaults (API §2.7)', () => {
     assert.deepEqual(
       [DEFAULT_API_CONFIG.anon_plans_per_device_per_day, DEFAULT_API_CONFIG.chat_turns_per_plan_per_day, DEFAULT_API_CONFIG.max_concurrent_generations, DEFAULT_API_CONFIG.run_buffer_ttl_s, DEFAULT_API_CONFIG.sse_heartbeat_s, DEFAULT_API_CONFIG.anon_session_days, DEFAULT_API_CONFIG.kill_switch, DEFAULT_API_CONFIG.contract],
-      [3, 30, 50, 600, 15, 30, false, 'api-v1.1; contracts-v1.4'],
+      [3, 30, 50, 600, 15, 30, false, MJ_CONTRACT],
     );
     assert.ok(Object.isFrozen(DEFAULT_API_CONFIG));
+  });
+
+  test('T-042a cross-review X-1: MJ-Contract names the planner contracts the app adopted and the frozen API contract (no docs-only patch)', () => {
+    const [api, contracts] = MJ_CONTRACT.split('; ');
+    assert.equal(contracts, `contracts-${CONTRACTS_VERSION}`);
+    assert.ok(API_SPEC.version.startsWith(api as string), `${API_SPEC.version} vs ${api}`);
   });
 });

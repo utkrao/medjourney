@@ -58,6 +58,8 @@ export type ErrorExtra = {
   limit_value?: number;
   consent?: { type: string; reason: 'MISSING' | 'OUTDATED' | 'WITHDRAWN' };
   reason?: string;
+  /** EDIT_BLOCKED: the rules that block (codes and IDs, never a value). */
+  blocked_by?: { rule_ref: string; code: string | null; option_id: string | null; item_id: string | null }[];
 };
 
 /** A §2.6 error. The message is for logs and names codes only. */
@@ -126,12 +128,22 @@ export function reasonOf(keyword: string): FieldReason {
   }
 }
 
-/** Checker errors as `fields[]` under a body path, e.g. `/request` (paths and reasons only, deduplicated). */
+/** The parent of a JSON Pointer ("" for a top-level member). */
+function parentPath(path: string): string {
+  const i = path.lastIndexOf('/');
+  return i <= 0 ? '' : path.slice(0, i);
+}
+
+/**
+ * Checker errors as `fields[]` under a body path, e.g. `/request` (paths and reasons only, deduplicated). Review K-4:
+ * an unknown member (additionalProperties) is reported at its parent's path, because its name is submitted content too.
+ */
 export function fieldsOf(errors: readonly CheckError[], prefix: string): FieldError[] {
   const seen = new Set<string>();
   const out: FieldError[] = [];
   for (const e of errors) {
-    const f = { path: `${prefix}${e.path}`, reason: reasonOf(e.keyword) };
+    const path = e.keyword === 'additionalProperties' ? parentPath(e.path) : e.path;
+    const f = { path: `${prefix}${path}`, reason: reasonOf(e.keyword) };
     const k = `${f.path} ${f.reason}`;
     if (!seen.has(k)) out.push(f);
     seen.add(k);
@@ -176,6 +188,24 @@ export async function readBody(request: Request, limit: number = BODY_LIMIT_BYTE
   }
 }
 
+/**
+ * The body of a route whose body is optional (P13 DELETE, P16 cancel; review K-9): no body, or an empty one, is `{}`
+ * with or without a Content-Type; a body that is there must be JSON (415 otherwise) and one object.
+ */
+export async function optionalJsonBody(request: Request): Promise<Record<string, unknown>> {
+  const text = await readBody(request);
+  if (text.trim() === '') return {};
+  if (!isJson(request)) throw new ApiError('UNSUPPORTED_MEDIA_TYPE');
+  return parseObject(text);
+}
+
+/** A 204 with the §2.1 headers and no body (P13). */
+export function noContent(ctx: ResponseContext): Response {
+  const h = baseHeaders(ctx, JSON_TYPE);
+  h.delete('Content-Type');
+  return new Response(null, { status: 204, headers: h });
+}
+
 /** Parses a body that must be one JSON object (an empty body is `{}` where allowed). */
 export function parseObject(text: string, emptyIs: Record<string, unknown> | null = null): Record<string, unknown> {
   if (text.trim() === '' && emptyIs !== null) return emptyIs;
@@ -189,11 +219,13 @@ export function parseObject(text: string, emptyIs: Record<string, unknown> | nul
   return value as Record<string, unknown>;
 }
 
-/** `fields[]` for members of a closed object that aren't allowed (API §2.1: an unknown field is a 400). */
+/**
+ * `fields[]` for members of a closed object that aren't allowed (API §2.1: an unknown field is a 400). Review K-4 (API
+ * v1.2.1 §2.1): one entry at the object's own path (`prefix`, "" for the body), never the member's name, which is
+ * submitted content too (e.g. `call me on +880…` as a key).
+ */
 export function unknownFields(value: Record<string, unknown>, allowed: readonly string[], prefix = ''): FieldError[] {
-  return Object.keys(value)
-    .filter((k) => !allowed.includes(k))
-    .map((k) => ({ path: `${prefix}/${k.replaceAll('~', '~0').replaceAll('/', '~1')}`, reason: 'UNKNOWN_FIELD' as const }));
+  return Object.keys(value).some((k) => !allowed.includes(k)) ? [{ path: prefix, reason: 'UNKNOWN_FIELD' as const }] : [];
 }
 
 /** A ULID (Data Model §1; contracts ids.ts). */

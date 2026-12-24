@@ -6,7 +6,7 @@
 // - PLAN: the mock passes V0–V14 (the accepted probes E170, E171, E182, E183 and the
 //   valid control E105).
 // - COORDINATOR_FALLBACK (E124): the mock fails on every one of its 3 attempts.
-// The eval set is read from the in-repo copy evals/v1.4 (WP-09; test-support/planner-evals.ts);
+// The eval set is read from the in-repo copy evals/v1.4.1 (WP-09; test-support/planner-evals.ts);
 // if it is absent, these tests are skipped, never passed.
 
 import assert from 'node:assert/strict';

@@ -1,0 +1,107 @@
+{
+  "manifest_version": 1,
+  "api_contract_version": "api-v1.2.3",
+  "source": "Sprint-2/api",
+  "folders": [
+    "schemas",
+    "examples"
+  ],
+  "note": "Frozen copy of API contract v1.2.3 (T-042 fix pass 2, on contracts v1.5.4). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.",
+  "files": [
+    {
+      "path": "api-contract-v1.md",
+      "bytes": 127667,
+      "sha256": "sha256:375b84d06813b4f374da47614c132fd762aa59dabb773e8ced939c00831eb334"
+    },
+    {
+      "path": "examples/PlanDiff.E01-move-flight-out.json",
+      "bytes": 9107,
+      "sha256": "sha256:a6bdff4c551ca5aeba356c01c76a955aad8f8b90447e89f1caa19d595c24ae69"
+    },
+    {
+      "path": "examples/PlanDiff.E29-cheaper-recovery-stay.json",
+      "bytes": 6056,
+      "sha256": "sha256:bc0e49a8f1cd3b20b880ba1ce93aa74056dae3a31c06962d3cddf9cc7c9ce9f6"
+    },
+    {
+      "path": "examples/PlanEvent.E01-chat-dates-form-turn.json",
+      "bytes": 2188,
+      "sha256": "sha256:541560c0f457732a33a6ea2f531c83564e849faaf10a45fdaf25b821082ba3b7"
+    },
+    {
+      "path": "examples/PlanEvent.E01-create-stream.json",
+      "bytes": 70936,
+      "sha256": "sha256:fcd173989a9d87995b7882ba651b0508d604e544fc387ce4ee5f37bc4779a620"
+    },
+    {
+      "path": "examples/PlanEvent.E01-emergency-turn.json",
+      "bytes": 1443,
+      "sha256": "sha256:bf5c2553ac1087a6059a1a37ee5d61179bfcf13e598b4101a85783655775c4f4"
+    },
+    {
+      "path": "examples/PlanEvent.E124-coordinator-fallback-stream.json",
+      "bytes": 2698,
+      "sha256": "sha256:a977d1837b62204d0e0c507652edbc115d58fc34ef0a874b7eb651b3a96add22"
+    },
+    {
+      "path": "examples/PlanEvent.E29-chat-cheaper-stay-turn.json",
+      "bytes": 32718,
+      "sha256": "sha256:2e9edf4ff0c38cdd0f01b19e13ce376873ea4e6f219bd0d6c15fa8d20d2d6d08"
+    },
+    {
+      "path": "examples/PlanEvent.misc-events.json",
+      "bytes": 6954,
+      "sha256": "sha256:a93098aeae3cfa9de7766ef1f6dc0f886ec30701fc665f1b3a7bee37faf661be"
+    },
+    {
+      "path": "examples/PlanView.E01-v2-move-flight-out.json",
+      "bytes": 85710,
+      "sha256": "sha256:f38fc58eed10894bfacd81aca3019bd8243ff31a840a75a798ca48f83be4dfee"
+    },
+    {
+      "path": "examples/PlanView.E124-fallback-version.json",
+      "bytes": 3829,
+      "sha256": "sha256:7f1f99c43db566130bd9b955466957f843d94e8913441b0c54162e7332701a99"
+    },
+    {
+      "path": "examples/RenderedPlan.E01-v2-move-flight-out.client.json",
+      "bytes": 73110,
+      "sha256": "sha256:41ce8c1f0fe2b419e4a39e0bf8c2fe3925c3e9cc85c7d211969a4ae56ee6ef3f"
+    },
+    {
+      "path": "examples/RenderedPlan.E124-fallback-version.client.json",
+      "bytes": 3143,
+      "sha256": "sha256:9258afff9b1d2c438319678e3630825b72267566e7081047217ded1f1b3070f7"
+    },
+    {
+      "path": "examples/RenderedPlan.E29-v2-cheaper-recovery-stay.client.json",
+      "bytes": 72661,
+      "sha256": "sha256:46edbe001a0004e0385cf8de366cbae83a00a9fa8ee0f52dabd1edc9b43ca925"
+    },
+    {
+      "path": "schemas/PlanDiff.v1.json",
+      "bytes": 25825,
+      "sha256": "sha256:7fd277b721550b6e268d5d754dd84e11c1c648989e8e1f7068f8278414c13978"
+    },
+    {
+      "path": "schemas/PlanEvent.v1.json",
+      "bytes": 53326,
+      "sha256": "sha256:012c09e0e63aaa75a86316c0f53f6f1d19da99834e13c36a1c504248a493eaff"
+    },
+    {
+      "path": "schemas/PlanMessageList.v1.json",
+      "bytes": 3712,
+      "sha256": "sha256:4c2af453df5adeb99dabb3b87bcacc41735c3e150d3357704da04b3a0668f8cb"
+    },
+    {
+      "path": "schemas/PlanVersionList.v1.json",
+      "bytes": 3783,
+      "sha256": "sha256:be362243c298af43712c3e3c710ca19cc1ffb4b58af2cfb0d4af9287d5b79039"
+    },
+    {
+      "path": "schemas/PlanView.v1.json",
+      "bytes": 8255,
+      "sha256": "sha256:e69615fe5ba321191fba82f7bd8637a4dab505ac8d69a1808d011d06b1438ff9"
+    }
+  ]
+}

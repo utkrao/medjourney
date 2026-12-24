@@ -13,7 +13,7 @@ import { repoRoot, walkFiles } from '../lib/repo.ts';
 import { compileRules, type Lexicon, scanJson } from '../lib/synthetic.ts';
 import { apply, emptySchema, parseSql } from '../../db/test-support/sql.ts';
 import { convertTemplates, isSourceReference, SEED_FORMAT, type SeedFile, serialiseSeed, TABLE_SPECS } from './convert.ts';
-import { findTemplates, main, readTemplates, SEED_DIR } from './seed.ts';
+import { findTemplates, main, readTemplates, referenceClashes, SEED_DIR } from './seed.ts';
 
 const seedDir = join(repoRoot, SEED_DIR);
 const seedFiles = readdirSync(seedDir).filter((f) => f.endsWith('.json')).sort();
@@ -46,7 +46,7 @@ describe('fixtures/seed', () => {
   });
 
   test('the synthetic-data rule passes: no real names, numbers or hospital names (contracts README §3, Phase-0/06, /07)', () => {
-    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
+    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
     const { tokens } = loadHospitalTokens(repoRoot);
     const rules = compileRules(lexicon, tokens);
     const findings = seedFiles.flatMap((f) => scanJson(load(f), `${SEED_DIR}/${f}`, rules));
@@ -84,20 +84,44 @@ describe('fixtures/seed', () => {
   });
 
   test('review D-3 (T-024): no placeholder ID of the seed names a record in the contracts examples or the eval set', () => {
-    // Every string value in contracts/v1.5/examples and evals/v1.4 (scenarios and fixtures).
+    // Every string value in contracts/v1.5.4/examples and evals/v1.4.1 (scenarios and fixtures).
     const strings = new Set<string>();
     const collect = (v: unknown): void => {
       if (typeof v === 'string') strings.add(v);
       else if (Array.isArray(v)) v.forEach(collect);
       else if (v !== null && typeof v === 'object') Object.values(v).forEach(collect);
     };
-    for (const dir of [join(repoRoot, 'contracts', 'v1.5', 'examples'), join(repoRoot, 'evals', 'v1.4')]) {
+    for (const dir of [join(repoRoot, 'contracts', 'v1.5.4', 'examples'), join(repoRoot, 'evals', 'v1.4.1')]) {
       for (const rel of walkFiles(dir)) if (rel.endsWith('.json')) collect(JSON.parse(readFileSync(join(dir, rel), 'utf8')));
     }
     assert.ok(strings.has('hosp_ccu_T01'), 'the contract and eval hospitals are scanned');
     const placeholders = ['hospitals', 'partner_orgs', 'procedure_protocols', 'hospital_packages', 'rate_cards'].flatMap((t) => (byTable.get(t)?.rows ?? []).map((r) => String(r['id'])));
     assert.ok(placeholders.length > 0);
     assert.deepEqual(placeholders.filter((id) => strings.has(id)), []);
+  });
+});
+
+describe('review K-10 (T-040; T-042c): one set per database', () => {
+  test('the seed and the contract and eval fixtures share reference IDs; these clash in content, so WP-14 loads one set per database', () => {
+    const fixtures: Record<string, unknown>[] = [];
+    const collect = (v: unknown): void => {
+      if (Array.isArray(v)) v.forEach(collect);
+      else if (v !== null && typeof v === 'object') {
+        if (typeof (v as { id?: unknown }).id === 'string') fixtures.push(v as Record<string, unknown>);
+        Object.values(v).forEach(collect);
+      }
+    };
+    for (const dir of [join(repoRoot, 'contracts', 'v1.5.4', 'examples'), join(repoRoot, 'evals', 'v1.4.1')]) {
+      for (const rel of walkFiles(dir)) if (rel.endsWith('.json')) collect(JSON.parse(readFileSync(join(dir, rel), 'utf8')));
+    }
+    const seedRows = [...byTable.values()].flatMap((t) => t.rows as Record<string, unknown>[]);
+    const shared = [...new Set(seedRows.map((r) => String(r['id'])).filter((id) => fixtures.some((f) => f['id'] === id)))].sort();
+    assert.deepEqual(shared.filter((id) => !/^(visa_[a-z]{2}_v\d+|pkgfee_[A-Z]+(_[A-C])?)$/.test(id)), [], 'only reference rows (visa rules, package fees) share IDs; placeholders never do (D-3)');
+    assert.deepEqual(referenceClashes(seedRows, fixtures), [
+      { id: 'visa_bd_v1', fields: ['attendant_scheme_note'] },
+      { id: 'visa_ke_v1', fields: ['extension_note', 'validity_note'] },
+      { id: 'visa_lk_v1', fields: ['extension_note', 'validity_note'] },
+    ]);
   });
 });
 

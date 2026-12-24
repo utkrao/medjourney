@@ -1,4 +1,4 @@
-// The renderer's catalogue strings are verbatim copies of contracts/v1.5/safety/notice-templates.md (C-10).
+// The renderer's catalogue strings are verbatim copies of contracts/v1.5.4/safety/notice-templates.md (C-10).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import { ASSUMPTION_CODES, ITEM_KEYS, LABEL_CODES, MISSING_FIELDS, NOTICE_CODES, WARNING_CODES } from '../contracts/types/common.ts';
 import { SCREEN_NOTICE_TEMPLATES } from '../safety/notices.ts';
 import { CONTRACTS_DIR } from '../test-support/contracts.ts';
-import { ASSUMPTION_TEMPLATES, CATALOGUE_INLINE, CATALOGUE_TABLES, chipText, HEADLINE_TEMPLATES, missingTemplate, NOTICE_TEMPLATES, PROGRESS_LABELS, PROGRESS_TEMPLATES, text, titleTemplate, TURN_NOTICE_TEMPLATES, WARNING_CHIP_TEMPLATES } from './catalogue.ts';
+import { ASSUMPTION_TEMPLATES, CATALOGUE_INLINE, CATALOGUE_TABLES, chipText, FLAG_TEMPLATES, HEADLINE_TEMPLATES, LABEL_CHIPS, missingTemplate, NOTICE_TEMPLATES, PROGRESS_LABELS, PROGRESS_TEMPLATES, text, titleTemplate, TURN_NOTICE_TEMPLATES, WARNING_CHIP_TEMPLATES } from './catalogue.ts';
 
 const lines = readFileSync(join(CONTRACTS_DIR, 'safety', 'notice-templates.md'), 'utf8').split('\n');
 
@@ -90,5 +90,17 @@ describe('catalogue strings equal notice-templates.md (contracts v1.5)', () => {
 
   test('text() throws for an unknown template', () => {
     assert.throws(() => text('ntc_unknown.v1'), RangeError);
+  });
+});
+
+describe('label chips and flag words (WP-16 part 2: PlanDiff texts, T-042b)', () => {
+  test('LABEL_CHIPS equal the label table\'s chip cell; FLAG_TEMPLATES cover every item flag and resolve to catalogue text', () => {
+    const lines = readFileSync(join(CONTRACTS_DIR, 'safety', 'notice-templates.md'), 'utf8').split('\n');
+    for (const [code, chip] of Object.entries(LABEL_CHIPS)) {
+      const row = lines.find((l) => l.startsWith('| `lbl_') && l.includes(`| ${code} |`)) ?? '';
+      assert.equal(row.split('|').map((c) => c.trim())[3], chip, code);
+    }
+    for (const [flag, id] of Object.entries(FLAG_TEMPLATES)) assert.ok(text(id).length > 0, flag);
+    assert.equal(Object.keys(FLAG_TEMPLATES).length, 7);
   });
 });

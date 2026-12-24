@@ -1,4 +1,4 @@
-// Option labels (WP-05): contracts v1.3 README §6.1, C-06, C-19, C-21, C-24.
+// Option labels (WP-05): contracts README (frozen copy: CONTRACTS_DIR) §6.1, C-06, C-19, C-21, C-24.
 //
 // - Order: the user's priority label first, then BALANCED, EARLIEST, LOWEST_COST.
 //   ACCREDITATION only when it is the priority. At most 3 options, one hospital each.

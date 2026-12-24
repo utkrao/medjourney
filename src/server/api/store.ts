@@ -13,9 +13,10 @@
 //   the in-process run registry (runs.ts).
 // Every method is async, as a database call is.
 
-import type { IsoDateTime, Language, ReviewState } from '../../core/contracts/types/common.ts';
+import type { IsoDateTime, Language, NoticeCode, ReviewState } from '../../core/contracts/types/common.ts';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
+import type { WorkingSet } from '../planner/pipeline.ts';
 import type { PlanDiff, RunKind } from './types.ts';
 
 /** plan_sessions (0006; DM-16). */
@@ -58,6 +59,12 @@ export type VersionRecord = {
   ai_trace_id: string | null;
   review_state: ReviewState;
   plan: RenderedPlan;
+  /**
+   * What the version was built from (pipeline WorkingSet: candidate set, option sets, composition, costs), or null (a
+   * NOTICE_ONLY or COORDINATOR_FALLBACK version). Internal: never sent. WP-16 part 2 resolves chat placeholders with it
+   * and T-042b edits with it. WP-14 stores it as JSON with the version (proposed DM-24).
+   */
+  working_set: WorkingSet | null;
   created_at: IsoDateTime;
 };
 
@@ -74,6 +81,34 @@ export type RunRecord = {
   last_seq: number;
   /** The terminal event's result: VERSION_CREATED, NO_CHANGE, CANCELLED or the error code. */
   result: string | null;
+  /** WP-16 part 2: the terminal event's `data` (P5, P7), so a replay after the buffer is gone rebuilds it exactly (proposed DM-20 column); null for P1, which rebuilds from version 1. */
+  terminal?: Record<string, unknown> | null;
+};
+
+/** plan_messages (DM-15, DM-18), append-only: redacted text only, never raw text (T05-M1). */
+export type PlanMessageRecord = {
+  id: string;
+  plan_session_id: string;
+  run_id: string | null;
+  turn_n: number;
+  role: 'USER' | 'ASSISTANT' | 'NOTICE';
+  /** USER: the text after redaction and health-term stripping (WP-06 text_redacted). */
+  text_redacted: string | null;
+  /** USER: class -> count, no values (lower-case API classes). */
+  redaction_counts: Record<string, number> | null;
+  /** USER: the screen's notice code, or null. */
+  screen_result: NoticeCode | null;
+  /** ASSISTANT: the validated reply with placeholders unresolved (history never shows the model a number). */
+  text: string | null;
+  /** ASSISTANT: the reply as shown (resolved by code); NOTICE: the notice text as shown (T05-m6). */
+  text_shown: string | null;
+  notice_code: NoticeCode | null;
+  notice_template_id: string | null;
+  /** Rows are never updated: the USER row is written with false; the row that ends the turn carries the turn's value. */
+  model_called: boolean;
+  /** USER: the turn's base_version; ASSISTANT and NOTICE: the version current when written. */
+  based_on_version_n: number | null;
+  created_at: IsoDateTime;
 };
 
 /** idempotency_keys (0006; DM-19): hashes and IDs only, kept 24 h (DM-23). */
@@ -135,6 +170,89 @@ export type ConsentRecord = {
   recorded_at: IsoDateTime;
 };
 
+/**
+ * journeys (Data Model §4; DM-22) as P12 writes it: the hand-off to the coordinator queue. IDs, codes and the hospitals
+ * the patient picked; no money (C-12: no margin figure), nothing booked, charged or sent (G-9).
+ */
+export type JourneyRecord = {
+  id: string;
+  user_id: string;
+  plan_session_id: string;
+  itinerary_id: string;
+  plan_version_n: number;
+  option_id: string;
+  state: 'PLANNING';
+  hospital_ids: string[];
+  role: 'SELF' | 'CAREGIVER';
+  created_at: IsoDateTime;
+};
+
+/**
+ * An enquiry behind a notice that promises contact (API v1.2.1 P17; C-44; F-15): the plan, the notice code, the email
+ * address to answer and its contact consent. Personal data (the address): never logged or sent anywhere by the API, and
+ * erased with the plan (P13).
+ */
+export type EnquiryRecord = {
+  id: string;
+  plan_session_id: string;
+  plan_version_n: number;
+  notice_code: NoticeCode;
+  contact_email: string;
+  consent_id: string;
+  created_at: IsoDateTime;
+};
+
+/** audit_events (Data Model v1 §8): what happened, by whom, IDs and codes only (API §2.12: P12, P13, P14), append-only. */
+export type AuditRecord = {
+  id: string;
+  action: 'PLAN_SESSION_DELETED' | 'JOURNEY_REQUESTED' | 'PLAN_CLAIMED';
+  plan_session_id: string;
+  journey_id: string | null;
+  user_id: string | null;
+  at: IsoDateTime;
+};
+
+/**
+ * Trace flags that are metrics (planner cost and quality reports), the only ones an erased trace keeps (P13, DM-17).
+ * The rest name the user's choices or the plan's records (chosen hospitals, locks, slots, the base version, tool names)
+ * and go with the plan.
+ */
+export const METRIC_TRACE_FLAGS: readonly string[] = Object.freeze(['kill_switch', 'explanation_shown', 'cancelled', 'fault', 'error_code', 'outcome', 'fallback_reason', 'transport_error', 'text_dropped']);
+
+/**
+ * P13 erasure of one ai_traces row (API §4 P13; DM-17; review J-10): no output, inputs hash, refusal, session or run;
+ * metric flags only; `erased_at` set. `dropRetrievedIds` is the J-10 setting (`erasure_drop_retrieved_ids`, pending
+ * counsel FA-3, DM-17): retrieved record IDs name the procedure (trt_…, prot_hosp_…_<procedure>), so they go unless
+ * counsel agrees they may stay. Stage, model and engine versions, attempts, tokens, cost, latency and validation codes stay.
+ */
+export function metricsOnly(t: AiTraceRecord, at: IsoDateTime, dropRetrievedIds: boolean): AiTraceRecord {
+  return {
+    ...t,
+    plan_session_id: null,
+    run_id: null,
+    inputs_hash: null,
+    output: null,
+    refusal: null,
+    retrieved_ids: dropRetrievedIds ? [] : [...t.retrieved_ids],
+    flags: Object.fromEntries(Object.entries(t.flags).filter(([k]) => METRIC_TRACE_FLAGS.includes(k))),
+    erased_at: t.erased_at ?? at,
+  };
+}
+
+/** P13: everything of one plan session, in one transaction (API §4 P13). */
+export type EraseSessionInput = {
+  planSessionId: string;
+  at: IsoDateTime;
+  /** The C8 withdrawal, appended (consent rows are never updated; it keeps IDs and times only). */
+  withdrawal: ConsentRecord;
+  audit: AuditRecord;
+  /** P13's own key, kept (scoped to the caller, not to the plan), so a retry replays 204. */
+  idempotency: IdempotencyRecord;
+  /** Review J-10, pending counsel (FA-3, DM-17): drop `retrieved_ids` from the session's traces. */
+  dropRetrievedIds: boolean;
+};
+// eraseSession also deletes the session's enquiries (their addresses are personal data linked to the plan).
+
 /** What P1 writes before its stream opens, in one transaction (API §2.5: the key is claimed with the run). */
 export type BeginComposeInput = {
   session: PlanSessionRecord;
@@ -152,6 +270,12 @@ export class StoreConstraintError extends Error {
   override name = 'StoreConstraintError';
 }
 
+/** A run of P5 or P7: its row (RUNNING) and its key in one transaction; refused while another run of the session runs. */
+export type BeginRunResult = { created: true; turn_n: number | null } | { created: false; existing: IdempotencyRecord } | { created: false; busy: RunRecord };
+
+/** P8 (later P9, P11): the version and its JSON key in one transaction. */
+export type CommitVersionResult = { created: true } | { created: false; existing: IdempotencyRecord } | { created: false; current_version: number | null };
+
 export type PlanStore = {
   /** P1: session, itinerary, C8 record, run and idempotency key in one transaction; nothing is written if the key exists. */
   beginCompose(input: BeginComposeInput): Promise<ClaimResult>;
@@ -164,7 +288,7 @@ export type PlanStore = {
    * `done` event the stream will send). Nothing is written if any part is refused, so no version exists without its
    * trace and no event is sent before both are stored (API §2.8: nothing shown is ever taken back).
    */
-  commitCompose(p: { version: VersionRecord; trace: AiTraceRecord; run: { id: string; ended_at: IsoDateTime; last_seq: number } }): Promise<void>;
+  commitCompose(p: { version: VersionRecord; trace: AiTraceRecord; run: { id: string; ended_at: IsoDateTime; last_seq: number; /** P10 recompose: its `done` data, for a replay once the buffer is gone. */ terminal?: Record<string, unknown> | null } }): Promise<void>;
   getVersion(itineraryId: string, n: number): Promise<VersionRecord | null>;
   /** Newest first; `before` (exclusive) pages back. */
   listVersions(itineraryId: string, page: { before: number | null; limit: number }): Promise<VersionRecord[]>;
@@ -181,4 +305,51 @@ export type PlanStore = {
   getTrace(id: string): Promise<AiTraceRecord | null>;
   listTraces(planSessionId: string): Promise<AiTraceRecord[]>;
   listConsents(planSessionId: string): Promise<ConsentRecord[]>;
+  /**
+   * P5, P7: the run (RUNNING) and its idempotency key, in one transaction. Nothing is written if the key exists
+   * (replay it) or another run of the session is RUNNING (409 RUN_IN_PROGRESS). `chatTurn`: plan_sessions.chat_turns + 1
+   * and last_activity_at, and the new turn number is returned.
+   */
+  beginRun(input: { run: RunRecord; idempotency: IdempotencyRecord; chatTurn: boolean }): Promise<BeginRunResult>;
+  /**
+   * P5's emergency turn (API v1.2 P5 build rules): the run, already ended, its key, the chat count and the turn's rows in
+   * one transaction. Another running run never refuses it. Returns the turn number the rows were filed under.
+   */
+  recordScreenedTurn(input: { run: RunRecord; idempotency: IdempotencyRecord; messages: Omit<PlanMessageRecord, 'turn_n'>[] }): Promise<{ created: true; turn_n: number } | { created: false; existing: IdempotencyRecord }>;
+  /** Appends chat rows (never updated). */
+  appendMessages(rows: readonly PlanMessageRecord[]): Promise<void>;
+  /** Oldest first; `afterTurn` (exclusive) pages forward. */
+  listMessages(planSessionId: string, page: { afterTurn: number | null; limit: number }): Promise<PlanMessageRecord[]>;
+  /** RUNNING → DONE, CANCELLED or FAILED with the run's trace, in one transaction (P5, P7). */
+  finishRunWithTrace(runId: string, end: { state: Exclude<RunState, 'RUNNING'>; ended_at: IsoDateTime; last_seq: number; result: string; terminal: Record<string, unknown> | null }, trace: AiTraceRecord | null): Promise<void>;
+  /** P8: version n = current + 1 and its JSON key, in one transaction; nothing is written if the key exists or `version.parent_n` is no longer current. */
+  commitVersion(p: { version: VersionRecord; idempotency: IdempotencyRecord }): Promise<CommitVersionResult>;
+  /** P7 (and a P5 change): version n = current + 1 and the run's trace (if a model was called), in one transaction; nothing is written if `version.parent_n` is no longer current. */
+  appendRunVersion(p: { version: VersionRecord; trace: AiTraceRecord | null }): Promise<{ created: true } | { created: false; current_version: number | null }>;
+  /**
+   * P13 (API §4 P13; DM-17; review J-10): delete the session's messages, versions (with their working sets), runs,
+   * keys, itinerary and the session (with its inputs); rewrite its traces to metrics only (metricsOnly); append the C8
+   * withdrawal and the audit row; claim P13's key. Nothing is written if the key exists. The session's ID stays as a
+   * tombstone, so a late write of one of its runs ends quietly: a run end is a no-op and a trace is stored erased.
+   */
+  eraseSession(p: EraseSessionInput): Promise<ClaimResult>;
+  /** The audit rows (IDs and codes only), oldest first. */
+  listAudit(): Promise<AuditRecord[]>;
+  /**
+   * P12 (API §4 P12; DM-22): the journey, its consent records (C2, one C3 per hospital, C7), the audit row and the key, in
+   * one transaction; the itinerary gets the journey's ID. Nothing is written if the key exists (replay), if the session
+   * already has a journey (`exists`), or if `journey.plan_version_n` is no longer current.
+   */
+  createJourney(p: { journey: JourneyRecord; consents: ConsentRecord[]; audit: AuditRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult | { created: false; journey_exists: true } | { created: false; current_version: number | null }>;
+  getJourney(planSessionId: string): Promise<JourneyRecord | null>;
+  /**
+   * P14 (API §4 P14; B-8): the session becomes the user's (user_id, claimed_at, expires_at null), the C8 record is linked
+   * to the user (a new row; consent rows are never updated), the audit row and the key, in one transaction. No version,
+   * no plan_messages write. `claimed_by_other` when someone else holds it.
+   */
+  claimSession(p: { planSessionId: string; userId: string; at: IsoDateTime; consent: ConsentRecord | null; audit: AuditRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult | { created: false; claimed_by_other: true }>;
+  /** P17 (enquiries): the enquiry, its contact consent and the key, in one transaction; nothing is written if the key exists. */
+  createEnquiry(p: { enquiry: EnquiryRecord; consent: ConsentRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult>;
+  /** The session's enquiries, oldest first (the console, later). */
+  listEnquiries(planSessionId: string): Promise<EnquiryRecord[]>;
 };

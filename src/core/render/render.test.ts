@@ -13,7 +13,7 @@ import { DEFAULT_PLANNER_CONFIG } from '../generator/config.ts';
 import { buildOptionRuleFacts } from '../rules/facts.ts';
 import { runRules } from '../rules/run.ts';
 import { clone, readContract } from '../test-support/contracts.ts';
-import { accreditationText, noticeText, planSignals, renderedWarnings, renderNoticePlan, renderPlan, RenderError, stalePeriod, type RenderConfig, type RenderPlanInput } from './render.ts';
+import { accreditationText, noticeText, placeholderResolver, planSignals, renderedWarnings, renderNoticePlan, renderPlan, RenderError, stalePeriod, type RenderConfig, type RenderPlanInput } from './render.ts';
 
 const request = readContract('examples/PlanRequest.E01.json') as PlanRequest;
 const cs = readContract('examples/CandidateSet.E01.json') as CandidateSet;
@@ -68,6 +68,19 @@ describe('placeholders in model text (clarifying questions) resolve to code valu
       c.clarifying_questions = [q];
       assert.throws(() => renderPlan(input({ composition: c })), RenderError, q);
     }
+  });
+});
+
+describe('placeholderResolver (WP-16 part 2: chat replies resolved against a version, T05-m4)', () => {
+  test('resolves exactly as renderPlan does for the same working set; an unknown token throws RenderError', () => {
+    const i = input();
+    const resolve = placeholderResolver({ candidateSet: i.candidateSet, optionSets: i.optionSets, costs: i.costs, config: i.config });
+    const c = clone(comp);
+    const text = '{{provider:cab_ccu_T01}} costs {{cost:it_A_stay_pre}}; the total is {{total:opt_C:excl_hospital}} and the stay is {{distance:stay_ccu_T01:hosp_ccu_T01}} away.';
+    c.clarifying_questions = [text];
+    assert.equal(resolve(text), renderPlan(input({ composition: c })).rendered.clarifying_questions[0]);
+    assert.throws(() => resolve('{{cost:it_Z_nothing}}'), RenderError);
+    assert.throws(() => placeholderResolver({ ...i, costs: i.costs.slice(1) }), RenderError, 'one cost per option, in order');
   });
 });
 

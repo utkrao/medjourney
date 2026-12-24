@@ -66,6 +66,10 @@ export function composeTraceRow(p: {
       fallback_reason: trace.fallback_reason,
       unplaced_preferred: [...(trace.labels?.unplacedPreferred ?? [])],
       labels_skipped: structuredClone(trace.labels?.skipped ?? []),
+      // PC-7 (P10 recompose): locks the run could not keep, by item key and reason (contracts §7.3), for the coordinator.
+      // Review X-5: records the record-text rule refused (kind and ID), for the data team.
+      ...(trace.records_refused === undefined ? {} : { records_refused: trace.records_refused.map((r) => ({ kind: r.kind, id: r.id })) }),
+      ...(trace.pins == null ? {} : { locks_kept: trace.pins.options.flatMap((o) => o.item_ids), locks_dropped: trace.pins.unpinned.map((u) => ({ hospital_id: u.hospital_id, item_key: u.item_key, reason: u.reason })) }),
     },
     inputs_hash: sha256Text(canonicalJson(p.request)),
     retrieved_ids: [...trace.retrieved_ids],
