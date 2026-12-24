@@ -14,7 +14,7 @@ import { ApiError, canonicalJson, isoAt, jsonResponse, parseObject, readBody, sh
 import type { IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import { carryUserMarks, planDiff, type MovedBy } from './diff.ts';
 import type { WorkingSet } from '../planner/pipeline.ts';
-import { addItem, costAndRules, moveItemDate, picksOf, removeItem, type EditRefusal } from '../planner/user-edit.ts';
+import { addItem, costAndRules, moveItemDate, picksOf, removeItem, renderUserVersion, type EditRefusal } from '../planner/user-edit.ts';
 import { NOT_EDITABLE, planSessionView, planView } from './views.ts';
 
 const ITEM_ID = /^it_[A-Z]_[a-z0-9_]+$/;
@@ -268,4 +268,48 @@ export async function commitAndView(hc: HandlerContext, p: { session: PlanSessio
     throw new ApiError('VERSION_CONFLICT', commit.current_version === null ? {} : { current_version: commit.current_version });
   }
   return jsonResponse(200, response, p.ctx);
+}
+
+// ---------------------------------------------------------------------------------------------------------- P11
+//
+//   POST /api/v1/plans/{plan_id}/undo   {"base_version"}  →  PlanView (new version)
+//
+// API v1.2 §4 P11: version n+1 copies the content of the current version's parent (n−1), not recomputed: its option
+// sets, composition and costs (the working set) and so its labels, items and locks. Rules re-run in USER_EDIT on that
+// content to refresh the warnings (they read today's date); a BLOCK is 409 EDIT_BLOCKED. Cause UNDO (undoes n,
+// restores n−1), `undoable` false: an undo can't be undone, and the next change makes Undo available again.
+
+/** P11. */
+export async function undo(hc: HandlerContext, request: Request, url: URL, route: { plan: string }, device: string | null, ctx: ResponseContext): Promise<Response> {
+  const key = hc.writeChecks(request);
+  const body = parseObject(await readBody(request));
+  const fields: FieldError[] = unknownFields(body, ['base_version']);
+  const base = versionField(body, 'base_version', fields);
+  if (fields.length > 0) throw new ApiError('VALIDATION_FAILED', { fields });
+  const session = await hc.ownedSession(route.plan, device);
+  const scope = device as string;
+  const keyRoute = `POST ${url.pathname}`;
+  const requestHash = sha256Text(canonicalJson(body));
+  const existing = await hc.deps.store.getIdempotencyKey(scope, keyRoute, key, hc.nowIso());
+  if (existing !== null) return replayJson(existing, requestHash, ctx);
+
+  const { itinerary, current, sessionView } = await editableCurrent(hc, { session, base, device: scope });
+  if (!sessionView.undo.available || itinerary === null || current.parent_n === null) throw new ApiError('UNDO_NOT_AVAILABLE');
+  const parent = await hc.deps.store.getVersion(itinerary.id, current.parent_n);
+  const ws = parent?.working_set;
+  if (parent === null || ws == null) throw new ApiError('UNDO_NOT_AVAILABLE');
+  const clock = hc.nowIso();
+  // Content copied (option sets, composition, costs); only the rule runs are fresh, for the warnings.
+  const { runs } = costAndRules({ os: ws.optionSets, cs: ws.candidateSet, request: session.inputs, picks: picksOf(ws.optionSets, ws.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
+  if (runs.some((r) => r.blocked.length > 0)) throw new ApiError('EDIT_BLOCKED');
+  const { plan } = renderUserVersion({ plan: parent.plan, os: ws.optionSets, comp: ws.composition, cs: ws.candidateSet, request: session.inputs, config: hc.config.pipeline, clock, costs: ws.costs, runs, editedItemIds: new Set() });
+  // The restored version's own marks (locks, edited_by), item by item.
+  for (const o of plan.options) for (const it of o.items) {
+    const was = parent.plan.options.find((x) => x.option_id === o.option_id)?.items.find((x) => x.item_id === it.item_id);
+    if (was !== undefined) Object.assign(it, { locked: was.locked, edited_by: was.edited_by });
+  }
+  Object.assign(plan, { version: current.n + 1, parent_version: current.n, created_by: 'USER', ai_trace_id: null, validation: { passed: true, attempts: 0, checks_run: [], failures: [] } });
+  const diff = planDiff({ parent: current.plan, child: plan, cause: { action: 'UNDO', via: 'UI', undoes_version: current.n, restores_version: parent.n }, created_at: clock, undoable: false });
+  const version: VersionRecord = { id: hc.newId('ver'), itinerary_id: itinerary.id, n: current.n + 1, parent_n: current.n, created_by: 'USER', diff, ai_trace_id: null, review_state: plan.review_state, plan, working_set: structuredClone(ws), created_at: clock };
+  return commitAndView(hc, { session, version, sessionView, scope, keyRoute, key, requestHash, ctx });
 }
