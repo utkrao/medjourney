@@ -4,7 +4,7 @@
 
 ## What is built
 
-`src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run); **part 2, first half (T-042a): P5 chat turn and P6 chat history (`chat.ts`), P8 lock (`edits.ts`)**. The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. **T-042b added** P7 regenerate (`regenerate.ts`, with P5's chat changes running it), P9 edits and P11 undo (`edits.ts`) and one diff engine (`diff.ts`). **Not built yet:** P10, P12, P13, P14 and the enquiry route.
+`src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run); **part 2, first half (T-042a): P5 chat turn and P6 chat history (`chat.ts`), P8 lock (`edits.ts`)**. The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. **T-042b added** P7 regenerate (`regenerate.ts`, with P5's chat changes running it), P9 edits and P11 undo (`edits.ts`) and one diff engine (`diff.ts`). **T-042c added** PC-7 in the generator (`src/core/generator/pins.ts`), P10 request-changes (`request-changes.ts`), P12 request-journey, P13 delete and P14 claim (`lifecycle.ts`), the enquiry route P17 (`enquiries.ts`) and the Nits K-4, K-7, K-9 and K-10. Every planner route of API v1.2.1 is built; WP-14 (Postgres), WP-20 (accounts) and WP-13 (the live model) are not.
 
 ## Kill switch (FLAG-1, API §2.10; review J-8)
 
@@ -58,3 +58,31 @@ A lock version copies its parent and changes only `locked` (the consult and the 
 - P9 runs `src/server/planner/user-edit.ts`, the same engine `evals/lib/edit.ts` re-exports, so P9 matches the harness by construction; a test runs E172–E175 and E189–E192 through both. The API checks movable keys and IN_THE_PAST first, refuses a USER_EDIT BLOCK on any option for all three kinds, and carries locks and earlier user edits over. ADD_ITEM puts items back from the latest AI version's option sets.
 - P11 copies the parent's working set (content not recomputed), re-runs the rules only for warnings, and writes cause UNDO with `undoable` false.
 - Every user version goes through `planDiff` (`diff.ts`), which reproduces the contract's E01 diff byte for byte.
+- T-042c: P11 may also undo a NOTICE_ONLY or COORDINATOR_FALLBACK version that P10 recomposed ("Undo returns to the plan"), and it restores the parent's own answers (`inputs_snapshot`). Edits read the request from the version they change, never from the session.
+
+## Compose with locked items (PC-7, contracts §7.3; T-042c)
+
+- `generateOptionSets({ locked })` takes the parent's locked items per parent option (`lockedOptions` in `request-changes.ts` builds them from the version, with the WARNs it showed). A lock follows its hospital to the new option; a locked hospital keeps an option (placed as a chosen hospital). A slot item is pinned (`fixed_by` LOCKED_BY_USER, its provider and dates kept, the slot OPEN with that one candidate); a pinned outbound flight moves the pre-op stay and the pickup with it, one level. A provider outside the slot's pool is unpinned and flagged NEEDS_COORDINATOR.
+- `runRulesWithPins` (shared by the generator and the pipeline's V5) runs AI_DRAFT, except that a BLOCK whose USER_EDIT outcome is a WARN the parent showed, on a rule a pinned item carries, stays that WARN. Any other BLOCK on a locked option throws `LockedItemBlockError` (P10: 409 EDIT_BLOCKED). E01 is unchanged without locks. The renderer marks pinned items `locked`.
+- The readings where §7.3 is silent are listed in `pins.ts` and API v1.2.1 §4 P10, for T-045.
+
+## Change answers (P10) (API v1.2.1 §4 P10; T-042c)
+
+- `changes` is a JSON merge patch on the version's `inputs_snapshot`. Recompute when only `timing.*`, `travellers.attendants`, `travellers.patient_age_band` or `budget.*` change: the generator rebuilds the version's own options (`layout`), rules in USER_EDIT, locks pinned; picks, slot candidates and removals kept; reason codes drop only; V16 plus C-19's full-tie rule. A USER_EDIT BLOCK is 409 EDIT_BLOCKED (`blocked_by`); a failed label check recomposes. REQUEST_CHANGE events, no model call.
+- Recompose: P1's `composeRun` (parent-aware) with the locks; the retrieval is read once before the stream and the generator probed with the locks (409 EDIT_BLOCKED before any slot, count or call); one daily plan and one generation slot; COMPOSE events; cause RECOMPOSE; the trace lists `locks_kept` and `locks_dropped`. A screen gives a NOTICE_ONLY version and counts no plan; the kill switch gives the coordinator hand-off version.
+- On E01 a later window ties every option's first appointment, so the recompute recomposes (the eval set already expects SHIFT_WINDOW to need a compose call).
+
+## Journey (P12), delete (P13), claim (P14) (API v1.2.1 §4; T-042c)
+
+- Accounts are WP-20's: `PlannerApiDeps.accounts` resolves the signed-in user (absent: every caller is anonymous; P12 and P14 answer 401). The caller is read once per request into an `AsyncLocalStorage`, so a claimed plan opens only with its owner's account; keys and the burst limit are scoped to the user when signed in.
+- P14: the account plus the cookie that made the plan; CLAIMED, `expires_at` null, a new C8 row linked to the user, audit PLAN_CLAIMED; no version, no `plan_messages` write.
+- P12: the owner of the claimed plan; verified hospitals of the plan's hub and procedure; C2, C3 per hospital, C7 for a caregiver at `consent_text_versions` (null: 403, fail closed); the journey, consents and audit in one store call; the plan becomes read-only (JOURNEY_REQUESTED). No money figure (C-12).
+- P13: one store call (`eraseSession`) deletes messages, versions with working sets, runs, the plan's keys and enquiries, the itinerary and the session; traces keep metrics only; `retrieved_ids` per **`erasure_drop_retrieved_ids` (review J-10, pending counsel FA-3, DM-17; default true: dropped)**; the C8 withdrawal and audit row appended. An active run ends with `error` PLAN_NOT_FOUND (`RunHandle.abort`); its late writes end quietly (an ID tombstone in the store). The key replays 204.
+
+## Enquiries (P17) (API v1.2.1 §4 P17; C-44; T-042c)
+
+- `POST /api/v1/plans/{plan_id}/enquiries`: an email address, a notice code from `CONTACT_NOTICES` that the current version carries, the C1 consent at `consent_text_versions.c1` (null until counsel's text: 403). One store call keeps the enquiry, its C1 record and the key. **No outbound email:** `PlannerApiDeps.enquiries` defaults to `createLogTransport()`, which keeps the enquiry ID, plan ID and notice code in memory and never the address.
+
+## Nits (T-042c)
+
+- K-4: an unknown body member is reported at its parent's path, never by name. K-7: `createPlannerApi` keeps a deep-frozen copy of its configuration. K-9: P13 and P16 take no body without a `Content-Type`. K-10: the seed's reference IDs clash with the fixtures on `visa_bd_v1`, `visa_ke_v1` and `visa_lk_v1` (`referenceClashes` in `scripts/seed/seed.ts`), so WP-14 loads one set per database.

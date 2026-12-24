@@ -54,7 +54,7 @@ app/
 │  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/
 │  ├─ llm/               provider-agnostic interface + record/replay transport (WP-10)
 │  ├─ server/planner/    the offline pipeline (WP-08) and the user-edit engine the API and the eval harness share (T-042b)
-│  ├─ server/api/        the planner API (WP-16: P1–P9, P11, P15, P16 so far; Web Request → Response, SSE; PlanStore + in-memory store)
+│  ├─ server/api/        the planner API (WP-16: P1–P17, all of API v1.2.1; Web Request → Response, SSE; PlanStore + in-memory store)
 │  ├─ app/  ui/          after packages are possible (WP-15, WP-17)
 │  └─ i18n/              en master; bn entries marked UNREVIEWED until native review
 ├─ db/migrations/        plain SQL (WP-11), run after WP-14
