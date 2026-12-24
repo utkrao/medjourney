@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.2.2 (API contract v1.2.2 on contracts v1.5.3; T-042 fix pass)', () => {
+describe('contracts/api-v1.2.3 (API contract v1.2.3 on contracts v1.5.4; T-042 fix pass 2)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.5', () => {
     for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'PlanVersionList.v1.json', 'PlanMessageList.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
@@ -63,6 +63,22 @@ describe('contracts/api-v1.2.2 (API contract v1.2.2 on contracts v1.5.3; T-042 f
     }
     const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
     assert.match(text, /`MJ-Contract: api-v1\.2\.2; contracts-v1\.5\.3`/, 'v1.2.2: §2.1 catches up with the adopted contracts');
+  });
+
+  test('v1.2.3 (QA T-046, C-48): §2.1 names the adopted versions; §2.8 CHAT lists the PLAN notice of a change block (R-3); §2.5 and P5 answer an emergency with a reused key (R-6); P10 keeps removed services out (R-7); P16 stops P5 and P7 (R-1)', () => {
+    const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
+    const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+    assert.ok(text.startsWith('# MedJourney API contract v1.2.3: planner first\n'));
+    assert.match(section('### 2.1 Transport', '### 2.2'), /`MJ-Contract: api-v1\.2\.3; contracts-v1\.5\.4` \(v1\.2\.3\)/);
+    const chat = section('| CHAT (P5) |', '| REGENERATE (P7) |');
+    assert.match(chat, /change blocks \(`plan_changed` → `option`\+ → `warning`\* → `notice`\(MISSING_DATA_…, PLAN\)\?\)/);
+    assert.match(chat, /Only a TURN notice \(a screen, the kill switch, `show_notice`, COORDINATOR_FALLBACK, NO_ALTERNATIVE, CHANGE_FAILED\) ends the reply/);
+    assert.match(section('### 2.5 Idempotency', '### 2.6'), /except an EMERGENCY chat turn \(P5\), which is never refused/);
+    assert.match(section('**P5 build rules', '### P6'), /a key that holds another request doesn't refuse an emergency \(no 422\)/);
+    assert.match(section('**P10 build rules', '### P11'), /\*\*v1\.2\.3 \(R-7, contracts v1\.5\.4 §7\.3, §7\.4\):\*\* the services the patient removed stay removed/);
+    assert.match(section('### P16', '### P17'), /\*\*v1\.2\.3 \(R-1\):\*\* P5 and P7 too/);
+    const log = section('### v1.2.3 changelog', '### v1.2.2 changelog');
+    for (const id of ['R-1', 'R-2', 'R-3', 'R-4', 'R-5', 'R-6', 'R-7']) assert.ok(log.includes(id), id);
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {

@@ -67,7 +67,7 @@ export type ApiConfig = {
  * T-047 adopted contracts v1.5.1; T-042c froze API contract v1.2.1; T-045 adopted contracts v1.5.2 (API §2.1 names it in the
  * next API version).
  */
-export const MJ_CONTRACT = 'api-v1.2.2; contracts-v1.5.4';
+export const MJ_CONTRACT = 'api-v1.2.3; contracts-v1.5.4';
 
 /** The contract's defaults. `c8_text_version`, `allowed_origins` and `pipeline.render.emergency_number` have none: ops sets them. */
 export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'allowed_origins'>> = Object.freeze({

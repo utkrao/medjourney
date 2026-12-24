@@ -1,4 +1,4 @@
-// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.2, manifest-checked by
+// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.3, manifest-checked by
 // `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5.1 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
@@ -9,7 +9,7 @@ import { createChecker, type Checker } from '../../../core/contracts/checker.ts'
 import { loadSchemas } from '../../../core/test-support/contracts.ts';
 import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 
-/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.2) in this repository (or in the pre-commit snapshot). */
+/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.3) in this repository (or in the pre-commit snapshot). */
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**
@@ -96,8 +96,9 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
 
 /**
  * API §2.8 CHAT order with T05-m1 (v1.1) and the v1.2 notes: `message`(USER) first (an EMERGENCY in a session with no
- * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; any other notice, and the one
- * `message`(ASSISTANT), end the turn: only the terminal event may follow. A screened turn has no model-phase event.
+ * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; a PLAN notice only at the end of a
+ * change block (v1.2.3, R-3); any other notice, and the one `message`(ASSISTANT), end the turn: only the terminal event
+ * may follow. A screened turn has no model-phase event.
  */
 export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
   const problems: string[] = [];
@@ -116,7 +117,9 @@ export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
       if (!(i === 1 && userFirst)) problems.push(`HEALTH_DETAIL_REMINDER at seq ${e.seq} is not right after message(USER)`);
       return;
     }
-    // A PLAN-scope notice belongs to a change block (a regenerate's MISSING_DATA_*); a TURN notice or the reply ends the turn.
+    // A PLAN-scope notice belongs to a change block (a regenerate's MISSING_DATA_*): it ends the block, right after its
+    // option or warning events (API v1.2.3 §2.8, R-3). A TURN notice or the reply ends the turn.
+    if (e.type === 'notice' && e.data['scope'] === 'PLAN' && !['option', 'warning'].includes(events[i - 1]?.type ?? '')) problems.push(`a PLAN notice at seq ${e.seq} is not at the end of a change block`);
     if ((e.type === 'notice' && e.data['scope'] !== 'PLAN') || (e.type === 'message' && e.data['role'] === 'ASSISTANT')) ended = true;
   });
   const done = events[events.length - 1];

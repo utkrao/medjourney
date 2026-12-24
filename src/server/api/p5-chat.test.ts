@@ -12,13 +12,16 @@ import { placeholderResolver } from '../../core/render/render.ts';
 import { screenMessage } from '../../core/safety/screen.ts';
 import { deps as validatorDeps } from '../../core/test-support/validator-deps.ts';
 import { checkModelText } from '../../core/validator/text-checks.ts';
+import { generateOptionSets } from '../../core/generator/generate.ts';
+import { clone } from '../../core/test-support/contracts.ts';
+import { referenceComposition } from '../planner/test-support/harness.ts';
 import { endTurn, refusal, toolCall } from '../../llm/test-support/recordings.ts';
 import type { Recording } from '../../llm/replay.ts';
 import { createMemoryStore } from './memory-store.ts';
 import type { PlanStore } from './store.ts';
-import { apiChecker, readApiContract, streamProblems } from './test-support/api-contracts.ts';
+import { apiChecker, chatOrderProblems, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 import { configWith } from './test-support/config.ts';
-import { apiHarness, compE01, cookieOf, E01_IDS, gate, ORIGIN, type HarnessOptions } from './test-support/harness.ts';
+import { apiHarness, compE01, cookieOf, csE01, E01_IDS, gate, ORIGIN, requestE01, type HarnessOptions } from './test-support/harness.ts';
 import { readEvents } from './test-support/sse.ts';
 import type { PlanEvent } from './types.ts';
 
@@ -326,6 +329,31 @@ describe('P5 EMERGENCY: never calls the model, never errors (H-2, H-3, K-2)', ()
     assert.deepEqual(rows.map((r) => `${r.turn_n}:${r.role}:${r.notice_code ?? r.screen_result}`), ['1:USER:EMERGENCY', '1:NOTICE:EMERGENCY']);
     assert.deepEqual([(await h.store.getRun(String(a[0]?.run_id)))?.state, await h.store.activeRun(PLAN)], ['DONE', null]);
     assert.equal(cookie.length > 0, true);
+  });
+});
+
+describe('review R-3 (T-046; API v1.2.3 §2.8 CHAT): a change block may end with its PLAN notice, and the reply follows', () => {
+  test('a step-free stay nobody has (NEED_UNMET): plan_changed → option → warning* → notice(MISSING_DATA_NO_ACCESSIBLE_STAY, PLAN) → FINISHED → message(ASSISTANT) → done', async () => {
+    const stays = clone(csE01);
+    for (const st of stays.stays) Object.assign(st.accessibility, { step_free: false, accessible_room: false });
+    const compose = referenceComposition(generateOptionSets({ request: clone(requestE01), candidateSet: clone(stays), optionSetsId: 'os_probe', priceVariant: 'A', config: configWith().pipeline.planner }).optionSets);
+    const h = apiHarness({ candidates: stays, countryConfig: stays, ids: E01_IDS, recordings: [{ route: 'compose', response: endTurn(compose) }, tool('request_plan_change', { change_type: 'ACCESSIBILITY', option_set_id: 'opt_A', slot: 'STAY_RECOVERY', constraints: [] }), reply('I looked for a step-free stay for you.')] });
+    const created = await h.create();
+    const cookie = cookieOf(created);
+    await readEvents(created.body);
+    const events = await chatEvents(await h.post(PATH, { base_version: 1, text: 'We need a step-free stay.' }, { cookie }));
+    const order = kinds(events).filter((k) => k !== 'warning' && k !== 'tool_status');
+    assert.deepEqual(order, ['message:USER', 'plan_changed', 'option', 'notice:MISSING_DATA_NO_ACCESSIBLE_STAY', 'message:ASSISTANT', 'done']);
+    const notice = events.find((e) => e.type === 'notice')?.data as { scope: string };
+    assert.equal(notice.scope, 'PLAN', 'part of the new version, so it does not end the reply');
+    assert.equal(done(events).result, 'VERSION_CREATED');
+    // The checker's side of the rule: a TURN notice ends the reply; a PLAN notice away from its change block is refused.
+    const asTurn = events.map((e) => (e.type === 'notice' ? { ...e, data: { ...e.data, scope: 'TURN' } } : e)) as StreamEvent[];
+    assert.match(chatOrderProblems(asTurn).join(), /message at seq \d+ follows the event that ended the turn/);
+    const user = events[0] as StreamEvent;
+    const plan = events.find((e) => e.type === 'notice') as StreamEvent;
+    const loose = [user, { ...plan, seq: 2 }, { ...(events.at(-2) as StreamEvent), seq: 3 }, { ...(events.at(-1) as StreamEvent), seq: 4 }];
+    assert.match(chatOrderProblems(loose).join(), /PLAN notice at seq 2 is not at the end of a change block/);
   });
 });
 

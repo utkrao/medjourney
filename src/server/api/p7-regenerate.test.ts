@@ -396,4 +396,16 @@ describe('review X-7 (T-045; Q27 decided in C-47; contracts v1.5.3): OUT_OF_SCOP
     assert.equal(rows.find((r) => r.role === 'NOTICE')?.notice_template_id, 'ntc_out_of_scope.v2');
     assert.notDeepEqual(apiChecker.check('PlanEvent.v1.json', { ...notice, data: { ...data, template_id: 'ntc_out_of_scope.v1' } }), [], 'the old template is refused');
   });
+
+  test('review R-5 (T-046; API v1.2.3): PlanEvent pins the text by pattern too: the v2 template with the old text, or any other text, is refused', async () => {
+    const { h, cookie } = await planned([{ route: 'chat', response: toolCall('show_notice', { code: 'OUT_OF_SCOPE' }) }]);
+    const list = await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'Can you book me a cricket match?' }, { cookie }));
+    const notice = list.find((e) => e.type === 'notice') as PlanEvent;
+    const data = notice.data as { text: string };
+    assert.deepEqual(apiChecker.check('PlanEvent.v1.json', notice), [], 'the v2 text passes');
+    const old = 'I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, our team can help.';
+    for (const text of [old, `${data.text} Our team can help.`, data.text.replace('when you request this journey', 'any time')]) {
+      assert.deepEqual(apiChecker.check('PlanEvent.v1.json', { ...notice, data: { ...data, text } }).map((e) => [e.path, e.keyword]), [['/data/text', 'pattern']], text);
+    }
+  });
 });

@@ -190,7 +190,7 @@ test('src/server: runtime imports stay in src/; tests may also use the gate and 
   const src = [
     "import { repoRoot } from '../../../scripts/lib/repo.ts';",
     "import { runEval } from '../../../evals/lib/execute.ts';",
-    "import x from '../../../contracts/api-v1.2.2/schemas/x.json' with { type: 'json' };",
+    "import x from '../../../contracts/api-v1.2.3/schemas/x.json' with { type: 'json' };",
   ].join('\n');
   const runtime = serverMessages(SERVER_RUNTIME, src);
   assert.equal(runtime.length, 3, runtime.join('\n'));
