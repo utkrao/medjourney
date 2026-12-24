@@ -412,7 +412,7 @@ describe('DM-1…DM-23 register', () => {
 
 describe('synthetic-data rule over the SQL', () => {
   test('no real names, phone or document numbers, or real hospital names in the migration files', () => {
-    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
+    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5.1/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
     const rules = compileRules(lexicon, loadHospitalTokens(repoRoot).tokens);
     const findings = files.flatMap((f) => read(f).split('\n').flatMap((line, i) => scanText(line, `${f}:${i + 1}`, rules)));
     assert.deepEqual(findings, []);

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PlanRequest.v1.json",
+  "$comment": "contracts v1.5.1 (T-047, 24 Dec 2026). Changelog: Sprint-1/planner/README.md section 0. Unchanged in v1.5.1.",
+  "title": "PlanRequest.v1 - normalised planner input",
+  "description": "Engine Spec v1 section 2, plus: travellers.languages (optional), date rules for timing modes, NONE exclusive in mobility, ID patterns. There are deliberately NO fields for names, contact details, passport data, documents or symptoms; additionalProperties is false everywhere so they cannot be added. Stored as plan_sessions.inputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["origin", "nationality", "procedure", "travellers", "timing", "language", "consent_c8"],
+  "properties": {
+    "origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["country"],
+      "properties": {
+        "country": {"$ref": "Common.v1.json#/$defs/iso2", "description": "Country of residence. Drives hub (D18), hold list (D19) and Wave-4 rules (D20)."},
+        "airport": {"$ref": "Common.v1.json#/$defs/iata"}
+      }
+    },
+    "nationality": {"$ref": "Common.v1.json#/$defs/iso2", "description": "Drives the visa route (D14, D15). Defaults to origin.country in the form."},
+    "procedure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {"$ref": "Common.v1.json#/$defs/procedure_code", "description": "treatments.code (e.g. ORTHO_TKR_UNI). When not_sure is true, the specialty code (e.g. ORTHO): the hospital plan stays TBD."},
+        "not_sure": {"type": "boolean"}
+      }
+    },
+    "travellers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attendants"],
+      "properties": {
+        "attendants": {"type": "integer", "minimum": 0, "maximum": 5, "description": "Companions besides the patient. More than 5 travellers in total goes to a coordinator (PRD-2 section 10.4)."},
+        "patient_age_band": {"enum": ["0-17", "18-39", "40-59", "60-74", "75+"]},
+        "mobility": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["WALKING_AID", "WHEELCHAIR", "STRETCHER_NEEDED", "NONE"]},
+          "if": {"contains": {"const": "NONE"}},
+          "then": {"maxItems": 1},
+          "description": "STRETCHER_NEEDED is screened out to a coordinator (STRETCHER_NEEDED notice). NONE cannot be combined with another value."
+        },
+        "languages": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 4,
+          "items": {"$ref": "Common.v1.json#/$defs/bcp47"},
+          "description": "Languages the travellers speak (BCP-47 primary tags). Defaults to [language]. Decides whether an interpreter is needed (D5). Added in v1.1."
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"enum": ["EXACT", "WINDOW", "FLEXIBLE"]},
+        "from": {"$ref": "Common.v1.json#/$defs/date"},
+        "to": {"$ref": "Common.v1.json#/$defs/date"}
+      },
+      "allOf": [
+        {"if": {"properties": {"mode": {"const": "WINDOW"}}}, "then": {"required": ["from", "to"]}},
+        {"if": {"properties": {"mode": {"const": "EXACT"}}}, "then": {"required": ["from"]}}
+      ],
+      "description": "EXACT: the patient's preferred first-appointment date in 'from' ('to' optional, equals 'from'). WINDOW: earliest and latest first appointment. FLEXIBLE: earliest feasible dates from the visa rule (D14). The normaliser rejects to < from."
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "max"],
+      "properties": {
+        "currency": {"$ref": "Common.v1.json#/$defs/currency"},
+        "max": {"type": "integer", "minimum": 0, "description": "MAJOR units as typed by the user (e.g. 9000 = US$9,000). The normaliser converts to minor units for D8. Kept as Engine Spec section 2 named it."}
+      }
+    },
+    "preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hub": {"$ref": "Common.v1.json#/$defs/hub_code"},
+        "hospital_ids": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"$ref": "Common.v1.json#/$defs/hospital_id"}},
+        "priority": {"enum": ["BALANCED", "EARLIEST", "LOWEST_COST", "ACCREDITATION"]},
+        "stay": {"type": "array", "uniqueItems": true, "items": {"enum": ["NEAR_HOSPITAL", "KITCHEN", "ACCESSIBLE", "VEGETARIAN_FRIENDLY", "HALAL_FRIENDLY"]}},
+        "package": {"enum": ["ESSENTIAL", "COMPLETE"]}
+      }
+    },
+    "language": {"$ref": "Common.v1.json#/$defs/language"},
+    "consent_c8": {"const": true}
+  }
+}

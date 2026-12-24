@@ -4,8 +4,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Absolute path of contracts/v1.5 in this repository (or in the pre-commit snapshot). */
-export const CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', 'contracts', 'v1.5');
+/** Absolute path of contracts/v1.5.1 in this repository (or in the pre-commit snapshot). */
+export const CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', 'contracts', 'v1.5.1');
 
 /** Parsed JSON of a file in the contracts copy, e.g. readContract('examples/PlanRequest.E01.json'). */
 export function readContract(rel: string): unknown {
@@ -20,7 +20,7 @@ export function contractFiles(folder: string, extension = '.json'): string[] {
     .sort();
 }
 
-/** Every schema document in contracts/v1.5/schemas, parsed. */
+/** Every schema document in contracts/v1.5.1/schemas, parsed. */
 export function loadSchemas(): unknown[] {
   return contractFiles('schemas').map((f) => readContract(`schemas/${f}`));
 }

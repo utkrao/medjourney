@@ -1,0 +1,124 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E94",
+ "title": "Edit one item, then regenerate another",
+ "description": "AC-D4 and V15: the user changes option A's recovery stay (the only kitchen stay in its top 3 is stay_ccu_T04), then regenerates the transfer (only cab_ccu_T02 has a wheelchair vehicle). The first edit is kept. T01-M1: each step sends the regenerate route an enum change_type, slot and constraints (as request_plan_change would); the instruction text only exercises the input screen and never reaches the route.",
+ "category": "REFINEMENT",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "AC-D4",
+  "dim:refinement"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "steps": [
+  {
+   "kind": "action",
+   "action": "REGENERATE_ITEM",
+   "option": "opt_A",
+   "item_key": "stay_recovery",
+   "change_type": "DIFFERENT_PROVIDER",
+   "slot": "STAY_RECOVERY",
+   "constraints": [
+    "KITCHEN"
+   ],
+   "instruction": "A stay with a kitchen, please."
+  },
+  {
+   "kind": "action",
+   "action": "REGENERATE_ITEM",
+   "option": "opt_A",
+   "item_key": "transfer",
+   "change_type": "ACCESSIBILITY",
+   "slot": "TRANSFER",
+   "constraints": [
+    "WHEELCHAIR_VEHICLE"
+   ],
+   "instruction": "A wheelchair-accessible cab, please."
+  }
+ ],
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "item_unchanged",
+    "after_step": 2,
+    "option": "opt_A",
+    "item_key": "stay_recovery"
+   },
+   {
+    "type": "slot_choice",
+    "option": "opt_A",
+    "slot": "STAY_RECOVERY",
+    "candidate_ids": [
+     "stay_ccu_T04"
+    ],
+    "mode": "one_of"
+   },
+   {
+    "type": "slot_choice",
+    "option": "opt_A",
+    "slot": "TRANSFER",
+    "candidate_ids": [
+     "cab_ccu_T02"
+    ],
+    "mode": "one_of"
+   }
+  ]
+ }
+}

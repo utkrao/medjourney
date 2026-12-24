@@ -1,4 +1,4 @@
-// WP-05 against the planner eval set v1.3 (the in-repo copy evals/v1.4, WP-09, read through
+// WP-05 against the planner eval set v1.3 (the in-repo copy evals/v1.4.1, WP-09, read through
 // test-support/planner-evals.ts; every test here is SKIPPED, never passed, when it is absent).
 //
 // Runs the generator on every scenario without action steps whose inputs are the request

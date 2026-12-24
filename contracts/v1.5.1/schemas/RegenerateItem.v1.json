@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RegenerateItem.v1.json",
+  "title": "RegenerateItem.v1 - structured output of the regenerate-one-item route",
+  "description": "Contracts v1.3 (T-019): shape unchanged. The explanation is stored for audit and not shown, like the compose explanation (C-18, C-20); the user sees code-rendered 'Why this?' lines for the new reason codes. Sent as output_config.format.schema on the regenerate route (prompts/regenerate-item.v1.txt). Same subset rules as PlanComposition.v1: self-contained, all properties required, additionalProperties false, no maxItems. Validator: candidate_id in the regenerated slot's top 3, reason codes eligible, slot not locked, text rules V6-V9 and V11, explanation length <= 400 and reason_codes <= 4 enforced in code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["option_set_id", "slot", "candidate_id", "reason_codes", "explanation"],
+  "properties": {
+    "option_set_id": {"type": "string", "pattern": "^opt_[A-Z]$"},
+    "slot": {"type": "string", "enum": ["STAY_PRE", "STAY_RECOVERY", "TRANSFER", "INTERPRETER", "CARE_PHYSIO", "CARE_NURSING", "EQUIPMENT"], "description": "HOSPITAL is never regenerated here; a hospital change is a new compose run."},
+    "candidate_id": {"type": "string", "pattern": "^[a-z][a-z0-9]*_[A-Za-z0-9_]+$"},
+    "reason_codes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "enum": ["ACCREDITED_VERIFIED", "NEAR_HOSPITAL", "IN_BUDGET", "ACCESSIBLE", "LANGUAGE_MATCH", "NONSTOP_FLIGHTS", "EARLIEST_AVAILABLE", "LOWEST_RANGE", "KITCHEN", "PATIENT_PREFERENCE", "ONLY_VERIFIED_OPTION"]}
+    },
+    "explanation": {"type": "string", "maxLength": 400, "description": "One or two sentences. Words and placeholders only. No digits."}
+  }
+}

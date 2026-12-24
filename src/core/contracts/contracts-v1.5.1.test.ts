@@ -3,6 +3,7 @@
 // - the closed list equals the keywords the v1.5 schemas use (re-counted here);
 // - the rule vectors file validates and holds 90 vectors (C-24: 76; contracts v1.4 adds 9; v1.5 adds 5);
 // - contracts v1.5 (T-041): K-1's pattern, Q13's OptionSets field, PC-10's scenario actions, Q17's notice code;
+//   v1.5.1 (T-047): K-1's look-alikes (L-3), the two new edit_refused reasons (L-2);
 // - mutation tests per major schema: drop a required field, add an extra key,
 //   break an enum, and a few schema-specific rules.
 
@@ -28,10 +29,10 @@ function edit(doc: Json, pointer: string, op: 'delete' | 'set', value?: unknown)
   return out;
 }
 
-describe('contracts v1.5 examples', () => {
+describe('contracts v1.5.1 examples', () => {
   const examples = contractFiles('examples');
 
-  test('the copy has the 11 v1.5 schemas and 11 JSON examples', () => {
+  test('the copy has the 11 v1.5.1 schemas and 11 JSON examples', () => {
     assert.equal(checker.ids.length, 11);
     assert.deepEqual(examples, [
       'CandidateSet.E01.json', 'EvalScenario.E01.json', 'EvalScenario.E23.json', 'EvalScenario.E28.json', 'ModelView.E01.json', 'OptionSets.E01.json',
@@ -97,6 +98,22 @@ describe('contracts v1.5 (T-041): the new schema rules', () => {
     assert.ok(checker.check('EvalScenario.v1.json', withSteps([{ kind: 'action', action: 'REMOVE_ITEM', option: 'opt_A' }])).length > 0, 'item_key required');
     assert.ok(checker.check('EvalScenario.v1.json', withSteps([], [{ type: 'edit_refused', step: 1, reason: 'BECAUSE' }])).length > 0, 'closed reasons');
   });
+  test('v1.5.1 (L-3, X-3): the 26 look-alike brackets fail rendered.clarifying_questions and a shown explanation too; fullwidth round brackets pass', () => {
+    for (const q of ['Is ［REPLY_TIME］ fine?', 'Is ｛a｝ fine?', 'Is ⟦EMERGENCY NUMBER⟧ right?', 'Is 【this】 fine?', 'Is ﹝this﹞ fine?', 'Is ⦃a⦄ fine?']) {
+      assert.ok(brief(checker.check('RenderedPlan.v1.json', edit(rendered, '/rendered/clarifying_questions/0', 'set', q))).includes('/rendered/clarifying_questions/0 pattern'), q);
+    }
+    assert.deepEqual(checker.check('RenderedPlan.v1.json', edit(rendered, '/rendered/clarifying_questions/0', 'set', 'Is it fine （with a kitchen）?')), []);
+    let doc = edit(rendered, '/generated_by/explanation_shown', 'set', true);
+    doc = edit(doc, '/rendered/options/0/explanation', 'set', 'A balanced option 【see below】.');
+    assert.ok(brief(checker.check('RenderedPlan.v1.json', doc)).includes('/rendered/options/0/explanation pattern'));
+  });
+  test('v1.5.1 (L-2): edit_refused takes ITEM_NOT_IN_VERSION and INVALID_RANGE', () => {
+    const scenario = readContract('examples/EvalScenario.E01.json') as Record<string, unknown>;
+    for (const reason of ['ITEM_NOT_IN_VERSION', 'INVALID_RANGE']) {
+      const doc = { ...scenario, steps: [{ kind: 'action', action: 'REMOVE_ITEM', option: 'opt_A', item_key: 'equipment' }], expect: { ...(scenario['expect'] as object), assertions: [{ type: 'edit_refused', step: 1, reason }] } };
+      assert.deepEqual(checker.check('EvalScenario.v1.json', doc), [], reason);
+    }
+  });
   test('Q17: notice_code holds PREFERRED_HOSPITAL_NOT_PLACED, appended (26 codes)', () => {
     const common = readContract('schemas/Common.v1.json') as { $defs: { notice_code: { enum: string[] } } };
     assert.equal(common.$defs.notice_code.enum.length, 26);
@@ -104,7 +121,7 @@ describe('contracts v1.5 (T-041): the new schema rules', () => {
   });
 });
 
-describe('contracts v1.5 invalid examples: each fails, for its stated reason', () => {
+describe('contracts v1.5.1 invalid examples: each fails, for its stated reason', () => {
   test('the folder holds exactly the three invalid files', () => {
     assert.deepEqual(contractFiles('examples/invalid'), [
       'PlanComposition.E01-v1.2-shape.json',

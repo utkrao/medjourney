@@ -1,4 +1,4 @@
-// Every vector in contracts/v1.5/safety/screen-test-vectors.json (screen-1.4.0),
+// Every vector in contracts/v1.5.1/safety/screen-test-vectors.json (screen-1.4.0),
 // against lexicon 0.3.0 (WP-06 acceptance). Classes:
 // - input_routing: the first screen that fires (EMERGENCY > CLINICAL_QUESTION >
 //   GUARANTEE_REQUEST > OTHER_PERSON_DATA_REQUEST > HEALTH_DETAIL_REMINDER), or NONE;

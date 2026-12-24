@@ -1,0 +1,10 @@
+{
+  "origin": {"country": "BD", "airport": "DAC"},
+  "nationality": "BD",
+  "procedure": {"code": "ORTHO_TKR_UNI"},
+  "travellers": {"attendants": 1, "patient_age_band": "60-74", "mobility": ["NONE"], "languages": ["bn"]},
+  "timing": {"mode": "WINDOW", "from": "2027-07-01", "to": "2027-08-31"},
+  "preferences": {"package": "ESSENTIAL"},
+  "language": "en",
+  "consent_c8": true
+}

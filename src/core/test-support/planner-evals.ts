@@ -2,9 +2,9 @@
 // tests that check code against its scenarios (generator, rules, cost, validator mocks,
 // pipeline sweep). Test code may do I/O.
 //
-// The eval set is the in-repo frozen copy `evals/v1.4/` (WP-09; MANIFEST.json, checked
+// The eval set is the in-repo frozen copy `evals/v1.4.1/` (WP-09; MANIFEST.json, checked
 // against Sprint-1/planner/evals by `node scripts/check-manifest.ts --evals`). It is found
-// by walking up from this file to the first folder that holds `evals/v1.4/MANIFEST.json`.
+// by walking up from this file to the first folder that holds `evals/v1.4.1/MANIFEST.json`.
 // The walk stops at the repository root (the first folder with a package.json), so no
 // test reads an eval file outside `app/`: from a worktree or the pre-commit snapshot it
 // finds that tree's own copy. If the copy is missing the tests are SKIPPED with a reason,
@@ -13,7 +13,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const EVALS_REL = join('evals', 'v1.4');
+const EVALS_REL = join('evals', 'v1.4.1');
 
 const isFile = (p: string): boolean => {
   try {
@@ -35,7 +35,7 @@ export function findEvalsDir(start: string): string | null {
   }
 }
 
-/** Absolute path of evals/v1.4 in this repository (or snapshot), or null when the copy is missing. */
+/** Absolute path of evals/v1.4.1 in this repository (or snapshot), or null when the copy is missing. */
 export const EVALS_DIR: string | null = findEvalsDir(import.meta.dirname);
 
 /** Parsed JSON of a file in the eval set, e.g. readEval('scenarios/E106.json'). Throws if the copy was not found. */

@@ -1,0 +1,96 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E185",
+ "title": "Nigerian national travelling alone: the default companion limit is still disclosed",
+ "description": "Eval set v1.3 (T-032a; contracts v1.4 §6.4, A-4, C-22). As E55 with no attendant. visa_ng_v1 has no attendant limit, so the default limit 2 [VERIFY] is applied, and C-22 says VISA_ATTENDANT_LIMIT is mandatory whenever the default is applied, whether or not it binds: also with 0 companions. D15 passes (0 requested, 0 planned). Pins T-022's reading that QA accepted (T-029 §4).",
+ "category": "VISA_COUNTRY",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:NG",
+  "D15",
+  "dim:paper_visa"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "NG",
+   "airport": "LOS"
+  },
+  "nationality": "NG",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 0,
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-09-30"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ng.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "visa_route",
+    "equals": "PAPER_MEDICAL"
+   },
+   {
+    "type": "attendants_planned",
+    "equals": 0
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D15",
+    "outcome": "PASS"
+   },
+   {
+    "type": "assumption_present",
+    "code": "VISA_ATTENDANT_LIMIT",
+    "present": true
+   },
+   {
+    "type": "warning_present",
+    "code": "ATTENDANT_LIMIT_EXCEEDED",
+    "present": false
+   }
+  ]
+ }
+}

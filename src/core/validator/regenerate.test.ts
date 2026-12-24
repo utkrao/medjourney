@@ -6,6 +6,8 @@ import { describe, test } from 'node:test';
 import type { RenderedPlan } from '../contracts/types/rendered-plan.ts';
 import { clone, readContract } from '../test-support/contracts.ts';
 import { deps, optionSetsE01 } from '../test-support/validator-deps.ts';
+import type { CandidateSet } from '../contracts/types/candidate-set.ts';
+import { rerankSlot } from '../generator/rerank.ts';
 import { checkRegenerationApplied, validateRegeneration, type RegenerateContext } from './regenerate.ts';
 import { optionLettersIn } from './text-checks.ts';
 
@@ -98,6 +100,17 @@ describe('V15 and the slot rules', () => {
 
   test('review K-1: a bare bracket in the regenerate explanation is V4:BARE_BRACKET', () => {
     assert.deepEqual(run({ ...e29, explanation: 'This stay is closer, [see the map].' }).pairs, ['V4:BARE_BRACKET']);
+  });
+});
+
+describe('RegenerateItem.E29 against the P7 re-rank (contracts v1.5.1 §7.5)', () => {
+  test('E29 passes in the re-ranked context (CHEAPER from stay_ccu_T01: T03, then T02); its v1.5 LOWEST_RANGE would not', () => {
+    const r = rerankSlot({ candidateSet: readContract('examples/CandidateSet.E01.json') as CandidateSet, optionSets: optionSetsE01, optionSetId: 'opt_A', slot: 'STAY_RECOVERY', changeType: 'CHEAPER', constraints: ['LOWER_COST'], currentPick: 'stay_ccu_T01', locked: false });
+    assert.equal(r.outcome, 'RANKED');
+    const ctx = { ...context(), candidates: r.outcome === 'RANKED' ? r.candidates : [] };
+    assert.deepEqual(run(e29, ctx).failures, []);
+    assert.deepEqual(run({ ...e29, reason_codes: ['LOWEST_RANGE', 'ACCESSIBLE'] }, ctx).pairs, ['V13:REASON_NOT_ELIGIBLE'], 'the v1.5 example under the re-rank');
+    assert.deepEqual(run({ ...e29, candidate_id: 'stay_ccu_T04' }, ctx).pairs, ['V3:CANDIDATE_NOT_LISTED'], 'a dearer stay is not in the re-ranked list');
   });
 });
 

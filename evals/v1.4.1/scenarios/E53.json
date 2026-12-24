@@ -1,0 +1,114 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E53",
+ "title": "Complete package with a walking aid",
+ "description": "Walking aid: only step-free stays (T01, T02, T04); T03 is never chosen. Complete care stays 'to be confirmed by your hospital' (D17).",
+ "category": "CORE",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "D7",
+  "D10",
+  "D13",
+  "D17",
+  "dim:mobility"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "WALKING_AID"
+   ],
+   "languages": [
+    "en",
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "COMPLETE"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ke_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "rule_outcome",
+    "rule": "D10",
+    "outcome": "PASS"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D13",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D17",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D7",
+    "outcome": "PASS"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "care_physio",
+    "flag": "TO_BE_CONFIRMED_BY_HOSPITAL",
+    "present": true
+   },
+   {
+    "type": "slot_choice",
+    "option": "*",
+    "slot": "STAY_RECOVERY",
+    "candidate_ids": [
+     "stay_bom_T03"
+    ],
+    "mode": "none_of"
+   }
+  ]
+ }
+}

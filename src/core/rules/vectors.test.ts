@@ -1,4 +1,4 @@
-// WP-03 definition of done: every vector in contracts/v1.5/rules/rule-test-vectors.json
+// WP-03 definition of done: every vector in contracts/v1.5.1/rules/rule-test-vectors.json
 // passes, one test per vector, named by its ID. The vectors are read from the frozen
 // contracts copy through WP-02's loader, never re-typed here (C-24: 76 vectors; contracts v1.4: 85; v1.5: 90).
 

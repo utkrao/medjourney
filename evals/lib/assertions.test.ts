@@ -20,8 +20,9 @@ const scenario = (id: string) => set.read(`scenarios/${id}.json`) as EvalScenari
 const run = (id: string) => executeRun(scenario(id), set, ctx, scenario(id).request.language, 0);
 const [E105, E172, E19, E23] = await Promise.all([run('E105'), run('E172'), run('E19'), run('E23')]);
 const check = (a: Record<string, unknown>, r: RunRecord) => checkAssertion(a as EvalScenarioAssertion, 0, r, null);
-/** Eval set v1.3: 484 (v1.2) + E184's 6 passing (its 7th is the reason-code model choice) + E185's 5 = 495. Eval set v1.4: + E184's Q17 notice text (rendered_text_includes) = 496; E186-E192 are mock or user-edit runs, not REFERENCE. */
-const TALLY_PASS = 496;
+/** Eval set v1.3: 484 (v1.2) + E184's 6 passing (its 7th is the reason-code model choice) + E185's 5 = 495. Eval set v1.4: + E184's Q17 notice text (rendered_text_includes) = 496; E186-E192 are mock or user-edit runs, not REFERENCE.
+ * Eval set v1.4.1: + E193's 6 (L-5: option count, three hospitals, no PATIENT_CHOICE, the notice text) = 502. */
+const TALLY_PASS = 502;
 
 describe('edit_refused (eval set v1.4, PC-10)', () => {
   test('passes only when the step was refused with that reason and made no version', () => {
@@ -55,7 +56,7 @@ describe('LIVE proxy: eval-set assertions on the reference plans', () => {
     assert.equal(tally.fail.length, 2, tally.fail.join('\n'));
     assert.match(tally.fail[0] as string, /^E07 #0 .*PATIENT_PREFERENCE not among/);
     assert.match(tally.fail[1] as string, /^E184 #6 .*PATIENT_PREFERENCE not among/);
-    assert.equal(tally.pass, TALLY_PASS, 'eval set v1.4 is frozen: the count moves only with a new eval set');
+    assert.equal(tally.pass, TALLY_PASS, 'eval set v1.4.1 is frozen: the count moves only with a new eval set');
     console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 2 fail (E07 #0, E184 #6: the model's reason code), ${tally.skip} skip (chat or action steps)`);
   });
 });

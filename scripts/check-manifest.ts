@@ -1,14 +1,14 @@
 // Frozen-copy manifest check (WP-02; WP-09 adds the eval set). Network-free. Rules live in
 // scripts/lib/manifest.ts.
 //
-//   node scripts/check-manifest.ts          check contracts/v1.5 against MANIFEST.json (always)
+//   node scripts/check-manifest.ts          check contracts/v1.5.1 against MANIFEST.json (always)
 //                                           and against Sprint-1/planner (when found by walking
 //                                           up from the repo root; warns and skips otherwise)
 //   node scripts/check-manifest.ts --copy   one-time copy from Sprint-1/planner into a NEW
 //                                           contracts/<version>/ folder, and write its manifest.
 //                                           Refuses if that folder already has a manifest: a
 //                                           frozen copy is never refreshed in place.
-//   --evals (with or without --copy)        the same for the eval set: evals/v1.4 against
+//   --evals (with or without --copy)        the same for the eval set: evals/v1.4.1 against
 //                                           Sprint-1/planner/evals (scenarios, fixtures)
 //   --api (with or without --copy)          the same for the API contract: contracts/api-v1.2
 //                                           against Sprint-2/api (schemas, examples, contract)

@@ -22,18 +22,18 @@ function capture(t: TestContext): string[] {
   return lines;
 }
 
-describe('the in-repo copy evals/v1.4', () => {
-  test('its manifest lists all 292 files of eval set v1.4 (207 scenarios, 41 fixtures, 41 mocks, 3 root files: H-8), with the eval-set version', () => {
+describe('the in-repo copy evals/v1.4.1', () => {
+  test('its manifest lists all 293 files of eval set v1.4.1 (208 scenarios, 41 fixtures, 41 mocks, 3 root files: H-8), with the eval-set version', () => {
     const set = openEvalSet();
     assert.equal(set.manifest.evalset_version, EVALSET_VERSION);
     assert.equal(set.manifest.source, 'Sprint-1/planner/evals');
     assert.deepEqual(set.manifest.folders, ['scenarios', 'fixtures']);
     const paths = set.manifest.files.map((f) => f.path);
-    assert.equal(paths.length, 292);
-    assert.equal(paths.filter((p) => p.startsWith('scenarios/')).length, 207);
+    assert.equal(paths.length, 293);
+    assert.equal(paths.filter((p) => p.startsWith('scenarios/')).length, 208);
     assert.equal(paths.filter((p) => p.startsWith('fixtures/mock/')).length, 41);
     assert.deepEqual(paths.filter((p) => !p.includes('/')), ['README.md', 'coverage.md', 'human-rubric.md']);
-    assert.equal(set.scenarioFiles().length, 207);
+    assert.equal(set.scenarioFiles().length, 208);
   });
 
   test('every fixture a scenario names is in the manifest', () => {
@@ -105,9 +105,9 @@ describe('manifest and drift check for the eval set (scripts/check-manifest.ts -
     const { app } = makeTree('fresh');
     assert.notEqual(findSourceRoot(app, EVALS_SPEC), null);
     assert.equal(copy(app, EVALS_SPEC), 0);
-    assert.deepEqual([...readContractFiles(join(app, 'evals/v1.4'), EVALS_SPEC).keys()].sort(), ['README.md', 'fixtures/cs_a.json', 'fixtures/mock/pc_a.json', 'scenarios/E01.json']);
+    assert.deepEqual([...readContractFiles(join(app, 'evals/v1.4.1'), EVALS_SPEC).keys()].sort(), ['README.md', 'fixtures/cs_a.json', 'fixtures/mock/pc_a.json', 'scenarios/E01.json']);
     assert.equal(check(app, EVALS_SPEC), 0);
-    assert.ok(out.some((l) => l.includes('eval-set manifest: evals/v1.4 matches MANIFEST.json and Sprint-1/planner/evals')), out.join('\n'));
+    assert.ok(out.some((l) => l.includes('eval-set manifest: evals/v1.4.1 matches MANIFEST.json and Sprint-1/planner/evals')), out.join('\n'));
     assert.equal(copy(app, EVALS_SPEC), 1);
   });
 
@@ -115,10 +115,10 @@ describe('manifest and drift check for the eval set (scripts/check-manifest.ts -
     const out = capture(t);
     const { app, evals } = makeTree('drift');
     assert.equal(copy(app, EVALS_SPEC), 0);
-    writeFileSync(join(app, 'evals/v1.4/scenarios/E01.json'), '{"id":"E02"}\n');
+    writeFileSync(join(app, 'evals/v1.4.1/scenarios/E01.json'), '{"id":"E02"}\n');
     assert.equal(check(app, EVALS_SPEC), 1);
     assert.ok(out.some((l) => l.startsWith('BLOCKED: scenarios/E01.json: copy differs from MANIFEST.json')));
-    writeFileSync(join(app, 'evals/v1.4/scenarios/E01.json'), '{"id":"E01"}\n');
+    writeFileSync(join(app, 'evals/v1.4.1/scenarios/E01.json'), '{"id":"E01"}\n');
     assert.equal(check(app, EVALS_SPEC), 0);
     writeFileSync(join(evals, 'README.md'), '# eval README, edited\n');
     assert.equal(check(app, EVALS_SPEC), 1, 'review H-8: an edit to the eval README is drift now');

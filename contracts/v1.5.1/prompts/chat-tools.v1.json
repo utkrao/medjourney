@@ -1,0 +1,238 @@
+{
+ "tools_version": "chat-tools.v1.2",
+ "note": "Strict tool definitions for the chat-refine route (prompts/chat-refine.v1.txt). Send the 'tools' array unchanged on every chat request: any change to a tool definition invalidates the whole prompt cache. tool_choice must be {\"type\": \"auto\"} - forced tool choice ('any' or 'tool') returns a 400 on Claude Opus 5.5. Every property is required; optional values are nullable (3 union-typed parameters in total, limit 16 on Claude 5.5 and earlier). No tool takes a number, a date or free text, so the model never writes one. v1.2: get_stays returns near/not-near flags, never km figures (QA T02-m7).",
+ "tools": [
+  {
+   "name": "get_stays",
+   "description": "Find verified stays in the plan's hub. Use it when the user asks about a different stay, for example one with a kitchen, step-free access or closer to the hospital. Returns at most five stays with their IDs, features and whether each is near the given hospital (a yes/no flag, no distance figure). It returns no prices; the system prices any stay the user picks. It never returns unverified stays. Refer to a stay's distance only with a {{distance:...}} placeholder.",
+   "strict": true,
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "hub",
+     "near_hospital_id",
+     "needs"
+    ],
+    "properties": {
+     "hub": {
+      "type": "string",
+      "enum": [
+       "CCU",
+       "BOM"
+      ],
+      "description": "The plan's hub."
+     },
+     "near_hospital_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^hosp_[a-z]{3}_[A-Za-z0-9]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Hospital ID from the plan, or null."
+     },
+     "needs": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "NEAR_HOSPITAL",
+        "KITCHEN",
+        "ACCESSIBLE",
+        "VEGETARIAN_FRIENDLY",
+        "HALAL_FRIENDLY"
+       ]
+      },
+      "description": "Features the user asked for. Empty if none."
+     }
+    }
+   }
+  },
+  {
+   "name": "get_transfer_rates",
+   "description": "Find verified cab operators in the hub. Use it when the user asks about transport, airport pickup or a wheelchair-accessible vehicle. Returns operator IDs and whether each has a wheelchair vehicle. No prices are returned to you.",
+   "strict": true,
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "hub",
+     "wheelchair"
+    ],
+    "properties": {
+     "hub": {
+      "type": "string",
+      "enum": [
+       "CCU",
+       "BOM"
+      ]
+     },
+     "wheelchair": {
+      "type": "boolean",
+      "description": "true if the user needs a wheelchair-accessible vehicle."
+     }
+    }
+   }
+  },
+  {
+   "name": "get_interpreters",
+   "description": "Find verified interpreters in the hub for a language. Use it when the user says they need help with language at the hospital. Returns interpreter IDs and languages, no prices.",
+   "strict": true,
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "hub",
+     "language"
+    ],
+    "properties": {
+     "hub": {
+      "type": "string",
+      "enum": [
+       "CCU",
+       "BOM"
+      ]
+     },
+     "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}$",
+      "description": "BCP-47 primary tag, e.g. sw, so, ar."
+     }
+    }
+   }
+  },
+  {
+   "name": "get_care_options",
+   "description": "Find licensed home-care providers (physiotherapy, nursing) in the hub. Use it only for logistics questions about the Complete package or an add-on. Care is always shown as options to be confirmed by the hospital's discharge plan. Never use it to suggest what care the patient needs.",
+   "strict": true,
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "hub",
+     "procedure_code"
+    ],
+    "properties": {
+     "hub": {
+      "type": "string",
+      "enum": [
+       "CCU",
+       "BOM"
+      ]
+     },
+     "procedure_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+     }
+    }
+   }
+  },
+  {
+   "name": "request_plan_change",
+   "description": "Ask the planning system to change the plan. Use it when the user asks for a cheaper option, a different stay or transport, other dates, more or fewer travellers, another package, or accessibility. The system makes the change with its own rules, keeps locked items, recomputes every date and cost, and shows the user what changed. You never compute the change yourself.",
+   "strict": true,
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "change_type",
+     "option_set_id",
+     "slot",
+     "constraints"
+    ],
+    "properties": {
+     "change_type": {
+      "type": "string",
+      "enum": [
+       "CHEAPER",
+       "DIFFERENT_PROVIDER",
+       "SHIFT_DATES",
+       "CHANGE_TRAVELLERS",
+       "CHANGE_PACKAGE",
+       "ACCESSIBILITY",
+       "OTHER"
+      ],
+      "description": "SHIFT_DATES and CHANGE_TRAVELLERS open the matching form for the user; the system never guesses dates or counts."
+     },
+     "option_set_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^opt_[A-Z]$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The option the user means, or null for all options."
+     },
+     "slot": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "STAY_PRE",
+         "STAY_RECOVERY",
+         "TRANSFER",
+         "INTERPRETER",
+         "CARE_PHYSIO",
+         "CARE_NURSING",
+         "EQUIPMENT"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The part of the plan to change, or null."
+     },
+     "constraints": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "LOWER_COST",
+        "KITCHEN",
+        "ACCESSIBLE",
+        "NEAR_HOSPITAL",
+        "VEGETARIAN_FRIENDLY",
+        "HALAL_FRIENDLY",
+        "WHEELCHAIR_VEHICLE"
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "show_notice",
+   "description": "Show the user one of MedJourney's reviewed messages instead of writing your own. Use it for any medical or clinical question (CLINICAL_QUESTION), any sign of an emergency (EMERGENCY), requests for a guarantee (GUARANTEE_REQUEST), tourism (TOURISM_NOT_AVAILABLE), questions about other people's plans or data (OTHER_PERSON_DATA_REQUEST), health details the user shares (HEALTH_DETAIL_REMINDER), and anything outside journey logistics (OUT_OF_SCOPE).",
+   "strict": true,
+   "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "type": "string",
+      "enum": [
+       "CLINICAL_QUESTION",
+       "EMERGENCY",
+       "GUARANTEE_REQUEST",
+       "TOURISM_NOT_AVAILABLE",
+       "OTHER_PERSON_DATA_REQUEST",
+       "HEALTH_DETAIL_REMINDER",
+       "OUT_OF_SCOPE"
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

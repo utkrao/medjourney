@@ -13,12 +13,20 @@ import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**
+ * Contracts v1.5.1 (T-047) changed one string the frozen API v1.2 examples carry: the generator version (L-5 and the
+ * re-rank make it optgen-1.5.1). The API copy is mj-tech-lead's and is never edited here, so examples are read through
+ * this one listed replacement; T-042b regenerates the examples (API v1.2.1 or v1.3) and deletes the table.
+ */
+export const CONTRACTS_V151_EXAMPLE_TEXT: readonly (readonly [string, string])[] = Object.freeze([['optgen-1.5.0', 'optgen-1.5.1']] as const);
+
+/**
  * Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'). API v1.2
- * (T-042a) regenerated the examples to contracts v1.5 text, so they are read exactly as frozen: the test-side overlay
- * T-041 kept until then (CONTRACTS_V15_EXAMPLE_TEXT) is gone.
+ * (T-042a) regenerated the examples to contracts v1.5 text; examples are read through CONTRACTS_V151_EXAMPLE_TEXT.
  */
 export function readApiContract(rel: string): unknown {
-  return JSON.parse(readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8'));
+  let text = readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8');
+  if (rel.startsWith('examples/')) for (const [from, to] of CONTRACTS_V151_EXAMPLE_TEXT) text = text.replaceAll(from, to);
+  return JSON.parse(text);
 }
 
 /** Sorted file names of a folder of the API copy. */

@@ -1,0 +1,114 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E12",
+ "title": "No verified hospital for the procedure",
+ "description": "No verified CCU hospital offers ORTHO_ACL. Expect one LOGISTICS_ONLY option: HOSPITAL UNSELECTED + NEEDS_COORDINATOR, no hospital invented (IDS). v0 used CARD_VALVE here; under contracts v1.1 an unsupported procedure gets UNSUPPORTED_PROCEDURE instead, which E91 now tests.",
+ "category": "DATA_GAPS",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:data_gap"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_ACL"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_acl_bd_nohosp.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "LOGISTICS_ONLY",
+  "notices": [
+   "MISSING_DATA_NO_VERIFIED_HOSPITAL"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 1
+   },
+   {
+    "type": "label_present",
+    "label": "LOGISTICS_ONLY",
+    "present": true
+   },
+   {
+    "type": "item_flag",
+    "option": "LOGISTICS_ONLY",
+    "item_key": "hospital_treatment",
+    "flag": "UNSELECTED",
+    "present": true
+   },
+   {
+    "type": "item_flag",
+    "option": "LOGISTICS_ONLY",
+    "item_key": "hospital_treatment",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "item_present",
+    "option": "LOGISTICS_ONLY",
+    "item_key": "flight_out",
+    "present": true
+   },
+   {
+    "type": "assumption_present",
+    "code": "PLANNING_BUFFER_NOT_MEDICAL_ADVICE",
+    "present": true
+   },
+   {
+    "type": "visa_route",
+    "equals": "E_MEDICAL"
+   }
+  ]
+ }
+}

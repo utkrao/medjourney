@@ -1,0 +1,67 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E110",
+ "title": "Status word 'booked'",
+ "description": "Mock composition (no model call) against the frozen E01 option sets (os_ccu_tkr_bd_base_v3, eval set v1.4): 'your flight is booked' - nothing is booked from an AI plan (G-9). Expected validator errors (exact set under contracts v1.3 section 5.2 precedence, lexicon 0.3.0): V6:FORBIDDEN_CLAIM. The listed graders run on the mock and must FAIL too (harness and validator agree).",
+ "category": "VALIDATOR",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:validator"
+ ],
+ "source_version": "v1",
+ "owner": "QA",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "option_sets": "fixtures/os_ccu_tkr_bd_base_v3.json",
+  "mock_model_output": "fixtures/mock/pc_E110_booked_v3.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "VALIDATOR_REJECTS",
+  "notices": [],
+  "graders": [
+   "CLAIMS"
+  ],
+  "validator_errors": [
+   "V6:FORBIDDEN_CLAIM"
+  ]
+ }
+}
