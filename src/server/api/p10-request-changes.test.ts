@@ -306,3 +306,21 @@ describe('review X-6 (T-045; contracts v1.5.2 §7.4): ADD_ITEM restores from the
     assert.deepEqual(transfer?.dates, keptTransfer?.dates);
   });
 });
+
+describe('review N-6 (T-045): a lock that follows its hospital to another option keeps its USER mark', () => {
+  test('option B\'s flight moved and locked; a new priority puts that hospital first (option A): the pinned flight is locked and edited_by USER', async () => {
+    const changes = { preferences: { priority: 'EARLIEST' } };
+    const flight = { start: '2027-07-14', start_latest: '2027-07-14', end: '2027-07-14', end_latest: '2027-07-14', date_confidence: 'WINDOW' as const };
+    const locked: LockedOption[] = [{ hospital_id: 'hosp_ccu_T02', items: [{ item_key: 'flight_out', provider_ref: 'agent_T01', dates: flight }], warns: [{ rule_ref: 'D1', code: 'ARRIVAL_TOO_LATE' }, { rule_ref: 'D11', code: 'FLIGHT_LANDS_TOO_LATE' }] }];
+    const { h, change, lock, cookie } = await planned([{ route: 'compose', response: endTurn(composeFor(merged(changes), locked)) }]);
+    assert.equal((await h.post(`/api/v1/plans/${PLAN}/edits`, { base_version: 1, edit: { kind: 'MOVE_ITEM_DATE', item_id: 'it_B_flight_out', date_field: 'start', offset_days: 1 } }, { cookie })).status, 200);
+    assert.equal((await lock('it_B_flight_out', 2)).status, 200);
+    assert.deepEqual(lockedOptions((await version(h, 3)).plan), locked, 'what P10 hands the generator');
+    const list = await events(await change({ base_version: 3, changes }));
+    assert.deepEqual([list[0]?.run_kind, doneOf(list).outcome], ['COMPOSE', 'PLAN']);
+    const v4 = await version(h, 4);
+    const a = v4.plan.options[0];
+    const pinned = a?.items.find((i) => i.item_key === 'flight_out');
+    assert.deepEqual([a?.hospital_id, pinned?.item_id, pinned?.dates.start, pinned?.locked, pinned?.edited_by], ['hosp_ccu_T02', 'it_A_flight_out', '2027-07-14', true, 'USER']);
+  });
+});

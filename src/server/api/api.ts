@@ -471,10 +471,12 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
     let diff: PlanDiff | null = null;
     if (parent !== null) {
       Object.assign(plan, { version: parent.n + 1, parent_version: parent.n });
-      // A locked item the run kept (PC-7) keeps the user's mark too.
+      // A locked item the run kept (PC-7) keeps the user's mark too. Review N-6: a lock follows its hospital (PC-7
+      // reading 1), whose option letter may change, so the parent item is found by hospital and item key.
       for (const o of plan.options) for (const it of o.items) {
-        const was = parent.plan.options.find((x) => x.option_id === o.option_id)?.items.find((x) => x.item_id === it.item_id);
-        if (it.locked && was?.edited_by === 'USER' && was.provider_ref === it.provider_ref) it.edited_by = 'USER';
+        if (!it.locked) continue;
+        const was = parent.plan.options.find((x) => x.hospital_id === o.hospital_id)?.items.find((x) => x.item_key === it.item_key && x.locked);
+        if (was?.edited_by === 'USER' && was.provider_ref === it.provider_ref) it.edited_by = 'USER';
       }
       diff = planDiff({ parent: parent.plan, child: plan, cause: p.cause ?? { action: 'RECOMPOSE', via: 'UI' }, created_at: plan.created_at, undoable: true });
     }
