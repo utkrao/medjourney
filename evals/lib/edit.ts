@@ -127,7 +127,7 @@ export function moveItemDate(p: {
   request: PlanRequest;
   config: PipelineConfig;
   clock: string;
-}): EditResult {
+}): ItemEditResult {
   const { step } = p;
   if (step.action !== 'MOVE_ITEM_DATE') throw new EvalHarnessError(`not a MOVE_ITEM_DATE step: ${step.action}`);
   const field = step.date_field;
@@ -138,7 +138,8 @@ export function moveItemDate(p: {
   const i = optionIndex(os, step.option);
   const option = os.option_sets[i] as OptionSets['option_sets'][number];
   const target = option.items.filter((it) => it.item_key === step.item_key).sort((a, b) => (a.item_id < b.item_id ? -1 : 1))[0];
-  if (target === undefined) throw new EvalHarnessError(`MOVE_ITEM_DATE: ${option.option_set_id} has no ${String(step.item_key)}`);
+  // v1.5.1 (L-2): an item the version doesn't hold is a refusal, as for REMOVE_ITEM (API P9 404 ITEM_NOT_FOUND).
+  if (target === undefined) return { plan: p.plan, optionSets: p.os, composition: p.comp, changes: [], moved_item_ids: [], refusal: 'ITEM_NOT_IN_VERSION' };
 
   // Reading check: the nights formula must reproduce the generator's quantities before anything moves.
   for (const it of option.items.filter((x) => x.type === 'ACCOMMODATION')) {
@@ -178,11 +179,18 @@ export function moveItemDate(p: {
     moved.add(it.item_id);
   }
 
+  // v1.5.1 (L-2, X-5; API P9 422 INVALID_RANGE): an edit that leaves a moved item ending before it starts (negative
+  // nights on a stay) is refused, never a harness error; nothing changes.
+  const backwards = (a: IsoDate | null | undefined, b: IsoDate | null | undefined) => a !== null && a !== undefined && b !== null && b !== undefined && a > b;
+  if (option.items.some((it) => moved.has(it.item_id) && (backwards(it.dates.start, it.dates.end) || backwards(it.dates.start_latest, it.dates.end_latest)))) {
+    return { plan: p.plan, optionSets: p.os, composition: p.comp, changes: [], moved_item_ids: [], refusal: 'INVALID_RANGE' };
+  }
+
   // 3. Stay nights follow the dates.
   for (const it of option.items) {
     if (it.type !== 'ACCOMMODATION' || !moved.has(it.item_id)) continue;
     const n = stayNights(it);
-    if (n.nights_low < 0 || n.nights_high < 0) throw new EvalHarnessError(`${it.item_id}: the edit leaves a negative number of nights`);
+    if (n.nights_low < 0 || n.nights_high < 0) return { plan: p.plan, optionSets: p.os, composition: p.comp, changes: [], moved_item_ids: [], refusal: 'INVALID_RANGE' };
     it.quantities.nights_low = n.nights_low;
     it.quantities.nights_high = n.nights_high;
   }
@@ -201,7 +209,7 @@ export function moveItemDate(p: {
 
   // 6. Render the new version; 7. the change list.
   const { plan, changes } = renderUserVersion({ ...p, os, comp, costs, runs, editedItemIds: moved });
-  return { plan, optionSets: os, composition: comp, changes, moved_item_ids: [...moved] };
+  return { plan, optionSets: os, composition: comp, changes, moved_item_ids: [...moved], refusal: null };
 }
 
 /**
@@ -268,7 +276,20 @@ function renderUserVersion(p: {
 // PC-10 (contracts v1.5 README §7.4): REMOVE_ITEM and ADD_ITEM, with their limits.
 
 /** Why an item edit is refused (contracts v1.5 §7.4; API: 422 with this reason, or 409 for ITEM_LOCKED and EDIT_BLOCKED). */
-export type EditRefusal = 'HOSPITAL_DECIDES' | 'REQUIRED_BY_RULES' | 'NEEDED_FOR_DATES' | 'SET_BY_CODE' | 'ITEM_LOCKED' | 'NOT_IN_OPTION' | 'ALREADY_PRESENT' | 'CANDIDATE_NOT_LISTED' | 'EDIT_BLOCKED';
+export type EditRefusal =
+  | 'HOSPITAL_DECIDES'
+  | 'REQUIRED_BY_RULES'
+  | 'NEEDED_FOR_DATES'
+  | 'SET_BY_CODE'
+  | 'ITEM_LOCKED'
+  | 'NOT_IN_OPTION'
+  | 'ALREADY_PRESENT'
+  | 'CANDIDATE_NOT_LISTED'
+  | 'EDIT_BLOCKED'
+  // v1.5.1 (L-2): REMOVE_ITEM of an item the version doesn't hold (API 404 ITEM_NOT_FOUND).
+  | 'ITEM_NOT_IN_VERSION'
+  // v1.5.1 (L-2, X-5): a MOVE_ITEM_DATE that leaves an item ending before it starts, e.g. negative nights (API 422 INVALID_RANGE).
+  | 'INVALID_RANGE';
 
 /** Item keys a user may remove (contracts v1.5 §7.4): services the traveller may arrange or decline. */
 export const REMOVABLE_ITEM_KEYS: readonly string[] = Object.freeze(['transfer', 'care_physio', 'care_nursing', 'equipment']);
@@ -335,7 +356,9 @@ export function removeItem(p: ItemEditInput): ItemEditResult {
   const option = os.option_sets[i] as OptionSets['option_sets'][number];
   const key = String(p.step.item_key);
   const target = option.items.filter((it) => it.item_key === key).sort((a, b) => (a.item_id < b.item_id ? -1 : 1))[0];
-  if (target === undefined) throw new EvalHarnessError(`REMOVE_ITEM: ${option.option_set_id} has no ${key}`);
+  // v1.5.1 (L-2): an item the version doesn't hold (already removed, never planned, or equipment, which the generator never
+  // emits) is a refusal, checked before the removable-key table, never a harness error.
+  if (target === undefined) return refused(p, 'ITEM_NOT_IN_VERSION');
   if (!REMOVABLE_ITEM_KEYS.includes(key)) return refused(p, NOT_REMOVABLE[key] ?? 'SET_BY_CODE');
   const rendered = p.plan.options.find((o) => o.option_id === option.option_set_id)?.items.find((it) => it.item_id === target.item_id);
   if (rendered?.locked === true) return refused(p, 'ITEM_LOCKED');

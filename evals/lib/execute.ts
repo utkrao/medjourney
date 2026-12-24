@@ -183,7 +183,7 @@ export async function executeRun(s: EvalScenario, set: EvalSet, ctx: EvalContext
         const origin = { os: step0.option_sets as OptionSets, plan: step0.plan as NonNullable<typeof step0.plan> };
         const edit =
           st.action === 'MOVE_ITEM_DATE'
-            ? { ...moveItemDate({ ...p, step: st }), refusal: null }
+            ? moveItemDate({ ...p, step: st })
             : st.action === 'REMOVE_ITEM'
               ? removeItem({ ...p, step: st as ItemEditStep })
               : addItem({ ...p, step: st as ItemEditStep, origin });
