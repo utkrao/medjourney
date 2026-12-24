@@ -95,6 +95,25 @@ describe('E19: hold-list country (NOTICE_ONLY)', () => {
     assert.deepEqual([plan.outcome, plan.notices, plan.warnings], ['NOTICE_ONLY', [{ code: 'HOLD_COUNTRY', template_id: 'ntc_hold_country.v2' }], [{ code: 'HOLD_COUNTRY', severity: 'BLOCK', rule_ref: 'D19' }]]);
     assert.equal(plan.rendered.notices[0]?.text, "We can't plan this journey online right now. Please leave your details. Our team will contact you.");
   });
+
+  test('review W-2 (T-027 P4): a bn request stops before retrieval and any model call, with LanguageNotAvailableError', async () => {
+    const bn = { ...clone(requestE01), language: 'bn' as const };
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(compE01), times: 3 }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    await assert.rejects(runPlanPipeline(bn, h.deps, config()), (e: unknown) => (e as Error).name === 'LanguageNotAvailableError' && (e as { language?: string }).language === 'bn');
+    assert.deepEqual([h.retrievals, h.transport.calls.length], [[], 0], 'no retrieval, no transport call');
+  });
+
+  test('review W-2 (T-027 P4b): a bn hold-list request (E62b) gets the same defined error, not a RenderError after the screen', { skip: EVALS_SKIP }, async () => {
+    const scenario = readEval('scenarios/E62b.json') as { request: PlanRequest };
+    const h = harness({ recordings: [], countryConfig: readEval('fixtures/cc_hold_ru_bd.json') as CandidateSet });
+    await assert.rejects(runPlanPipeline(scenario.request, h.deps, config()), (e: unknown) => (e as Error).name === 'LanguageNotAvailableError' && !(e as Error).message.includes('RU'));
+    assert.deepEqual([h.retrievals, h.transport.calls.length], [[], 0]);
+    // Its English twin (E62) still gets the hold notice.
+    const en = { ...clone(scenario.request), language: 'en' as const };
+    const h2 = harness({ recordings: [], countryConfig: readEval('fixtures/cc_hold_ru_bd.json') as CandidateSet });
+    const { plan } = await runPlanPipeline(en, h2.deps, config());
+    assert.deepEqual([plan.outcome, plan.notices.map((n) => n.code)], ['NOTICE_ONLY', ['HOLD_COUNTRY']]);
+  });
 });
 
 describe('validation failures, retries and COORDINATOR_FALLBACK', () => {

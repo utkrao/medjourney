@@ -32,6 +32,7 @@ import {
   type IsoDate,
   type IsoDateTime,
   type ItemKey,
+  type Language,
   type NoticeCode,
   type RecordId,
   type RequiredConfirmation,
@@ -76,6 +77,14 @@ export type PlanIds = { plan_id: string; itinerary_id: string; ai_trace_id: stri
 export class RenderError extends Error {
   override name = 'RenderError';
 }
+
+/**
+ * The languages the catalogue has text for (T-026 decision 10: never English labelled as Bengali). Bengali joins
+ * after the native and clinical reviews (FA-8). The pipeline checks this before retrieval or any model call (review W-2).
+ */
+export const RENDER_LANGUAGES: readonly Language[] = Object.freeze(['en']);
+
+export const canRender = (language: Language): boolean => RENDER_LANGUAGES.includes(language);
 
 // ---------------------------------------------------------------------------------
 // Notices
@@ -698,7 +707,7 @@ export type RenderPlanInput = {
 /** Renders a PLAN or LOGISTICS_ONLY RenderedPlan. Pure. */
 export function renderPlan(input: RenderPlanInput): RenderedPlan {
   const { request, candidateSet: cs, optionSets: os, composition: comp, config } = input;
-  if (request.language !== 'en') throw new RenderError(`no ${request.language} catalogue text yet (BN cells are placeholders, FA-8): only en renders`);
+  if (!canRender(request.language)) throw new RenderError(`no ${request.language} catalogue text yet (BN cells are placeholders, FA-8): only ${RENDER_LANGUAGES.join(', ')} renders`);
   if (input.generated_by.explanation_shown !== config.explanation_shown) throw new RenderError('generated_by.explanation_shown must equal the explanation_shown flag');
   if (os.option_sets.length === 0) throw new RenderError('a plan needs at least one option (use renderNoticePlan)');
   if (input.costs.length !== os.option_sets.length || input.runs.length !== os.option_sets.length) throw new RenderError('one cost and one rule run per option');
@@ -863,7 +872,7 @@ export type RenderNoticeInput = {
 /** Renders a RenderedPlan with no options (NOTICE_ONLY or COORDINATOR_FALLBACK). Pure. */
 export function renderNoticePlan(input: RenderNoticeInput): RenderedPlan {
   const { request, context, config } = input;
-  if (request.language !== 'en') throw new RenderError(`no ${request.language} catalogue text yet (FA-8): only en renders`);
+  if (!canRender(request.language)) throw new RenderError(`no ${request.language} catalogue text yet (FA-8): only ${RENDER_LANGUAGES.join(', ')} renders`);
   if (input.notices.length === 0) throw new RenderError('a plan with no options must carry at least one notice');
   const visa = context === undefined ? null : visaBlock(context.optionSets, context.candidateSet);
   return {

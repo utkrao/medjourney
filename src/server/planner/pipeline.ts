@@ -2,7 +2,7 @@
 // step 2). Orchestration lives here, in src/server (05 build plan §1), so src/core stays pure:
 // every I/O (retrieval, the model transport, the clock, ID minting) is passed in.
 //
-//   request ─schema─▶ screen (country config: D19, stretcher, >5 travellers) ─▶ NOTICE_ONLY, or
+//   request ─schema─▶ language (W-2: only RENDER_LANGUAGES) ─▶ screen (country config: D19, stretcher, >5 travellers) ─▶ NOTICE_ONLY, or
 //   retrieval (candidate set) ─▶ treatment screen ─▶ generator (WP-05) ─▶ projections P0–P2,
 //   checked against ModelView (WP-06) ─▶ compose (WP-10 transport) ─▶ validator V0–V14 (WP-07)
 //   ─▶ cost (WP-04) on the model's picks ─▶ rules D1–D20 (WP-03) ─▶ V5/V12/V16 ─▶ renderer
@@ -27,7 +27,7 @@ import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } 
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
 import { generateOptionSets } from '../../core/generator/generate.ts';
 import { buildComposeView, DEFAULT_PROJECTION_CONFIG, type ProjectionConfig } from '../../core/projections/projections.ts';
-import { renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
+import { canRender, RENDER_LANGUAGES, renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
 import { screenRequest, screenTreatment, type ScreenStop } from '../../core/render/request-screen.ts';
 import { buildOptionRuleFacts } from '../../core/rules/facts.ts';
 import { runRules, type RuleRun } from '../../core/rules/run.ts';
@@ -113,6 +113,20 @@ export class PipelineSchemaError extends Error {
   override name = 'PipelineSchemaError';
 }
 
+/**
+ * The request's language has no catalogue text yet (only `RENDER_LANGUAGES` render; Bengali after FA-8). Raised right
+ * after the schema check, before the screen, retrieval or any model call (review W-2), so no call is spent on a plan
+ * that can never render and no English text is shown as Bengali. WP-16 maps it to 422 LANGUAGE_NOT_AVAILABLE (API v1.1 §2.6).
+ */
+export class LanguageNotAvailableError extends Error {
+  override name = 'LanguageNotAvailableError';
+  readonly language: string;
+  constructor(language: string) {
+    super(`no catalogue text in ${language} yet; the planner renders ${RENDER_LANGUAGES.join(', ')} only`);
+    this.language = language;
+  }
+}
+
 const MAX_ATTEMPTS = 3; // one call + at most two retries (README §5.1)
 
 function assertSchema(deps: PipelineDeps, schema: string, value: unknown, what: string): void {
@@ -125,6 +139,8 @@ const byNumber = (checks: Iterable<CheckId>): CheckId[] => [...new Set(checks)].
 /** Runs one plan request through the offline pipeline. */
 export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG): Promise<PipelineResult> {
   assertSchema(deps, 'PlanRequest.v1.json', request, 'the plan request');
+  // 0. Review W-2: a language the catalogue can't render stops here, before the screen, retrieval or any model call.
+  if (!canRender(request.language)) throw new LanguageNotAvailableError(request.language);
   const planner = config.planner;
   const ids: PlanIds = { plan_id: deps.newId('plan'), itinerary_id: deps.newId('itinerary'), ai_trace_id: deps.newId('trace') };
   const versions = { generator_version: GENERATOR_VERSION, rules_version: RULES_VERSION, cost_engine_version: COST_ENGINE_VERSION, explanation_shown: config.render.explanation_shown };
