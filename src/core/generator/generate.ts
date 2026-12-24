@@ -261,7 +261,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   const notices = new Set<NoticeCode>();
   const warnings: OptionSetsWarning[] = [];
   const runs: RuleRun[] = [];
-  const stale = staleRecordIds(cs);
+  const stale = staleRecordIds(cs, config.stale_after_months);
   for (const f of finals) {
     const option = f.built.option;
     const run = runRules(

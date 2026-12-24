@@ -1,4 +1,4 @@
-// The planner message catalogue (WP-08; contracts v1.3 safety/notice-templates.md, C-10).
+// The planner message catalogue (WP-08; contracts v1.4 safety/notice-templates.md, C-10).
 //
 // Every user-facing string the renderer writes, keyed by template ID and copied verbatim
 // from the catalogue's English masters. Slots ([REPLY_TIME], [LIMIT], {{hospital:H}}, ...)
@@ -9,7 +9,7 @@
 // Bengali is not written in the catalogue yet (every BN cell is a placeholder, FA-8), so
 // only English is available.
 
-import type { AssumptionCode, Confidence, ItemKey, LabelCode, MissingField, NoticeCode, VisaRoute } from '../contracts/types/common.ts';
+import type { AssumptionCode, Confidence, ItemKey, LabelCode, MissingField, NoticeCode, VisaRoute, WarningCode } from '../contracts/types/common.ts';
 
 /** Catalogue §1, §3, §3a, §4, §5 and the visa lines of §6: table rows, by template ID. */
 export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze({
@@ -18,7 +18,9 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "ntc_hold_country.v2": "We can't plan this journey online right now. Please leave your details. Our team will contact you [REPLY_TIME].",
   "ntc_wave4_book_own_flights.v1": "We'll plan everything in India. For now, please book your own flights. We'll show you which dates fit your plan.",
   "ntc_coordinator_fallback.v2": "We couldn't finish your plan online this time. Our team will prepare it [REPLY_TIME]. Nothing has been booked or charged.",
+  "ntc_coordinator_fallback_turn.v1": "We couldn't answer this online right now. Your plan is saved as it is. Nothing has been booked or charged.",
   "ntc_kill_switch.v2": "Our online planner is paused right now. Our team will prepare your plan [REPLY_TIME].",
+  "ntc_kill_switch_turn.v1": "Our online planner is paused right now. Your plan is saved as it is.",
   "ntc_unsupported_procedure.v1": "Our online planner doesn't cover this treatment yet. Our team can help you plan it.",
   "ntc_procedure_not_decided.v1": "You haven't chosen a treatment yet, so we've planned the travel, stay and visa. When you request this journey, our team will ask verified hospitals for an opinion and a written estimate.",
   "ntc_stretcher_needed.v1": "Travel lying down needs special transport. Our team will contact you to plan it with you.",
@@ -35,7 +37,9 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "ntc_missing_no_interpreter.v1": "We don't have a verified interpreter for your language in this city yet. Our team will arrange one.",
   "ntc_missing_visa_route.v1": "We don't have checked visa rules for your nationality yet. Our team will check the visa route and timing with you.",
   "ntc_missing_fares_from_history.v1": "Live flight prices weren't available, so flight costs use recent past fares. They may change.",
-  "ntc_stale_data.v1": "Some details were last checked more than six months ago. We'll check them again before anything is arranged.",
+  "ntc_stale_data.v2": "Some details were last checked more than [STALE_PERIOD] ago. We'll check them again before anything is arranged.",
+  "ntc_no_alternative.v1": "We couldn't find another checked choice that fits. Your plan hasn't changed.",
+  "ntc_change_failed.v1": "We couldn't make that change. Your plan hasn't changed. Please try again.",
   "asm_protocol_durations.v2": "Stay times come from each hospital's own written ranges. This covers time in hospital and time in the city after discharge.",
   "asm_planning_buffer.v2": "Some stay times are planning buffers, not medical advice. Your hospital will set the real dates.",
   "asm_window_dates_tbd.v2": "Your hospital sets the final dates inside your chosen window. The other dates move with them.",
@@ -57,7 +61,7 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "asm_budget_not_given.v2": "You didn't give a budget, so we show every option that fits your other choices.",
   "asm_wave4_book_own_flights.v2": "For now you book your own flights. They are not in the totals. We show which dates fit your plan.",
   "asm_hub_from_country.v2": "We planned your treatment in [HUB_CITY], the city we use for travellers from your country.",
-  "asm_stale_data_present.v2": "Some details were last checked more than six months ago. We will check them again before we arrange anything.",
+  "asm_stale_data_present.v3": "Some details were last checked more than [STALE_PERIOD] ago. We will check them again before we arrange anything.",
   "asm_fx_converted.v2": "Amounts in your currency use today's exchange rate. The rate can change.",
   "mis_hospital_choice.v1": "If you have a hospital in mind, tell us and we will add it.",
   "mis_travel_dates.v1": "Tell us when you can travel, so we can plan your dates.",
@@ -70,8 +74,8 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "mis_stay_preferences.v1": "Tell us what you need in a stay, such as a kitchen.",
   "mis_spoken_languages.v1": "Tell us which languages you speak, so we can plan an interpreter if needed.",
   "hdl_balanced.v1": "{{hospital:H}}: a balance of cost, dates and distance",
-  "hdl_earliest.v1": "{{hospital:H}}: the earliest planned dates of these options",
-  "hdl_lowest_cost.v1": "{{hospital:H}}: the lowest estimated total of these options",
+  "hdl_earliest.v2": "{{hospital:H}}: the earliest planned dates of the options we suggested",
+  "hdl_lowest_cost.v2": "{{hospital:H}}: the lowest estimated total of the options we suggested",
   "hdl_accreditation.v1": "{{hospital:H}}: the accreditation you asked for",
   "hdl_patient_choice.v1": "{{hospital:H}}: the hospital you chose",
   "hdl_logistics_only.v1": "Travel, stay and visa. Hospital not chosen yet",
@@ -98,6 +102,26 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "vis_apply_window.v1": "Apply [APPLY_WINDOW] days before you travel.",
   "vis_route_none_required.v1": "Our visa rules say no visa is needed for this trip. We will check this with you.",
   "vis_route_unknown.v1": "Our team will check the visa route and timing with you.",
+  // §2 warning chips with a text (v1.4, PC-2: rendered.warnings stores them as shown)
+  "chip_return_unscheduled.v1": "Return flight: date not set until your hospital says you can travel",
+  "chip_night_gap.v1": "Some nights have no place to stay",
+  "chip_visa_timing_at_risk.v1": "The visa may not be ready before you arrive",
+  "chip_visa_lead_pushes_dates.v1": "Your dates were too soon for the visa, so we moved them to the earliest dates that work",
+  "chip_visa_lead_not_met.v2": "The visa may not be ready before you arrive",
+  "chip_visa_route_unknown.v1": "Visa route to be checked by our team",
+  "chip_interpreter_hours_short.v1": "Interpreter hours don't cover all hospital visits",
+  "chip_interpreter_missing.v1": "Interpreter to be arranged by our team",
+  "chip_budget_below_low_estimate.v1": "Even this option's lowest estimate is above your budget. We haven't changed any prices",
+  "chip_accessible_option_missing.v1": "Step-free option to be found by our team",
+  "chip_arrival_too_late.v1": "You would arrive too close to your first appointment",
+  "chip_flight_lands_too_late.v1": "Your flight lands too close to your first appointment",
+  "chip_return_fare_not_flexible.v1": "Choose a flexible fare for the flight home, so the date can change",
+  "chip_airline_assistance_medif.v1": "Airline help and medical form: we arrange these with your hospital's advice",
+  "chip_attendant_limit_exceeded.v1": "Up to [LIMIT] companions can travel on a medical attendant visa. Others need a different visa type",
+  "chip_frro_registration_task.v1": "Long stay: foreigner registration needed. Our team will help",
+  "chip_hub_overridden_by_user.v1": "You chose this city",
+  "chip_wave4_flights_self_booked.v1": "Flights you book yourself (not in totals)",
+  "chip_stale_data.v2": "Last checked over [STALE_PERIOD] ago",
 });
 
 /** Catalogue §6 and the disclaimer: inline display strings, by template ID. */
@@ -159,6 +183,7 @@ export const CATALOGUE_INLINE: Readonly<Record<string, string>> = Object.freeze(
   'cst_range.v1': '[US$ RANGE]',
   'cst_fixed.v1': '[US$ AMOUNT]',
   'cst_awaiting_quote.v1': 'Awaiting quote',
+  'cst_fee_not_known.v1': 'Fee not known yet',
   'cst_includes.v1': 'Includes: [LIST]',
   'cst_excludes.v1': 'Not included: [LIST]',
   'cst_valid_until.v1': 'Valid until [DATE]',
@@ -180,7 +205,7 @@ export function text(templateId: string): string {
   return found;
 }
 
-/** Notice code → template ID (catalogue §1; all 23 codes). */
+/** Notice code → template ID (catalogue §1; all 25 codes). KILL_SWITCH and COORDINATOR_FALLBACK: scope PLAN (v1.4, PC-5). */
 export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.freeze({
   EMERGENCY: 'ntc_emergency.v2',
   CLINICAL_QUESTION: 'ntc_clinical_question.v1',
@@ -204,8 +229,22 @@ export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.fre
   MISSING_DATA_NO_INTERPRETER: 'ntc_missing_no_interpreter.v1',
   MISSING_DATA_VISA_ROUTE: 'ntc_missing_visa_route.v1',
   MISSING_DATA_FARES_FROM_HISTORY: 'ntc_missing_fares_from_history.v1',
-  STALE_DATA: 'ntc_stale_data.v1',
+  STALE_DATA: 'ntc_stale_data.v2',
+  NO_ALTERNATIVE: 'ntc_no_alternative.v1',
+  CHANGE_FAILED: 'ntc_change_failed.v1',
 });
+
+/** Notice scope (catalogue §1, v1.4 PC-5): PLAN when a COORDINATOR_FALLBACK version holding the answers is written; TURN in a chat or regenerate turn that stores nothing. */
+export type NoticeScope = 'PLAN' | 'TURN';
+
+/** The TURN-scope templates (v1.4, PC-5): no "our team will prepare your plan" promise, because nothing is queued. */
+export const TURN_NOTICE_TEMPLATES: Readonly<Partial<Record<NoticeCode, string>>> = Object.freeze({
+  KILL_SWITCH: 'ntc_kill_switch_turn.v1',
+  COORDINATOR_FALLBACK: 'ntc_coordinator_fallback_turn.v1',
+});
+
+/** The template of a notice in a scope: the TURN variant where one exists, else the code's template. */
+export const noticeTemplate = (code: NoticeCode, scope: NoticeScope = 'PLAN'): string => (scope === 'TURN' ? TURN_NOTICE_TEMPLATES[code] : undefined) ?? NOTICE_TEMPLATES[code];
 
 /** Assumption code → template ID (catalogue §3; all 23 codes). */
 export const ASSUMPTION_TEMPLATES: Readonly<Record<AssumptionCode, string>> = Object.freeze({
@@ -230,9 +269,43 @@ export const ASSUMPTION_TEMPLATES: Readonly<Record<AssumptionCode, string>> = Ob
   BUDGET_NOT_GIVEN: 'asm_budget_not_given.v2',
   WAVE4_BOOK_OWN_FLIGHTS: 'asm_wave4_book_own_flights.v2',
   HUB_FROM_COUNTRY_CONFIG: 'asm_hub_from_country.v2',
-  STALE_DATA_PRESENT: 'asm_stale_data_present.v2',
+  STALE_DATA_PRESENT: 'asm_stale_data_present.v3',
   FX_CONVERTED: 'asm_fx_converted.v2',
 });
+
+/** Warning code → chip template ID (catalogue §2; all 27 codes). A code whose chip has no text ("never shown", "notice only") has no CATALOGUE_TABLES entry. */
+export const WARNING_CHIP_TEMPLATES: Readonly<Record<WarningCode, string>> = Object.freeze({
+  RETURN_UNSCHEDULED: 'chip_return_unscheduled.v1',
+  NIGHT_GAP: 'chip_night_gap.v1',
+  VISA_TIMING_AT_RISK: 'chip_visa_timing_at_risk.v1',
+  VISA_LEAD_PUSHES_DATES: 'chip_visa_lead_pushes_dates.v1',
+  VISA_LEAD_NOT_MET: 'chip_visa_lead_not_met.v2',
+  VISA_ROUTE_UNKNOWN: 'chip_visa_route_unknown.v1',
+  INTERPRETER_HOURS_SHORT: 'chip_interpreter_hours_short.v1',
+  INTERPRETER_MISSING: 'chip_interpreter_missing.v1',
+  PICKUP_MISMATCH: 'chip_pickup_mismatch.v1',
+  FOLLOWUP_DATE_UNSOURCED: 'chip_followup_date_unsourced.v1',
+  BUDGET_BELOW_LOW_ESTIMATE: 'chip_budget_below_low_estimate.v1',
+  TOURISM_BLOCKED: 'chip_tourism_blocked.v1',
+  ACCESSIBLE_OPTION_MISSING: 'chip_accessible_option_missing.v1',
+  ACCESSIBILITY_NOT_MET: 'chip_accessibility_not_met.v1',
+  ARRIVAL_TOO_LATE: 'chip_arrival_too_late.v1',
+  FLIGHT_LANDS_TOO_LATE: 'chip_flight_lands_too_late.v1',
+  RETURN_BEFORE_CLEARANCE: 'chip_return_before_clearance.v1',
+  RETURN_FARE_NOT_FLEXIBLE: 'chip_return_fare_not_flexible.v1',
+  AIRLINE_ASSISTANCE_MEDIF: 'chip_airline_assistance_medif.v1',
+  ATTENDANT_LIMIT_EXCEEDED: 'chip_attendant_limit_exceeded.v1',
+  FRRO_REGISTRATION_TASK: 'chip_frro_registration_task.v1',
+  CARE_NOT_FROM_DISCHARGE_PLAN: 'chip_care_not_from_discharge_plan.v1',
+  HUB_MISMATCH: 'chip_hub_mismatch.v1',
+  HUB_OVERRIDDEN_BY_USER: 'chip_hub_overridden_by_user.v1',
+  HOLD_COUNTRY: 'chip_hold_country.v1',
+  WAVE4_FLIGHTS_SELF_BOOKED: 'chip_wave4_flights_self_booked.v1',
+  STALE_DATA: 'chip_stale_data.v2',
+});
+
+/** The chip text of a warning code, or null when the catalogue renders no chip for it. */
+export const chipText = (code: WarningCode): string | null => CATALOGUE_TABLES[WARNING_CHIP_TEMPLATES[code]] ?? null;
 
 /** Missing field → template ID (catalogue §3a). */
 export const missingTemplate = (field: MissingField): string => `mis_${field}.v1`;
@@ -240,8 +313,8 @@ export const missingTemplate = (field: MissingField): string => `mis_${field}.v1
 /** Label → headline template ID (catalogue §4). */
 export const HEADLINE_TEMPLATES: Readonly<Record<LabelCode, string>> = Object.freeze({
   BALANCED: 'hdl_balanced.v1',
-  EARLIEST: 'hdl_earliest.v1',
-  LOWEST_COST: 'hdl_lowest_cost.v1',
+  EARLIEST: 'hdl_earliest.v2',
+  LOWEST_COST: 'hdl_lowest_cost.v2',
   ACCREDITATION: 'hdl_accreditation.v1',
   PATIENT_CHOICE: 'hdl_patient_choice.v1',
   LOGISTICS_ONLY: 'hdl_logistics_only.v1',

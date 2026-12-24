@@ -46,7 +46,7 @@ describe('fixtures/seed', () => {
   });
 
   test('the synthetic-data rule passes: no real names, numbers or hospital names (contracts README §3, Phase-0/06, /07)', () => {
-    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.3/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
+    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
     const { tokens } = loadHospitalTokens(repoRoot);
     const rules = compileRules(lexicon, tokens);
     const findings = seedFiles.flatMap((f) => scanJson(load(f), `${SEED_DIR}/${f}`, rules));

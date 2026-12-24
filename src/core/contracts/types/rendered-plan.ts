@@ -1,4 +1,4 @@
-// RenderedPlan.v1 types: contracts v1.3, contracts/v1.3/schemas/RenderedPlan.v1.json (ADR-013).
+// RenderedPlan.v1 types: contracts v1.4, contracts/v1.4/schemas/RenderedPlan.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
@@ -11,7 +11,7 @@
 //   then edited by hand. types.test.ts checks every property name and enum value
 //   against the schema copy; WP-12's tsc checks the examples against these types.
 
-import type { AssumptionCode, Confidence, Currency, DateConfidence, EditedBy, HospitalId, HubCode, IsoDate, IsoDateTime, ItemFlag, ItemId, ItemKey, ItemStatus, ItemType, LabelCode, Language, LowHighMinor, MilestoneId, MilestoneKey, MinorUnits, MissingField, NoticeCode, OptionId, PayTo, PlanOrigin, ReasonCode, RecordId, RecordStatus, RequiredConfirmation, ReviewState, RuleId, Slot, VisaRoute } from './common.ts';
+import type { AssumptionCode, Confidence, Currency, DateConfidence, EditedBy, HospitalId, HubCode, IsoDate, IsoDateTime, ItemFlag, ItemId, ItemKey, ItemStatus, ItemType, LabelCode, Language, LowHighMinor, MilestoneId, MilestoneKey, MinorUnits, MissingField, NoticeCode, OptionId, PayTo, PlanOrigin, ReasonCode, RecordId, RecordStatus, RequiredConfirmation, ReviewState, RuleId, Slot, VisaRoute, WarningCode } from './common.ts';
 import type { PlanRequest } from './plan-request.ts';
 import type { OptionSetsWarning } from './option-sets.ts';
 
@@ -172,10 +172,22 @@ export type RenderedPlanRendered = {
   missing_info: string[];
   /** The model's questions with placeholders resolved: the only model-written text shown in a compose result (C-18). */
   clarifying_questions: string[];
+  /** The notice text exactly as shown when this version was created, slots filled; never re-rendered (v1.4, T05-m6). */
   notices: {
     code: NoticeCode;
     text: string;
   }[];
+  /** v1.4 (PC-2): one entry per top-level warnings[] entry, same order: the chip as shown, or shown false with text null. */
+  warnings: RenderedPlanRenderedWarning[];
+};
+
+/** v1.4 (PC-2): one warning chip as the user saw it (catalogue section 2 display rules, D32). */
+export type RenderedPlanRenderedWarning = {
+  code: WarningCode;
+  option_id: OptionId | null;
+  item_id: ItemId | null;
+  text: string | null;
+  shown: boolean;
 };
 
 /** C-11: a hospital decision row with no price, no status and no confidence (proposed itinerary_options.milestones, DM-7). */

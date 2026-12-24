@@ -1,6 +1,6 @@
 // Planner configuration for the skeleton builder and option generator (WP-05).
 //
-// Contracts v1.3 README §6.2 `planner_config` defaults, plus the rule and cost settings
+// Contracts v1.4 README §6.2 `planner_config` defaults, plus the rule and cost settings
 // the generator passes on. Every value is per hub and procedure in `planner_config`
 // (DM-13): an input, never hard-coded in the logic. [E] values are ops placeholders,
 // not clinical statements (F-19).
@@ -9,7 +9,7 @@ import type { HubCode } from '../contracts/types/common.ts';
 import { DEFAULT_COST_CONFIG, type CostConfig } from '../cost/cost.ts';
 import { DEFAULT_RULES_CONFIG, type RulesConfig } from '../rules/types.ts';
 
-export const GENERATOR_VERSION = 'optgen-1.3.0';
+export const GENERATOR_VERSION = 'optgen-1.4.0'; // contracts v1.4: G-1, G-2, G-3
 
 export type LowHigh = { low: number; high: number };
 
@@ -30,6 +30,8 @@ export type PlannerConfig = {
    * shown with CARE_TO_BE_CONFIRMED and flag TO_BE_CONFIRMED_BY_HOSPITAL (D17).
    */
   care_sessions_buffer: LowHigh;
+  /** README §6.2 (v1.4): a record verified more than this many months before as_of is stale (G-2). 6. */
+  stale_after_months: number;
   /** Hubs whose status is ACTIVE (hubs.csv): CCU, BOM. D18. */
   active_hubs: readonly HubCode[];
   /** Plan currency: USD in every fixture (evals README §9.4). */
@@ -46,6 +48,7 @@ export const DEFAULT_PLANNER_CONFIG: Readonly<PlannerConfig> = Object.freeze({
   visa_unknown_buffer_days: 45,
   near_hospital_km: 1.5,
   care_sessions_buffer: { low: 4, high: 8 },
+  stale_after_months: 6,
   active_hubs: ['CCU', 'BOM'],
   plan_currency: 'USD',
   rules: DEFAULT_RULES_CONFIG,

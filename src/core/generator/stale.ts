@@ -27,9 +27,9 @@ export function monthsBefore(asOf: IsoDate, months: number): IsoDate {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** IDs of the stale protocols, packages and rate cards of a candidate set. */
-export function staleRecordIds(cs: CandidateSet): Set<string> {
-  const since = monthsBefore(cs.as_of, STALE_AFTER_MONTHS);
+/** IDs of the stale protocols, packages and rate cards of a candidate set (`months`: planner_config stale_after_months). */
+export function staleRecordIds(cs: CandidateSet, months: number = STALE_AFTER_MONTHS): Set<string> {
+  const since = monthsBefore(cs.as_of, months);
   const out = new Set<string>();
   const lists: readonly (readonly { id: string; valid_until?: string | null; verified_at: string }[])[] = [cs.procedure_protocols, cs.hospital_packages, cs.rate_cards];
   for (const list of lists) {

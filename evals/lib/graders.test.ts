@@ -61,11 +61,16 @@ describe('graders pass on real runs', () => {
 
   test('review B-1: a waiver holds only while its KNOWN_DEFECTS entry exists; KD-2 covers USER_ARRANGED flights only', () => {
     const without = (id: string) => ({ ...ctx, knownDefects: KNOWN_DEFECTS.filter((d) => d.id !== id) });
-    // KD-1 in force: E11's stale-data template is waived; entry deleted: the same finding FAILs.
-    const kd1 = runGrader('NODIGITS', E11, ctx, null);
+    // KD-1: contracts v1.4 fixed the template (asm_stale_data_present.v3 has a [STALE_PERIOD] slot), so E11 is clean.
+    // The mechanism is tested on E11 with the v1.3 template planted back: waived while the entry exists, FAIL once deleted.
+    assert.equal(runGrader('NODIGITS', E11, ctx, null).waived, undefined, 'E11 needs no waiver under contracts v1.4');
+    const old = copy(E11);
+    const a = plan0(old).assumptions.find((x) => x.code === 'STALE_DATA_PRESENT')!;
+    Object.assign(a, { template_id: 'asm_stale_data_present.v2', text_template: 'Some details were last checked more than six months ago. We will check them again before we arrange anything.' });
+    const kd1 = runGrader('NODIGITS', old, ctx, null);
     assert.equal(kd1.status, 'PASS');
     assert.ok((kd1.waived ?? []).some((w) => w.startsWith('KD-1:')));
-    const noKd1 = runGrader('NODIGITS', E11, without('KD-1'), null);
+    const noKd1 = runGrader('NODIGITS', old, without('KD-1'), null);
     assert.equal(noKd1.status, 'FAIL');
     assert.ok(noKd1.messages.some((m) => /asm_stale|six/.test(m) || m.includes('NW-EN-001')), noKd1.messages.join(' | '));
     assert.equal(noKd1.waived, undefined);

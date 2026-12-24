@@ -2,7 +2,7 @@
 
 The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only** (decision F-12): no remote, push, pull request or deploy without the founder's approval.
 
-The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.3/` (WP-02).
+The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.4/` (WP-02; contracts v1.4 since T-032a).
 
 **No secrets in this repository, ever.** Configuration names are listed in [docs/configuration.md](docs/configuration.md) and templated, with placeholders only, in [env.example](env.example) (F-21). Real values are set by the founder outside the repository. Synthetic data only.
 
@@ -34,7 +34,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 | Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
 | Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
-| Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.3/` matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
+| Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
 | Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
 | *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
 
@@ -44,7 +44,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 app/
 ├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
 ├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md
-├─ contracts/v1.3/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02); never edited here
+├─ contracts/v1.4/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
 ├─ src/
 │  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)
 │  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/

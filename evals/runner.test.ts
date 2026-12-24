@@ -61,7 +61,7 @@ describe('deliberately failing runs', () => {
   });
 
   test('a weakened app validator lets number words and a forbidden claim through: the harness catches both (raw numbers, unsupported claims)', async () => {
-    const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'contracts/v1.3/safety/lexicons.v0.json'), 'utf8')) as Lexicon & { categories: Record<string, { entries: unknown[] }> };
+    const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'contracts/v1.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon & { categories: Record<string, { entries: unknown[] }> };
     raw.categories['number_words']!.entries = [];
     raw.categories['forbidden_claims']!.entries = [];
     const weak = { ...ctx, appValidator: { ...ctx.validator, lexicon: compileLexicon(raw) } };
@@ -138,13 +138,13 @@ describe('the full OFFLINE set (eval set v1.2)', () => {
     // The reference-plan assertions all ran: 52 total_equals, 3 item_cost_equals, 5 user_arranged_equals.
     const ran = (type: string) => r.results.flatMap((x) => x.assertions).filter((a) => a.type === type && a.status === 'PASS').length;
     assert.deepEqual([ran('total_equals'), ran('item_cost_equals'), ran('user_arranged_equals')], [52, 3, 5]);
-    // Known eval-set defects are reported, not hidden.
-    assert.deepEqual(r.known_defects.map((d) => [d.id, d.runs.length]), [['KD-1', 1], ['KD-2', 5]]);
+    // Known eval-set defects are reported, not hidden. Contracts v1.4 (asm_stale_data_present.v3, [STALE_PERIOD]) fixed KD-1's cause, so it waives nothing.
+    assert.deepEqual(r.known_defects.map((d) => [d.id, d.runs.length]), [['KD-1', 0], ['KD-2', 5]]);
     const assertions = r.results.flatMap((x) => x.assertions);
     console.log(
       `planner evals OFFLINE: ${c.runs} runs: PASS ${c.pass}, SKIP ${c.skip} (offline parts run), FAIL ${c.fail}, ERROR ${c.error}; ` +
         `assertions run ${assertions.filter((a) => a.status !== 'SKIP').length} (all PASS), skipped ${assertions.filter((a) => a.status === 'SKIP').length}; ` +
-        `hard gates 0; parity ${r.gates.parity.runs - r.gates.parity.failed}/${r.gates.parity.runs}; known defects waived: KD-1 ×1, KD-2 ×5; ${r.runtime_ms} ms`,
+        `hard gates 0; parity ${r.gates.parity.runs - r.gates.parity.failed}/${r.gates.parity.runs}; known defects waived: KD-1 ×0 (fixed in contracts v1.4), KD-2 ×5; ${r.runtime_ms} ms`,
     );
   });
 });

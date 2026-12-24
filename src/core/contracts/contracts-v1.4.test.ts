@@ -1,7 +1,7 @@
 // The checker against the frozen contracts copy (WP-02 acceptance):
 // - every example passes; every invalid example fails, for its stated reason;
-// - the closed list equals the keywords the v1.3 schemas use (re-counted here);
-// - the rule vectors file validates and holds 76 vectors (C-24);
+// - the closed list equals the keywords the v1.4 schemas use (re-counted here);
+// - the rule vectors file validates and holds 85 vectors (C-24: 76; contracts v1.4 adds 9);
 // - mutation tests per major schema: drop a required field, add an extra key,
 //   break an enum, and a few schema-specific rules.
 
@@ -27,10 +27,10 @@ function edit(doc: Json, pointer: string, op: 'delete' | 'set', value?: unknown)
   return out;
 }
 
-describe('contracts v1.3 examples', () => {
+describe('contracts v1.4 examples', () => {
   const examples = contractFiles('examples');
 
-  test('the copy has the 11 v1.3 schemas and 11 JSON examples', () => {
+  test('the copy has the 11 v1.4 schemas and 11 JSON examples', () => {
     assert.equal(checker.ids.length, 11);
     assert.deepEqual(examples, [
       'CandidateSet.E01.json', 'EvalScenario.E01.json', 'EvalScenario.E23.json', 'EvalScenario.E28.json', 'ModelView.E01.json', 'OptionSets.E01.json',
@@ -49,17 +49,25 @@ describe('contracts v1.3 examples', () => {
     assert.deepEqual(checker.check('PlanComposition.v1.validator.json', readContract('examples/PlanComposition.E01.json')), []);
   });
 
-  test('rules/rule-test-vectors.json passes RuleTestVectors.v1 and holds 76 vectors (C-24)', () => {
+  test('rules/rule-test-vectors.json passes RuleTestVectors.v1 and holds 85 vectors (C-24; v1.4 A-3, A-4)', () => {
     const vectors = readContract('rules/rule-test-vectors.json') as { vectors: { id: string }[] };
     assert.deepEqual(checker.check('RuleTestVectors.v1.json', vectors), []);
-    assert.equal(vectors.vectors.length, 76);
-    assert.equal(new Set(vectors.vectors.map((v) => v.id)).size, 76, 'vector IDs are unique');
+    assert.equal(vectors.vectors.length, 85);
+    assert.equal(new Set(vectors.vectors.map((v) => v.id)).size, 85, 'vector IDs are unique');
     for (const id of ['D11-F2', 'D14-F5']) assert.ok(vectors.vectors.some((v) => v.id === id), `${id} added in v1.3`);
+    for (const id of ['D5-F3', 'D10-F3', 'D14-F6', 'D17-F3', 'D3-F4', 'D6-F3', 'D12-F3', 'D13-P2', 'D15-F4']) assert.ok(vectors.vectors.some((v) => v.id === id), `${id} added in v1.4`);
+  });
+
+  test('v1.4 (A-8): an extra key in a nested fact object fails RuleTestVectors.v1', () => {
+    const vectors = clone(readContract('rules/rule-test-vectors.json')) as { vectors: { id: string; input: Record<string, unknown> }[] };
+    const d2 = vectors.vectors.find((v) => v.id === 'D2-P1') as { input: { stays: Record<string, unknown>[] } };
+    (d2.input.stays[0] as Record<string, unknown>)['nights'] = 3;
+    assert.ok(brief(checker.check('RuleTestVectors.v1.json', vectors)).some((e) => /stays\/0\/nights additionalProperties/.test(e)));
   });
 });
 
-describe('contracts v1.3 invalid examples: each fails, for its stated reason', () => {
-  test('the folder holds exactly the three v1.3 invalid files', () => {
+describe('contracts v1.4 invalid examples: each fails, for its stated reason', () => {
+  test('the folder holds exactly the three invalid files', () => {
     assert.deepEqual(contractFiles('examples/invalid'), [
       'PlanComposition.E01-v1.2-shape.json',
       'PlanComposition.E27-injection.json',
@@ -69,12 +77,8 @@ describe('contracts v1.3 invalid examples: each fails, for its stated reason', (
 
   test('PlanRequest.has-passport-field: the personal fields are rejected (additionalProperties false)', () => {
     const errors = checker.check('PlanRequest.v1.json', readContract('examples/invalid/PlanRequest.has-passport-field.json'));
-    assert.deepEqual(brief(errors), [
-      '/travellers/patient_name additionalProperties',
-      // Incidental: the file's WINDOW timing has no "to"; the personal fields are the stated reason.
-      '/timing required',
-      '/passport_number additionalProperties',
-    ]);
+    // v1.4 (review C-1): the file gained the WINDOW "to", so it fails only for its personal fields.
+    assert.deepEqual(brief(errors), ['/travellers/patient_name additionalProperties', '/passport_number additionalProperties']);
   });
 
   test('PlanComposition.E01-v1.2-shape: the v1.2 headline, assumption text and reason fail the v1.3 shape (V1:SCHEMA)', () => {
