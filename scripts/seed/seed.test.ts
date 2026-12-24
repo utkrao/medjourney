@@ -91,7 +91,7 @@ describe('fixtures/seed', () => {
       else if (Array.isArray(v)) v.forEach(collect);
       else if (v !== null && typeof v === 'object') Object.values(v).forEach(collect);
     };
-    for (const dir of [join(repoRoot, 'contracts', 'v1.5', 'examples'), join(repoRoot, 'evals', 'v1.3')]) {
+    for (const dir of [join(repoRoot, 'contracts', 'v1.5', 'examples'), join(repoRoot, 'evals', 'v1.4')]) {
       for (const rel of walkFiles(dir)) if (rel.endsWith('.json')) collect(JSON.parse(readFileSync(join(dir, rel), 'utf8')));
     }
     assert.ok(strings.has('hosp_ccu_T01'), 'the contract and eval hospitals are scanned');
