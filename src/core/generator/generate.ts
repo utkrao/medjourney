@@ -150,7 +150,10 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     : cs.hospitals.filter((h) => h.verification_status === 'VERIFIED' && h.publishable && h.hub_code === hub && h.procedure_codes.includes(request.procedure.code));
   const planFor = (h: (typeof hospitals)[number] | null): HospitalPlan => {
     const protocol = h === null ? null : (cs.procedure_protocols.find((p) => p.hospital_id === h.id && p.procedure_code === request.procedure.code) ?? null);
-    const pkg = h === null ? null : (cs.hospital_packages.find((p) => p.hospital_id === h.id && p.procedure_code === request.procedure.code && p.status === 'ACTIVE') ?? null);
+    // C-28 (A-2) and review G-1: an expired or non-ACTIVE package is never the hospital's
+    // package, so it is not cited and the hospital price is UNKNOWN (the same rule as cost.ts).
+    const usable = (p: CandidateSet['hospital_packages'][number]) => p.status === 'ACTIVE' && (p.valid_until === null || p.valid_until >= asOf);
+    const pkg = h === null ? null : (cs.hospital_packages.find((p) => p.hospital_id === h.id && p.procedure_code === request.procedure.code && usable(p)) ?? null);
     return { hospital: h, package: pkg, schedule: buildSchedule({ request, asOf, visa, protocol, config }), languages: h?.languages ?? hubRecord.languages };
   };
   const cost = (option: OptionSetsOptionSet): OptionCost =>

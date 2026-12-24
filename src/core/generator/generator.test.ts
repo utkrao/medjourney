@@ -114,6 +114,24 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     assert.ok(os.screen.notices.includes('MISSING_DATA_HOSPITAL_PRICE'));
   });
 
+  it('review G-1: an expired package is not the hospital package: not cited, no STALE_DATA flag, MISSING_DATA_HOSPITAL_PRICE', () => {
+    const pkgId = 'pkg_hosp_ccu_T01_tkr_2027q3';
+    for (const edit of [
+      (p: CandidateSet['hospital_packages'][number]) => { p.valid_until = '2027-06-30'; }, // the day before as_of
+      (p: CandidateSet['hospital_packages'][number]) => { (p as { status: string }).status = 'EXPIRED'; },
+    ]) {
+      const { optionSets: os } = gen((_r, cs) => { edit(cs.hospital_packages.find((p) => p.id === pkgId) as CandidateSet['hospital_packages'][number]); });
+      const t01 = os.option_sets.find((o) => o.hospital_id === 'hosp_ccu_T01');
+      const treatment = item(t01, 'hospital_treatment');
+      assert.ok(treatment !== undefined);
+      assert.ok(!treatment.source_record_ids.includes(pkgId), 'the expired package is not cited');
+      assert.ok(!treatment.flags.includes('STALE_DATA'), 'no "we will check again" flag on a package nobody may use');
+      assert.ok(os.screen.notices.includes('MISSING_DATA_HOSPITAL_PRICE'));
+      assert.ok(!os.screen.notices.includes('STALE_DATA'));
+      assert.ok(os.assumption_codes.mandatory.includes('HOSPITAL_PRICE_UNKNOWN'));
+    }
+  });
+
   it('balancedScores: an UNKNOWN value scores 0; a criterion where all known values tie scores 1', () => {
     const m = (id: string, km: number | null, mid: number | null): HospitalMetrics => ({ id, accreditations: 1, stayKm: km, inclMidpoint: mid, firstAppointmentDay: 10 });
     const scores = balancedScores([m('hosp_ccu_X1', 1, null), m('hosp_ccu_X2', 1, 500), m('hosp_ccu_X3', 2, 700)]);
