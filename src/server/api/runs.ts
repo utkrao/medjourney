@@ -57,6 +57,11 @@ export type RunRegistry = {
   start(run: { plan_id: string; run_id: string; kind: RunKind }): RunHandle;
   /** The run, or null when unknown or its buffer has expired. */
   get(runId: string): RunHandle | null;
+  /**
+   * P13 (review N-4): drops every run buffer of a plan at once (the redacted chat echo, option events), instead of
+   * keeping it for `planner.run.buffer_ttl_s`. A run still going should be aborted first. Returns how many were dropped.
+   */
+  forgetPlan(planId: string): number;
 };
 
 const encoder = new TextEncoder();
@@ -175,6 +180,16 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
     get(runId) {
       sweep();
       return runs.get(runId)?.handle ?? null;
+    },
+
+    forgetPlan(planId) {
+      let n = 0;
+      for (const [id, r] of [...runs]) {
+        if (r.handle.plan_id !== planId) continue;
+        runs.delete(id);
+        n++;
+      }
+      return n;
     },
   };
 }

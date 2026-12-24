@@ -62,6 +62,8 @@ export async function deletePlan(hc: HandlerContext, request: Request, url: URL,
     dropRetrievedIds: hc.config.erasure_drop_retrieved_ids,
   });
   if (!result.created) return replay(result.existing, requestHash, ctx);
+  // Review N-4: "at once" includes the plan's run buffers (redacted chat echo, option events), not after their TTL.
+  hc.runs.forgetPlan(session.id);
   return noContent(ctx);
 }
 
