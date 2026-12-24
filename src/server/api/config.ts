@@ -47,7 +47,7 @@ export type ApiConfig = {
  * The `MJ-Contract` header (API §2.1): the API contract and the planner contracts this server implements. T-041
  * adopted contracts v1.5, so the header names them (T-042a cross-review X-1); a test ties it to the manifest constants.
  */
-export const MJ_CONTRACT = 'api-v1.1; contracts-v1.5';
+export const MJ_CONTRACT = 'api-v1.2; contracts-v1.5';
 
 /** The contract's defaults. `c8_text_version`, `allowed_origins` and `pipeline.render.emergency_number` have none: ops sets them. */
 export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'allowed_origins'>> = Object.freeze({

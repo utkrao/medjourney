@@ -8,9 +8,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.1.1 (API contract v1.1 with nits H-4, H-6; v1.1.1 documentation lines)', () => {
+describe('contracts/api-v1.2 (API contract v1.2 on contracts v1.5; T-042a)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.5', () => {
-    for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
+    for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'PlanVersionList.v1.json', 'PlanMessageList.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
 
   test('every example validates against its schema (each event of a stream file)', () => {

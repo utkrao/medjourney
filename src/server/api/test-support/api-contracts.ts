@@ -1,4 +1,4 @@
-// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.1.1, manifest-checked by
+// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2, manifest-checked by
 // `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
@@ -9,31 +9,16 @@ import { createChecker, type Checker } from '../../../core/contracts/checker.ts'
 import { loadSchemas } from '../../../core/test-support/contracts.ts';
 import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 
-/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.1.1) in this repository (or in the pre-commit snapshot). */
+/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2) in this repository (or in the pre-commit snapshot). */
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**
- * Contracts v1.5 (T-041) changed these exact strings, which the frozen API v1.1.1 examples carry as contracts v1.4
- * rendered them: the LOWEST_COST headline (T33-m5), the two superlative "Why this?" lines (Y-3), the PROTOCOL_DURATIONS
- * sentence (design note §6.4 proposal 4) and the generator version (Q13, Q17). The API copy is T-042a's and is never
- * edited here, so the examples are read as contracts v1.5 renders them, one listed replacement each, applied to the raw
- * JSON text. Nothing else in an example moves. T-042a regenerates the examples in API v1.2 and deletes this table.
+ * Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'). API v1.2
+ * (T-042a) regenerated the examples to contracts v1.5 text, so they are read exactly as frozen: the test-side overlay
+ * T-041 kept until then (CONTRACTS_V15_EXAMPLE_TEXT) is gone.
  */
-export const CONTRACTS_V15_EXAMPLE_TEXT: readonly (readonly [string, string])[] = Object.freeze([
-  ['hdl_lowest_cost.v2', 'hdl_lowest_cost.v3'],
-  ['the lowest estimated total of the options we suggested', 'the lowest cost estimate of the options we suggested'],
-  ['It has the earliest planned first appointment of these options:', 'It has the earliest planned first appointment of the options we suggested:'],
-  ['It has the lowest estimated total of these options:', 'It has the lowest cost estimate of the options we suggested:'],
-  ['asm_protocol_durations.v2', 'asm_protocol_durations.v3'],
-  ["Stay times come from each hospital's own written ranges.", 'Where a hospital gave us written stay times, we used them.'],
-  ['optgen-1.4.0', 'optgen-1.5.0'],
-] as const);
-
-/** Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'); examples read as contracts v1.5 renders them. */
 export function readApiContract(rel: string): unknown {
-  let text = readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8');
-  if (rel.startsWith('examples/')) for (const [from, to] of CONTRACTS_V15_EXAMPLE_TEXT) text = text.replaceAll(from, to);
-  return JSON.parse(text);
+  return JSON.parse(readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8'));
 }
 
 /** Sorted file names of a folder of the API copy. */

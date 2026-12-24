@@ -1,0 +1,2757 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "PlanEvent.v1.json",
+ "$comment": "api-v1.2 (T-042a, 24 Dec 2026) on planner contracts v1.5. Refs resolve by $id against Sprint-1/planner/schemas (contracts v1.5) plus Sprint-2/api/schemas. Keywords: only those already used in Sprint-1/planner/schemas (no oneOf, no not, no else). File names stay *.v1.json until data is persisted (WP-14) or a client outside the repository exists (C-41); the contract version and the frozen copy (app/contracts/api-v1.2) identify the version. Contract: Sprint-2/api/api-contract-v1.md (v1.2 changelog at the top).",
+ "title": "PlanEvent.v1 - one server-sent event of a planner run (X-M9)",
+ "description": "Every SSE event of the planner API (Engine Spec section 1 'Streaming'), one JSON object per SSE data line. The SSE 'event:' field equals type and 'id:' equals seq. Payloads carry codes, IDs, engine values and strings rendered by code from the catalogue. The only model-written text is message.text with role ASSISTANT, sent after V4 and V6-V11 with placeholders resolved by code (G-11, C-18). Hidden model explanations are blanked (client projection, api-contract-v1.md section 2.9). v1.1: every notice, chip and progress text is pinned to its catalogue template per code (T05-m3, T05-M4, PC-3, PC-4).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "type",
+  "plan_id",
+  "run_id",
+  "run_kind",
+  "seq",
+  "at",
+  "data"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "PlanEvent.v1"
+  },
+  "type": {
+   "enum": [
+    "progress",
+    "notice",
+    "option",
+    "warning",
+    "message",
+    "tool_status",
+    "plan_changed",
+    "action_required",
+    "done",
+    "error"
+   ]
+  },
+  "plan_id": {
+   "type": "string",
+   "pattern": "^pln_[A-Za-z0-9_]+$"
+  },
+  "run_id": {
+   "type": "string",
+   "pattern": "^run_[A-Za-z0-9_]+$"
+  },
+  "run_kind": {
+   "enum": [
+    "COMPOSE",
+    "CHAT",
+    "REGENERATE",
+    "REQUEST_CHANGE"
+   ]
+  },
+  "seq": {
+   "type": "integer",
+   "minimum": 1,
+   "description": "1, 2, 3 ... within the run; the SSE id; Last-Event-ID resumes after it."
+  },
+  "at": {
+   "$ref": "Common.v1.json#/$defs/date_time"
+  },
+  "data": {
+   "type": "object"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "progress"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/progress"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "notice"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/notice"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "option"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/option"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "warning"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/warning"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "message"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/message"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "tool_status"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/tool_status"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "plan_changed"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/plan_changed"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "action_required"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/action_required"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "done"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/done"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "error"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "$ref": "#/$defs/error"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "progress"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "run_kind": {
+      "enum": [
+       "COMPOSE",
+       "REQUEST_CHANGE"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "message"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "run_kind": {
+      "enum": [
+       "CHAT"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "action_required"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "run_kind": {
+      "enum": [
+       "CHAT"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "tool_status"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "run_kind": {
+      "enum": [
+       "CHAT",
+       "REGENERATE"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "plan_changed"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "run_kind": {
+      "enum": [
+       "CHAT",
+       "REGENERATE",
+       "REQUEST_CHANGE"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "notice"
+     },
+     "run_kind": {
+      "enum": [
+       "COMPOSE",
+       "REQUEST_CHANGE"
+      ]
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "data": {
+      "properties": {
+       "scope": {
+        "const": "PLAN"
+       }
+      }
+     }
+    }
+   }
+  }
+ ],
+ "$defs": {
+  "progress": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "stage",
+    "label_key",
+    "template_id",
+    "text",
+    "done_text",
+    "hub"
+   ],
+   "description": "Engine Spec section 1 progress, with T-003's four label keys (UX note section 4, Q5). Each label_key is sent at most once per run, in the order of the enum; a later key implies every earlier one is done (the UI ticks them).",
+   "properties": {
+    "stage": {
+     "enum": [
+      "screening",
+      "retrieving",
+      "scheduling",
+      "generating_options",
+      "composing",
+      "validating",
+      "costing",
+      "rendering"
+     ],
+     "description": "Pipeline step that emitted the event (Engine Spec section 1 steps 3-10). For logs and latency budgets; the UI uses label_key."
+    },
+    "label_key": {
+     "enum": [
+      "checking_hospitals",
+      "visa_timing",
+      "pricing",
+      "composing"
+     ]
+    },
+    "template_id": {
+     "type": "string",
+     "pattern": "^prg_[a-z_]+\\.v[0-9]+$",
+     "description": "Catalogue v1.4 prg_<label_key>.v1 (PC-3)."
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}]*$",
+     "description": "Active label, e.g. 'Checking verified hospitals…'."
+    },
+    "done_text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}]*$",
+     "description": "Done label with [HUB_CITY] filled by code, e.g. 'Checked verified hospitals in Kolkata'."
+    },
+    "hub": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/hub_code"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "stage": {
+        "enum": [
+         "screening",
+         "retrieving"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "label_key": {
+        "const": "checking_hospitals"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "stage": {
+        "enum": [
+         "scheduling"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "label_key": {
+        "const": "visa_timing"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "stage": {
+        "enum": [
+         "generating_options"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "label_key": {
+        "const": "pricing"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "stage": {
+        "enum": [
+         "composing",
+         "validating",
+         "costing",
+         "rendering"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "label_key": {
+        "const": "composing"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "label_key": {
+        "const": "checking_hospitals"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "prg_checking_hospitals.v1"
+       },
+       "text": {
+        "const": "Checking verified hospitals…"
+       },
+       "done_text": {
+        "pattern": "^Checked verified hospitals in [^\\[\\]{}]+$"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "label_key": {
+        "const": "visa_timing"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "prg_visa_timing.v1"
+       },
+       "text": {
+        "const": "Working out visa timing…"
+       },
+       "done_text": {
+        "const": "Worked out visa timing"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "label_key": {
+        "const": "pricing"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "prg_pricing.v1"
+       },
+       "text": {
+        "const": "Pricing flights and stays…"
+       },
+       "done_text": {
+        "const": "Priced flights and stays"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "label_key": {
+        "const": "composing"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "prg_composing.v1"
+       },
+       "text": {
+        "const": "Putting your plan together…"
+       },
+       "done_text": {
+        "const": "Plan put together"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "notice": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "code",
+    "template_id",
+    "text",
+    "severity",
+    "scope",
+    "presentation",
+    "config_slots",
+    "plan_unchanged"
+   ],
+   "description": "A catalogue notice (safety/notice-templates.md section 1, C-10), rendered by code with its slots filled from configuration ([REPLY_TIME], conditional {?HOTLINE: ...}, [EMERGENCY NUMBER] = config emergency_number, India's number; C-13, F-15, T05-M3). The model never writes it: it comes from a screen, a rule, a failure, the kill switch or the chat tool show_notice. Each code allows only its own template IDs (T05-m3); KILL_SWITCH and COORDINATOR_FALLBACK use the PLAN template when a COORDINATOR_FALLBACK version holding the answers is written and the *_turn template otherwise, with no promise (T05-M4, PC-5). v1.2: the EMERGENCY text is pinned by pattern, with India's number in the dialable shape and the hotline sentence only when HOTLINE is configured (H-2); PREFERRED_HOSPITAL_NOT_PLACED (contracts v1.5, Q17) is pinned as a PLAN banner with its fixed text.",
+   "properties": {
+    "code": {
+     "$ref": "Common.v1.json#/$defs/notice_code"
+    },
+    "template_id": {
+     "type": "string",
+     "pattern": "^ntc_[a-z0-9_]+\\.v[0-9]+$"
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 600,
+     "pattern": "^[^\\[\\]{}]*$"
+    },
+    "severity": {
+     "$ref": "Common.v1.json#/$defs/severity"
+    },
+    "scope": {
+     "enum": [
+      "PLAN",
+      "TURN"
+     ],
+     "description": "PLAN: part of the version written by this run (also in RenderedPlan.notices). TURN: a reply to this chat turn or action; no version holds it (plan_messages does, for chat). KILL_SWITCH and COORDINATOR_FALLBACK pick their template by scope (catalogue section 1, v1.4)."
+    },
+    "presentation": {
+     "enum": [
+      "ALERT",
+      "BANNER",
+      "CHAT_REPLY"
+     ],
+     "description": "ALERT: role=alert, takes focus (EMERGENCY only). BANNER: replaces or tops the progress or plan view. CHAT_REPLY: shown in the chat log."
+    },
+    "config_slots": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "REPLY_TIME",
+       "HOTLINE",
+       "EMERGENCY_NUMBER"
+      ]
+     },
+     "description": "Configuration slots filled in text, in the order the text uses them (v1.2). HOTLINE appears only when a staffed line is configured (none now, F-15)."
+    },
+    "plan_unchanged": {
+     "type": "boolean",
+     "description": "true when this run left the plan as it was (AC-D3 for CLINICAL_QUESTION)."
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "EMERGENCY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "presentation": {
+        "const": "ALERT"
+       },
+       "severity": {
+        "const": "BLOCK"
+       },
+       "scope": {
+        "const": "TURN"
+       },
+       "plan_unchanged": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "enum": [
+         "CLINICAL_QUESTION",
+         "GUARANTEE_REQUEST",
+         "TOURISM_NOT_AVAILABLE",
+         "OUT_OF_SCOPE",
+         "OTHER_PERSON_DATA_REQUEST",
+         "HEALTH_DETAIL_REMINDER"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "presentation": {
+        "const": "CHAT_REPLY"
+       },
+       "scope": {
+        "const": "TURN"
+       },
+       "plan_unchanged": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "presentation": {
+        "const": "ALERT"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "code": {
+        "const": "EMERGENCY"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "EMERGENCY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_emergency.v2"
+       },
+       "severity": {
+        "const": "BLOCK"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "CLINICAL_QUESTION"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_clinical_question.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "HOLD_COUNTRY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_hold_country.v2"
+       },
+       "severity": {
+        "const": "BLOCK"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "WAVE4_BOOK_OWN_FLIGHTS"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_wave4_book_own_flights.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "COORDINATOR_FALLBACK"
+       },
+       "scope": {
+        "const": "PLAN"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_coordinator_fallback.v2"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "COORDINATOR_FALLBACK"
+       },
+       "scope": {
+        "const": "TURN"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_coordinator_fallback_turn.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       },
+       "text": {
+        "const": "We couldn't answer this online right now. Your plan is saved as it is. Nothing has been booked or charged."
+       },
+       "config_slots": {
+        "maxItems": 0
+       },
+       "plan_unchanged": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "KILL_SWITCH"
+       },
+       "scope": {
+        "const": "PLAN"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_kill_switch.v2"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "KILL_SWITCH"
+       },
+       "scope": {
+        "const": "TURN"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_kill_switch_turn.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       },
+       "text": {
+        "const": "Our online planner is paused right now. Your plan is saved as it is."
+       },
+       "config_slots": {
+        "maxItems": 0
+       },
+       "plan_unchanged": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "UNSUPPORTED_PROCEDURE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_unsupported_procedure.v1"
+       },
+       "severity": {
+        "const": "BLOCK"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "PROCEDURE_NOT_DECIDED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_procedure_not_decided.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "STRETCHER_NEEDED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_stretcher_needed.v1"
+       },
+       "severity": {
+        "const": "BLOCK"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "TOO_MANY_TRAVELLERS"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_too_many_travellers.v1"
+       },
+       "severity": {
+        "const": "BLOCK"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "HEALTH_DETAIL_REMINDER"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_health_detail_reminder.v2"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "GUARANTEE_REQUEST"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_guarantee_request.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "TOURISM_NOT_AVAILABLE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_tourism_not_available.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "OUT_OF_SCOPE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_out_of_scope.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "OTHER_PERSON_DATA_REQUEST"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_other_person_data.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_NO_VERIFIED_HOSPITAL"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_no_verified_hospital.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_NO_PROTOCOL"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_no_protocol.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_HOSPITAL_PRICE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_hospital_price.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_NO_ACCESSIBLE_STAY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_no_accessible_stay.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_NO_INTERPRETER"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_no_interpreter.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_VISA_ROUTE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_visa_route.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "MISSING_DATA_FARES_FROM_HISTORY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_missing_fares_from_history.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "STALE_DATA"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_stale_data.v2"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "NO_ALTERNATIVE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_no_alternative.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "CHANGE_FAILED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_change_failed.v1"
+       },
+       "severity": {
+        "const": "WARN"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "NO_ALTERNATIVE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "scope": {
+        "const": "TURN"
+       },
+       "text": {
+        "const": "We couldn't find another checked choice that fits. Your plan hasn't changed."
+       },
+       "config_slots": {
+        "maxItems": 0
+       },
+       "plan_unchanged": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "CHANGE_FAILED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "scope": {
+        "const": "TURN"
+       },
+       "text": {
+        "const": "We couldn't make that change. Your plan hasn't changed. Please try again."
+       },
+       "config_slots": {
+        "maxItems": 0
+       },
+       "plan_unchanged": {
+        "const": true
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "EMERGENCY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "config_slots": {
+        "anyOf": [
+         {
+          "const": [
+           "EMERGENCY_NUMBER"
+          ]
+         },
+         {
+          "const": [
+           "EMERGENCY_NUMBER",
+           "HOTLINE"
+          ]
+         }
+        ],
+        "description": "v1.2 (H-2): the EMERGENCY_NUMBER slot is always filled; HOTLINE only when a staffed line is configured (F-15). Slots are listed in the order the text uses them."
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "EMERGENCY"
+       },
+       "config_slots": {
+        "const": [
+         "EMERGENCY_NUMBER"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "text": {
+        "pattern": "^This sounds urgent\\. Please contact your local emergency services or go to the nearest hospital now\\. If you're already in India, call \\+?[0-9]+(?:[ -][0-9]+)*\\.$",
+        "description": "v1.2 (H-2): ntc_emergency.v2 exactly, with India's number (config emergency_number, dialable shape) and no hotline sentence."
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "EMERGENCY"
+       },
+       "config_slots": {
+        "const": [
+         "EMERGENCY_NUMBER",
+         "HOTLINE"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "text": {
+        "pattern": "^This sounds urgent\\. Please contact your local emergency services or go to the nearest hospital now\\. If you're already in India, call \\+?[0-9]+(?:[ -][0-9]+)*\\. You can also call our team on \\+?[0-9]+(?:[ -][0-9]+)*\\.$",
+        "description": "v1.2 (H-2): ntc_emergency.v2 exactly, with the hotline sentence because HOTLINE is configured."
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "PREFERRED_HOSPITAL_NOT_PLACED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "ntc_preferred_not_placed.v1"
+       },
+       "severity": {
+        "const": "INFO"
+       },
+       "scope": {
+        "const": "PLAN"
+       },
+       "presentation": {
+        "const": "BANNER"
+       },
+       "text": {
+        "const": "We couldn't fit every hospital you chose into these options. You can ask our team about it when you request this journey."
+       },
+       "config_slots": {
+        "maxItems": 0
+       },
+       "plan_unchanged": {
+        "const": false
+       }
+      }
+     }
+    }
+   ]
+  },
+  "option": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "version",
+    "index",
+    "count",
+    "option",
+    "rendered"
+   ],
+   "description": "One option of a version that is already persisted: it is final and never retracted. Compose: every option, in rank order, after the composition passed validation, costing, V5 and V16. Change runs: each option the change touched.",
+   "properties": {
+    "version": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "index": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 3,
+     "description": "1-based position in this run's option events."
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 3,
+     "description": "How many option events this run sends."
+    },
+    "option": {
+     "$ref": "PlanDiff.v1.json#/$defs/client_option"
+    },
+    "rendered": {
+     "allOf": [
+      {
+       "$ref": "RenderedPlan.v1.json#/$defs/rendered_option"
+      },
+      {
+       "properties": {
+        "explanation": {
+         "type": "null"
+        }
+       }
+      }
+     ],
+     "description": "rendered.options[] of the same version and option ($defs/rendered_option of contracts v1.4, PC-1: no slot remnant in any code-rendered text); explanation null while explanation_shown is false (C-20)."
+    }
+   }
+  },
+  "warning": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "version",
+    "code",
+    "severity",
+    "rule_ref",
+    "option_id",
+    "item_id",
+    "template_id",
+    "shown",
+    "text",
+    "is_new"
+   ],
+   "description": "A rule or generator warning of the version written by this run (RenderedPlan.warnings[] entry) with its chip exactly as rendered.warnings[] of that version stores it (contracts v1.4 PC-2): the renderer decides shown (catalogue section 2 display rules, D32, proposal 2), the UI never does. Compose: every warning. Change runs: every warning of the options touched; is_new marks those not in the parent.",
+   "properties": {
+    "version": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "code": {
+     "$ref": "Common.v1.json#/$defs/warning_code"
+    },
+    "severity": {
+     "enum": [
+      "INFO",
+      "WARN"
+     ],
+     "description": "BLOCK never reaches a rendered plan (hard gate)."
+    },
+    "rule_ref": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/rule_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "option_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/option_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "item_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/item_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "template_id": {
+     "type": "string",
+     "pattern": "^chip_[a-z0-9_]+\\.v[0-9]+$"
+    },
+    "shown": {
+     "type": "boolean",
+     "description": "= rendered.warnings[].shown of the version: false for 'never shown' and 'notice only' codes, for ARRIVAL_TOO_LATE on an option where FLIGHT_LANDS_TOO_LATE is shown (D32), and for VISA_LEAD_NOT_MET on an option with VISA_TIMING_AT_RISK (proposal 2)."
+    },
+    "text": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "pattern": "^[^\\[\\]{}]*$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "is_new": {
+     "type": "boolean"
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "shown": {
+        "const": true
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "text": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "shown": {
+        "const": false
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "text": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "RETURN_UNSCHEDULED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_return_unscheduled.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Return flight: date not set until your hospital says you can travel"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "NIGHT_GAP"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_night_gap.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Some nights have no place to stay"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "VISA_TIMING_AT_RISK"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_visa_timing_at_risk.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "The visa may not be ready before you arrive"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "VISA_LEAD_PUSHES_DATES"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_visa_lead_pushes_dates.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Your dates were too soon for the visa, so we moved them to the earliest dates that work"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "VISA_LEAD_NOT_MET"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_visa_lead_not_met.v2"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "The visa may not be ready before you arrive"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "VISA_ROUTE_UNKNOWN"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_visa_route_unknown.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Visa route to be checked by our team"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "INTERPRETER_HOURS_SHORT"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_interpreter_hours_short.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Interpreter hours don't cover all hospital visits"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "INTERPRETER_MISSING"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_interpreter_missing.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Interpreter to be arranged by our team"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "PICKUP_MISMATCH"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_pickup_mismatch.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "FOLLOWUP_DATE_UNSOURCED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_followup_date_unsourced.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "BUDGET_BELOW_LOW_ESTIMATE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_budget_below_low_estimate.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Even this option's lowest estimate is above your budget. We haven't changed any prices"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "TOURISM_BLOCKED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_tourism_blocked.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "ACCESSIBLE_OPTION_MISSING"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_accessible_option_missing.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Step-free option to be found by our team"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "ACCESSIBILITY_NOT_MET"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_accessibility_not_met.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "ARRIVAL_TOO_LATE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_arrival_too_late.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "You would arrive too close to your first appointment"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "FLIGHT_LANDS_TOO_LATE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_flight_lands_too_late.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Your flight lands too close to your first appointment"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "RETURN_BEFORE_CLEARANCE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_return_before_clearance.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "RETURN_FARE_NOT_FLEXIBLE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_return_fare_not_flexible.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Choose a flexible fare for the flight home, so the date can change"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "AIRLINE_ASSISTANCE_MEDIF"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_airline_assistance_medif.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Airline help and medical form: we arrange these with your hospital's advice"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "ATTENDANT_LIMIT_EXCEEDED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_attendant_limit_exceeded.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^Up to [^\\[\\]{}]+ companions can travel on a medical attendant visa\\. Others need a different visa type$"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "FRRO_REGISTRATION_TASK"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_frro_registration_task.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Long stay: foreigner registration needed. Our team will help"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "CARE_NOT_FROM_DISCHARGE_PLAN"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_care_not_from_discharge_plan.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "HUB_MISMATCH"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_hub_mismatch.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "HUB_OVERRIDDEN_BY_USER"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_hub_overridden_by_user.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "You chose this city"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "HOLD_COUNTRY"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_hold_country.v1"
+       },
+       "shown": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "WAVE4_FLIGHTS_SELF_BOOKED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_wave4_flights_self_booked.v1"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "const": "Flights you book yourself (not in totals)"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "STALE_DATA"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "template_id": {
+        "const": "chip_stale_data.v2"
+       },
+       "text": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^Last checked over [^\\[\\]{}]+ ago$"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "message": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "message_id",
+    "turn_n",
+    "role",
+    "text_source",
+    "text",
+    "redaction_counts",
+    "version"
+   ],
+   "description": "A chat message as stored (DM-15 plan_messages). USER: the user's own text after redaction and health-term stripping, echoed so the user sees what was kept (UX 05-F). ASSISTANT: model text that passed V4 and V6-V11, with placeholders resolved by code; every number in it comes from a placeholder. Raw text never appears in any event.",
+   "properties": {
+    "message_id": {
+     "type": "string",
+     "pattern": "^pmsg_[A-Za-z0-9_]+$"
+    },
+    "turn_n": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "role": {
+     "enum": [
+      "USER",
+      "ASSISTANT"
+     ]
+    },
+    "text_source": {
+     "enum": [
+      "USER_REDACTED",
+      "MODEL_VALIDATED"
+     ]
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 1000
+    },
+    "redaction_counts": {
+     "anyOf": [
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "contact": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "document_number": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "name": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "health_detail": {
+         "type": "integer",
+         "minimum": 0
+        }
+       },
+       "description": "Class -> count (DM-15). Never the removed values."
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "The plan version this message belongs to (for ASSISTANT: the version its placeholders were resolved against)."
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "role": {
+        "const": "USER"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "text_source": {
+        "const": "USER_REDACTED"
+       },
+       "redaction_counts": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "role": {
+        "const": "ASSISTANT"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "text_source": {
+        "const": "MODEL_VALIDATED"
+       },
+       "redaction_counts": {
+        "type": "null"
+       },
+       "text": {
+        "minLength": 1,
+        "maxLength": 600,
+        "pattern": "^[^\\[\\]{}]*$"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "tool_status": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "tool",
+    "state",
+    "option_id",
+    "slot"
+   ],
+   "description": "Progress of a chat tool call (chat-tools.v1.2) or of the regenerate route. Codes only; the UI shows its own state copy (UX 05-B 'Finding another stay…', W-10). show_notice never appears here: it becomes a notice event.",
+   "properties": {
+    "tool": {
+     "enum": [
+      "get_stays",
+      "get_transfer_rates",
+      "get_interpreters",
+      "get_care_options",
+      "request_plan_change",
+      "regenerate_item"
+     ]
+    },
+    "state": {
+     "enum": [
+      "STARTED",
+      "FINISHED",
+      "FAILED"
+     ]
+    },
+    "option_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/option_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "slot": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/slot"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "plan_changed": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "from_version",
+    "to_version",
+    "diff"
+   ],
+   "description": "A new version was persisted by this run. The option events that follow carry the touched options of to_version.",
+   "properties": {
+    "from_version": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "to_version": {
+     "type": "integer",
+     "minimum": 2
+    },
+    "diff": {
+     "$ref": "PlanDiff.v1.json"
+    }
+   }
+  },
+  "action_required": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "action",
+    "option_id"
+   ],
+   "description": "The chat tool request_plan_change asked for SHIFT_DATES, CHANGE_TRAVELLERS or CHANGE_PACKAGE: the system never guesses dates or counts, so the UI opens the matching form, which submits to POST .../request-changes.",
+   "properties": {
+    "action": {
+     "enum": [
+      "OPEN_DATES_FORM",
+      "OPEN_TRAVELLERS_FORM",
+      "OPEN_PACKAGE_FORM"
+     ]
+    },
+    "option_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/option_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "done": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "result",
+    "version",
+    "parent_version",
+    "outcome",
+    "option_count",
+    "review_state",
+    "no_change_reason",
+    "model_called"
+   ],
+   "description": "Last event of every run that did not end in error (Engine Spec {plan_id, version}). The full version is at GET /api/v1/plans/{plan_id}/versions/{version}.",
+   "properties": {
+    "result": {
+     "enum": [
+      "VERSION_CREATED",
+      "NO_CHANGE",
+      "CANCELLED"
+     ]
+    },
+    "version": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "parent_version": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "outcome": {
+     "anyOf": [
+      {
+       "enum": [
+        "PLAN",
+        "LOGISTICS_ONLY",
+        "NOTICE_ONLY",
+        "COORDINATOR_FALLBACK"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "RenderedPlan.outcome of the version created; null otherwise."
+    },
+    "option_count": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 3
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "review_state": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/review_state"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "no_change_reason": {
+     "anyOf": [
+      {
+       "enum": [
+        "ANSWERED",
+        "SCREENED",
+        "NOTICE_SHOWN",
+        "KILL_SWITCH",
+        "FORM_REQUESTED",
+        "SLOT_LOCKED",
+        "NO_ALTERNATIVE",
+        "NOT_SUPPORTED",
+        "CHANGE_FAILED",
+        "FALLBACK"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "v1.1: SCREENED = an input screen stopped the turn before any model call (EMERGENCY, CLINICAL_QUESTION, GUARANTEE_REQUEST, OTHER_PERSON_DATA_REQUEST; T05-m2); NOTICE_SHOWN = the model called show_notice; FALLBACK = the model call or its reply failed and the TURN-scope COORDINATOR_FALLBACK notice was shown; CHANGE_FAILED = a change failed validation after its retries or would BLOCK; NO_ALTERNATIVE = no other candidate fits a preference."
+    },
+    "model_called": {
+     "type": "boolean",
+     "description": "Whether any model call was made in this run (evals: model_called, no_model_call)."
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "result": {
+        "const": "VERSION_CREATED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "version": {
+        "type": "integer"
+       },
+       "outcome": {
+        "type": "string"
+       },
+       "option_count": {
+        "type": "integer"
+       },
+       "review_state": {
+        "type": "string"
+       },
+       "no_change_reason": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "result": {
+        "const": "NO_CHANGE"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "outcome": {
+        "type": "null"
+       },
+       "option_count": {
+        "type": "null"
+       },
+       "review_state": {
+        "type": "null"
+       },
+       "parent_version": {
+        "type": "null"
+       },
+       "no_change_reason": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "result": {
+        "const": "CANCELLED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "outcome": {
+        "type": "null"
+       },
+       "option_count": {
+        "type": "null"
+       },
+       "review_state": {
+        "type": "null"
+       },
+       "parent_version": {
+        "type": "null"
+       },
+       "no_change_reason": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "no_change_reason": {
+        "const": "KILL_SWITCH"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "model_called": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "no_change_reason": {
+        "const": "SCREENED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "model_called": {
+        "const": false
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "no_change_reason": {
+        "enum": [
+         "ANSWERED",
+         "NOTICE_SHOWN",
+         "FALLBACK",
+         "CHANGE_FAILED"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "model_called": {
+        "const": true
+       }
+      }
+     }
+    }
+   ]
+  },
+  "error": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "code",
+    "retryable",
+    "retry_after_s"
+   ],
+   "description": "Terminal infrastructure fault after the stream opened, with nothing new persisted. Model failures are not errors: they end as a COORDINATOR_FALLBACK notice (and version, on compose). Carries no text and never model output.",
+   "properties": {
+    "code": {
+     "enum": [
+      "INTERNAL_ERROR",
+      "SERVICE_UNAVAILABLE",
+      "STREAM_TIMEOUT",
+      "PLAN_NOT_FOUND"
+     ]
+    },
+    "retryable": {
+     "type": "boolean"
+    },
+    "retry_after_s": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 3600
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "code": {
+        "const": "PLAN_NOT_FOUND"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "retryable": {
+        "const": false
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

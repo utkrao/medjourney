@@ -1,4 +1,4 @@
-// Planner API shapes (WP-16 part 1; API contract v1.1 §3, §5; contracts/api-v1.1.1/schemas).
+// Planner API shapes (WP-16; API contract v1.2 §3, §5; contracts/api-v1.2/schemas).
 //
 // Hand-written TypeScript views of PlanEvent.v1, PlanView.v1 and the parts of PlanDiff.v1 the server reads
 // (ADR-013: the JSON Schemas are the contract of record and win on any difference). The tests check every event

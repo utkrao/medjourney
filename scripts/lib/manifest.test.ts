@@ -36,7 +36,7 @@ describe('manifest', () => {
     for (const ok of ['schemas/PlanEvent.v1.json', 'examples/PlanView.E124-fallback-version.json', 'api-contract-v1.md']) assert.equal(isContractPath(ok, API_SPEC), true, ok);
     for (const no of ['README.md', 'rules/x.md', 'MANIFEST.json', 'schemas/.DS_Store', 'check_t032b.py']) assert.equal(isContractPath(no, API_SPEC), false, no);
     const m = buildManifest(files({ 'schemas/P.v1.json': '{}', 'api-contract-v1.md': '# api\n', 'notes.md': 'x' }), API_SPEC);
-    assert.deepEqual([m.api_contract_version, m.contracts_version, m.source, m.files.map((f) => f.path)], ['api-v1.1.1', undefined, 'Sprint-2/api', ['api-contract-v1.md', 'schemas/P.v1.json']]);
+    assert.deepEqual([m.api_contract_version, m.contracts_version, m.source, m.files.map((f) => f.path)], ['api-v1.2', undefined, 'Sprint-2/api', ['api-contract-v1.md', 'schemas/P.v1.json']]);
     assert.deepEqual(parseManifest(serialiseManifest(m), API_SPEC), m);
     assert.throws(() => parseManifest(serialiseManifest(m)), /contracts_version is undefined/, 'a contracts check refuses the API manifest');
   });

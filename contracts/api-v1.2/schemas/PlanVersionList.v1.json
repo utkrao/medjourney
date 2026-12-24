@@ -1,0 +1,159 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "PlanVersionList.v1.json",
+ "$comment": "api-v1.2 (T-042a, 24 Dec 2026) on planner contracts v1.5. Refs resolve by $id against Sprint-1/planner/schemas (contracts v1.5) plus Sprint-2/api/schemas. Keywords: only those already used in Sprint-1/planner/schemas (no oneOf, no not, no else). File names stay *.v1.json until data is persisted (WP-14) or a client outside the repository exists (C-41); the contract version and the frozen copy (app/contracts/api-v1.2) identify the version. Contract: Sprint-2/api/api-contract-v1.md (v1.2 changelog at the top).",
+ "title": "PlanVersionList.v1 - the version list of a plan (P4; v1.2)",
+ "description": "GET /api/v1/plans/{plan_id}/versions: every version of the plan, newest first, 50 per page (?before=<version>). Codes, IDs and counts only: no plan content (P3 reads a version). cause_action is the version's PlanDiff cause.action (null for version 1).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "plan_id",
+  "current_version",
+  "versions"
+ ],
+ "properties": {
+  "plan_id": {
+   "type": "string",
+   "pattern": "^pln_[A-Za-z0-9_]+$"
+  },
+  "current_version": {
+   "anyOf": [
+    {
+     "type": "integer",
+     "minimum": 1
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "null only when no version exists yet (a P1 run cancelled before version 1)."
+  },
+  "versions": {
+   "type": "array",
+   "maxItems": 50,
+   "items": {
+    "$ref": "#/$defs/version_item"
+   }
+  }
+ },
+ "$defs": {
+  "version_item": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "version",
+    "parent_version",
+    "created_at",
+    "created_by",
+    "outcome",
+    "review_state",
+    "cause_action",
+    "changes_count",
+    "options_changed"
+   ],
+   "properties": {
+    "version": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "parent_version": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "created_at": {
+     "$ref": "Common.v1.json#/$defs/date_time"
+    },
+    "created_by": {
+     "enum": [
+      "AI",
+      "USER",
+      "COORDINATOR"
+     ]
+    },
+    "outcome": {
+     "enum": [
+      "PLAN",
+      "LOGISTICS_ONLY",
+      "NOTICE_ONLY",
+      "COORDINATOR_FALLBACK"
+     ]
+    },
+    "review_state": {
+     "$ref": "Common.v1.json#/$defs/review_state"
+    },
+    "cause_action": {
+     "anyOf": [
+      {
+       "$ref": "PlanDiff.v1.json#/$defs/cause/properties/action"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "changes_count": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "options_changed": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/option_id"
+     },
+     "description": "Options with an entry in the diff's changes[] or totals[], sorted."
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "version": {
+        "const": 1
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "parent_version": {
+        "type": "null"
+       },
+       "cause_action": {
+        "type": "null"
+       },
+       "changes_count": {
+        "const": 0
+       },
+       "options_changed": {
+        "maxItems": 0
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "parent_version": {
+        "type": "null"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "version": {
+        "const": 1
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}
