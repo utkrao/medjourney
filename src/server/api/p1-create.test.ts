@@ -157,6 +157,18 @@ describe('P1 success: fallbacks, the kill switch and screens', () => {
     assert.equal(reads, 2, 'a run a screen stops never reads it: no read at the start of a run');
   });
 
+  test('review K-8: a flag store that cannot be read counts as on: the coordinator hand-off, no model call, never an error; alerted', async () => {
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });
+    h.flags.killSwitch = async () => {
+      throw new Error('flag store down (synthetic)');
+    };
+    const events = await checkedEvents(await h.create());
+    assert.deepEqual(events.map((e) => e.type).filter((t) => t !== 'progress'), ['notice', 'done']);
+    assert.deepEqual([(events.at(-2)?.data as { code: string }).code, (events.at(-1)?.data as { outcome: string; model_called: boolean }).outcome, (events.at(-1)?.data as { model_called: boolean }).model_called], ['KILL_SWITCH', 'COORDINATOR_FALLBACK', false]);
+    assert.equal(h.transport.calls.length, 0, 'no model call');
+    assert.deepEqual(h.alerts.map((a) => [a.code, a.error]), [['FLAG_STORE_ERROR', 'Error']], 'alerted with the error class only, never its message');
+  });
+
   test('the kill switch is read live: switched off again, the next P1 composes', async () => {
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });
     const outcome = (events: PlanEvent[]) => (events.at(-1)?.data as { outcome: string }).outcome;

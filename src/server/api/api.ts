@@ -32,7 +32,7 @@ import { planSessionView, planView, versionListItem } from './views.ts';
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
-export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
+export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
 
 export type PlannerApiDeps = {
   /** The WP-08 pipeline's I/O: the validator, the model (the replay transport, WP-10) and retrieval. */
@@ -111,6 +111,20 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       // an alert sink must never break a request
     }
   };
+
+  /**
+   * FLAG-1, read before every model call (API §2.10). Review K-8 (decided in C-40; API v1.2 §2.10): a flag store that
+   * can't be read counts as ON, so the run takes its kill-switch path (the coordinator hand-off keeps the answers) and
+   * never ends in an error. The failed read is alerted with codes and IDs only.
+   */
+  async function killSwitchOn(where: { request_id: string; plan_id: string; run_id: string }): Promise<boolean> {
+    try {
+      return (await deps.flags.killSwitch()) === true;
+    } catch (e) {
+      alert({ code: 'FLAG_STORE_ERROR', error: e, ...where });
+      return true;
+    }
+  }
 
   // ---------------------------------------------------------------- access (API §2.4)
 
@@ -350,7 +364,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
         const data = progress.next(stage, hub);
         if (data !== null && !run.ended()) run.emit('progress', data);
       },
-      killSwitch: () => deps.flags.killSwitch(),
+      killSwitch: () => killSwitchOn({ request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }),
       cancelled: () => run.cancelRequested(),
     };
     const pipelineDeps: PipelineDeps = {

@@ -8,7 +8,7 @@
 
 ## Kill switch (FLAG-1, API §2.10; review J-8)
 
-The flag store is read **before every model call**, and nowhere else. On P1 that read comes after the screens, retrieval and the generator. A run a screen stops never reads it: an emergency or a hold always gets its own notice. A switched-on run ends in a COORDINATOR_FALLBACK version with the KILL_SWITCH notice, which keeps the visa block for the team. A switch turned on between a failed attempt and its retry stops the retry. The start-up value comes from `PLANNER_KILL_SWITCH` (docs/configuration.md). The in-memory flag store has no cache; a production store caches the flag for at most 30 s (AC-D11).
+The flag store is read **before every model call**, and nowhere else. On P1 that read comes after the screens, retrieval and the generator. A run a screen stops never reads it: an emergency or a hold always gets its own notice. A switched-on run ends in a COORDINATOR_FALLBACK version with the KILL_SWITCH notice, which keeps the visa block for the team. A switch turned on between a failed attempt and its retry stops the retry. The start-up value comes from `PLANNER_KILL_SWITCH` (docs/configuration.md). The in-memory flag store has no cache; a production store caches the flag for at most 30 s (AC-D11). **Review K-8 (C-40; API v1.2 §2.10):** a flag store that can't be read counts as **on**: the run takes the kill-switch path (on P1 the coordinator hand-off), never a stream `error`, and the failed read is alerted as `FLAG_STORE_ERROR` (codes and IDs only).
 
 ## Progress events (API §5.1; review J-7)
 
