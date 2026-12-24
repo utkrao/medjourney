@@ -9,10 +9,10 @@ import { join } from 'node:path';
 import { after, describe, test, type TestContext } from 'node:test';
 import { loadHospitalTokens } from '../check-synthetic.ts';
 import { sha256 } from '../lib/manifest.ts';
-import { repoRoot } from '../lib/repo.ts';
+import { repoRoot, walkFiles } from '../lib/repo.ts';
 import { compileRules, type Lexicon, scanJson } from '../lib/synthetic.ts';
 import { apply, emptySchema, parseSql } from '../../db/test-support/sql.ts';
-import { convertTemplates, SEED_FORMAT, type SeedFile, serialiseSeed, TABLE_SPECS } from './convert.ts';
+import { convertTemplates, isSourceReference, SEED_FORMAT, type SeedFile, serialiseSeed, TABLE_SPECS } from './convert.ts';
 import { findTemplates, main, readTemplates, SEED_DIR } from './seed.ts';
 
 const seedDir = join(repoRoot, SEED_DIR);
@@ -61,16 +61,43 @@ describe('fixtures/seed', () => {
     assert.ok(load('hubs.json').rows.some((r) => r['status'] === 'ACTIVE'), 'the seed has active hubs to check');
   });
 
-  test('hospitals are placeholders only: hosp_<hub>_Tnn and "Test Hospital Tnn (synthetic)", no contacts', () => {
+  test("review H-7 (T-035): the seed's own verified rows pass the D-2 source rule (ACTIVE hubs, active package fees, VERIFIED hospitals)", () => {
+    const rows = [
+      ...load('hubs.json').rows.filter((r) => r['status'] === 'ACTIVE').map((r) => [`hub ${String(r['code'])}`, r['source_ref']] as const),
+      ...load('package_prices.json').rows.filter((r) => r['active'] === true).map((r) => [`fee ${String(r['id'])}`, r['source_ref']] as const),
+      ...load('hospitals.json').rows.filter((r) => r['verification_status'] === 'VERIFIED').map((r) => [`hospital ${String(r['id'])}`, r['source_ref']] as const),
+    ];
+    assert.ok(rows.length >= 9, `${rows.length} rows checked (2 hubs and 7 fees at least)`);
+    assert.deepEqual(rows.filter(([, source]) => typeof source !== 'string' || !isSourceReference(source)).map(([what]) => what), []);
+  });
+
+  test('hospitals are placeholders only: hosp_<hub>_Snn and "Test Hospital Snn (synthetic)", no contacts (D-3: the seed has its own S scope)', () => {
     const rows = byTable.get('hospitals')?.rows ?? [];
     assert.ok(rows.length > 0);
     for (const r of rows) {
-      assert.match(String(r['id']), /^hosp_[a-z]{3}_T[0-9]{2}$/);
-      assert.match(String(r['display_name']), /^Test Hospital T[0-9]{2} \(synthetic\)$/);
+      assert.match(String(r['id']), /^hosp_[a-z]{3}_S[0-9]{2}$/);
+      assert.match(String(r['display_name']), /^Test Hospital S[0-9]{2} \(synthetic\)$/);
       assert.equal(String(r['id']).slice(-3), String(r['display_name']).slice(14, 17));
       for (const k of ['legal_name', 'address', 'intl_desk_contact']) assert.ok(!(k in r), k);
       assert.deepEqual(r['accreditations'], []);
     }
+  });
+
+  test('review D-3 (T-024): no placeholder ID of the seed names a record in the contracts examples or the eval set', () => {
+    // Every string value in contracts/v1.4/examples and evals/v1.3 (scenarios and fixtures).
+    const strings = new Set<string>();
+    const collect = (v: unknown): void => {
+      if (typeof v === 'string') strings.add(v);
+      else if (Array.isArray(v)) v.forEach(collect);
+      else if (v !== null && typeof v === 'object') Object.values(v).forEach(collect);
+    };
+    for (const dir of [join(repoRoot, 'contracts', 'v1.4', 'examples'), join(repoRoot, 'evals', 'v1.3')]) {
+      for (const rel of walkFiles(dir)) if (rel.endsWith('.json')) collect(JSON.parse(readFileSync(join(dir, rel), 'utf8')));
+    }
+    assert.ok(strings.has('hosp_ccu_T01'), 'the contract and eval hospitals are scanned');
+    const placeholders = ['hospitals', 'partner_orgs', 'procedure_protocols', 'hospital_packages', 'rate_cards'].flatMap((t) => (byTable.get(t)?.rows ?? []).map((r) => String(r['id'])));
+    assert.ok(placeholders.length > 0);
+    assert.deepEqual(placeholders.filter((id) => strings.has(id)), []);
   });
 });
 

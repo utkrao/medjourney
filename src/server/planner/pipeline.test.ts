@@ -19,7 +19,7 @@ import { deps as validatorDeps } from '../../core/test-support/validator-deps.ts
 import { buildRetryMessage, RETRY_HEADER } from '../../core/validator/retry.ts';
 import { validateComposition } from '../../core/validator/validator.ts';
 import { endTurn, fallbackAnswer, refusal } from '../../llm/test-support/recordings.ts';
-import { DEFAULT_PIPELINE_CONFIG, PipelineSchemaError, runPlanPipeline, type PipelineConfig } from './pipeline.ts';
+import { DEFAULT_PIPELINE_CONFIG, faultTrace, PipelineCancelledError, PipelineSchemaError, runPlanPipeline, type PipelineConfig, type PipelineControl } from './pipeline.ts';
 import { harness, referenceComposition } from './test-support/harness.ts';
 
 const requestE01 = readContract('examples/PlanRequest.E01.json') as PlanRequest;
@@ -191,7 +191,7 @@ describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
     const { plan, trace } = await runE01([]).run;
     assert.deepEqual([plan.outcome, plan.validation.attempts, plan.validation.failures, plan.generated_by.model], ['COORDINATOR_FALLBACK', 1, [], null]);
     assert.equal(trace.fallback_reason, 'TRANSPORT_ERROR');
-    assert.match(trace.attempts[0]?.transport_error ?? '', /no recorded compose response/);
+    assert.equal(trace.attempts[0]?.transport_error, 'NO_RECORDING', 'review J-9: the code, never the message');
   });
 
   test('review W-1 (T-027 P1, P1b): a malformed provider response is COORDINATOR_FALLBACK (TRANSPORT_ERROR), never a TypeError', async () => {
@@ -207,8 +207,8 @@ describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
     for (const [i, response] of malformed.entries()) {
       const { plan, trace } = await runE01([{ route: 'compose', response: response as never }]).run;
       assert.deepEqual([plan.outcome, trace.fallback_reason, plan.validation.attempts], ['COORDINATOR_FALLBACK', 'TRANSPORT_ERROR', 1], `case ${i}`);
-      assert.match(trace.attempts[0]?.transport_error ?? '', /^compose: malformed provider response/, `case ${i}`);
-      assert.equal((trace.attempts[0]?.transport_error ?? '').includes('Test Hospital'), false, 'the payload never reaches the trace');
+      assert.equal(trace.attempts[0]?.transport_error, 'MALFORMED_RESPONSE', `case ${i}`);
+      assert.equal(JSON.stringify(trace).includes('Test Hospital') || JSON.stringify(trace).includes('malformed provider response'), false, 'neither the payload nor the message reaches the trace');
       assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), [], `case ${i}`);
     }
   });
@@ -319,5 +319,117 @@ describe('every offline-plannable eval scenario renders a schema-valid plan (ref
   test('counts', () => {
     console.log(`pipeline sweep: ${tally.scenarios} scenarios rendered schema-valid; plan notices equal in ${tally.notices}; rendered_text_includes ${tally.text}; user_arranged_equals ${tally.userArranged}`);
     assert.ok(tally.scenarios >= 100, `${tally.scenarios} scenarios`);
+  });
+});
+
+describe('WP-16 run controls (T-038): progress stages, kill switch before every model call, cancel checkpoints', () => {
+  const withControl = (control: PipelineControl, recordings: Parameters<typeof harness>[0]['recordings'], cs: CandidateSet = csE01) => {
+    const h = harness({ recordings, countryConfig: cs, candidates: cs, ids: E01_IDS });
+    return { h, run: runPlanPipeline(clone(requestE01), { ...h.deps, control }, config()) };
+  };
+
+  test('E01: every stage is reported once, in Engine Spec order, with the hub known from screening on; the plan is unchanged', async () => {
+    const stages: string[] = [];
+    const { run } = withControl({ onStage: (s, hub) => stages.push(`${s}:${hub}`) }, [{ route: 'compose', response: endTurn(compE01) }]);
+    const { plan } = await run;
+    assert.deepEqual(stages, ['screening:CCU', 'retrieving:CCU', 'scheduling:CCU', 'generating_options:CCU', 'composing:CCU', 'validating:CCU', 'costing:CCU', 'rendering:CCU']);
+    assert.deepEqual(withoutTimestamps(plan), withoutTimestamps(renderedE01));
+  });
+
+  test('a retry reports composing and validating again; a hold-list country reports screening only, with no hub', async () => {
+    const stages: string[] = [];
+    await withControl({ onStage: (s) => stages.push(s) }, [{ route: 'compose', response: endTurn(injection) }, { route: 'compose', response: endTurn(compE01) }]).run;
+    assert.deepEqual(stages.slice(4), ['composing', 'validating', 'composing', 'validating', 'costing', 'rendering']);
+    const cc = clone(csE01);
+    Object.assign(cc.countries[0] as object, { wave: 'HOLD', default_hubs: [] });
+    const held: string[] = [];
+    const { plan } = await withControl({ onStage: (s, hub) => held.push(`${s}:${hub}`) }, [], cc).run;
+    assert.deepEqual([held, plan.outcome], [['screening:null'], 'NOTICE_ONLY']);
+  });
+
+  test('API §2.10: the kill switch on gives COORDINATOR_FALLBACK with the KILL_SWITCH notice (PLAN template, [REPLY_TIME]) and no model call', async () => {
+    const stages: string[] = [];
+    const { h, run } = withControl({ killSwitch: () => true, onStage: (s) => stages.push(s) }, [{ route: 'compose', response: endTurn(compE01) }]);
+    const { plan, trace } = await run;
+    assert.equal(h.transport.calls.length, 0, 'no model call');
+    assert.deepEqual([plan.outcome, plan.options, plan.notices, plan.review_state, plan.generated_by.mode, plan.generated_by.model], ['COORDINATOR_FALLBACK', [], [{ code: 'KILL_SWITCH', template_id: 'ntc_kill_switch.v2' }], 'PENDING_COORDINATOR', 'COORDINATOR', null]);
+    assert.equal(plan.rendered.notices[0]?.text, 'Our online planner is paused right now. Our team will prepare your plan within 2 business days.');
+    assert.deepEqual(plan.validation, { passed: false, attempts: 0, checks_run: [], failures: [] });
+    assert.deepEqual([trace.fallback_reason, trace.attempts.length], ['KILL_SWITCH', 0]);
+    assert.notEqual(plan.visa, null, 'the fallback version keeps the visa block for the team');
+    assert.deepEqual(stages, ['screening', 'retrieving', 'scheduling', 'generating_options'], 'no composing progress: nothing is composed');
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
+  });
+
+  test('the kill switch is read again before a retry: switched on after attempt 1, the run stops with 1 call and attempt 1 on record', async () => {
+    let reads = 0;
+    const { h, run } = withControl({ killSwitch: async () => ++reads > 1 }, [{ route: 'compose', response: endTurn(injection), times: 3 }]);
+    const { plan, trace } = await run;
+    assert.deepEqual([h.transport.calls.length, reads, plan.notices.map((n) => n.code), plan.validation.attempts, trace.fallback_reason], [1, 2, ['KILL_SWITCH'], 1, 'KILL_SWITCH']);
+    assert.ok(plan.validation.failures.length > 0 && plan.validation.failures.every((f) => f.attempt === 1));
+    assert.equal(plan.generated_by.model, 'claude-opus-5-5', 'the call that was made is recorded');
+  });
+
+  test('P16: cancelled before the model call → PipelineCancelledError with no attempt and no call', async () => {
+    let cancelled = false;
+    const { h, run } = withControl({ cancelled: () => cancelled, onStage: (s) => { if (s === 'generating_options') cancelled = true; } }, [{ route: 'compose', response: endTurn(compE01) }]);
+    await assert.rejects(run, (e: unknown) => e instanceof PipelineCancelledError && e.trace.attempts.length === 0 && e.trace.labels !== null && e.trace.retrieved_ids.includes('hosp_ccu_T01'));
+    assert.equal(h.transport.calls.length, 0);
+  });
+
+  test('P16: cancelled while the model call runs → its answer is discarded, the error carries the attempt (a trace is due)', async () => {
+    let cancelled = false;
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const inner = h.deps.llm;
+    const llm = { ...inner, compose: async (r: Parameters<typeof inner.compose>[0]) => { cancelled = true; return inner.compose(r); } }; // the cancel lands during the call
+    await assert.rejects(runPlanPipeline(clone(requestE01), { ...h.deps, llm, control: { cancelled: () => cancelled } }, config()), (e: unknown) => e instanceof PipelineCancelledError && e.trace.attempts.length === 1 && e.trace.attempts[0]?.stop_reason === 'end_turn');
+    assert.equal(h.transport.calls.length, 1);
+  });
+
+  test('review H-1 (T-035): E184 keeps its unplaced preferred hospital in the trace (labels.unplacedPreferred = hosp_ccu_T06)', { skip: EVALS_SKIP }, async () => {
+    const s = readEval('scenarios/E184.json') as { request: PlanRequest; fixtures: { candidate_set: string } };
+    const cs = readEval(s.fixtures.candidate_set) as CandidateSet;
+    const probe = harness({ recordings: [{ route: 'compose', response: endTurn({}) }], countryConfig: cs, candidates: cs });
+    const os = (await runPlanPipeline(s.request, probe.deps, config())).optionSets as OptionSets;
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(referenceComposition(os)) }], countryConfig: cs, candidates: cs });
+    const { plan, trace } = await runPlanPipeline(s.request, h.deps, config());
+    assert.equal(plan.outcome, 'PLAN');
+    assert.deepEqual(trace.labels?.unplacedPreferred, ['hosp_ccu_T06']);
+    assert.equal(JSON.stringify(plan.options).includes('hosp_ccu_T06'), false, 'T06 has no option (contracts §6.1, G-3)');
+    assert.ok(Array.isArray(trace.labels?.skipped));
+  });
+
+  test('the trace carries the retrieved record IDs and the accepted composition; a screen stop has no label audit', async () => {
+    const { trace } = await runE01([{ route: 'compose', response: endTurn(compE01) }]).run;
+    assert.deepEqual(trace.labels, { skipped: [], unplacedPreferred: [] });
+    for (const id of [csE01.candidate_set_id, 'hosp_ccu_T01', 'hosp_ccu_T02']) assert.ok(trace.retrieved_ids.includes(id), id);
+    assert.deepEqual(trace.retrieved_ids, [...trace.retrieved_ids].sort());
+    assert.deepEqual(trace.composition?.options.map((o) => o.option_set_id), compE01.options.map((o) => o.option_set_id));
+    const req = clone(requestE01);
+    req.travellers.mobility = ['STRETCHER_NEEDED'];
+    const h = harness({ recordings: [], countryConfig: csE01, candidates: csE01 });
+    const stopped = await runPlanPipeline(req, h.deps, config());
+    assert.deepEqual([stopped.trace.labels, stopped.trace.composition], [null, null]);
+  });
+
+  test('review J-2: a code fault keeps the trace the run reached (faultTrace); the error is rethrown unchanged', async () => {
+    const failing = { ...validatorDeps, checker: { ...validatorDeps.checker, check: (ref: string, data: unknown) => (ref === 'RenderedPlan.v1.json' ? [{ path: '/options', keyword: 'minItems', message: 'x', schemaPath: 'x' }] : validatorDeps.checker.check(ref, data)) } };
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const err = await runPlanPipeline(clone(requestE01), { ...h.deps, validator: failing }, config()).then(() => null, (e: unknown) => e);
+    assert.ok(err instanceof PipelineSchemaError);
+    const t = faultTrace(err);
+    assert.deepEqual([t?.attempts.length, t?.attempts[0]?.stop_reason, t?.labels?.unplacedPreferred, t?.retrieved_ids.includes('hosp_ccu_T01')], [1, 'end_turn', [], true]);
+    assert.equal(faultTrace(new Error('unrelated')), null);
+    assert.equal(faultTrace('not an object'), null);
+  });
+
+  test('API §2.6 (T-030 §5): a ProjectionError is the coordinator hand-off (PROJECTION_ERROR), never a raw exception, with no call', async () => {
+    const cs = clone(csE01);
+    (cs.treatment as NonNullable<CandidateSet['treatment']>).name_en = 'Knee replacement 2'; // T-030 PJ1: a digit in the projected treatment name
+    const { h, run } = withControl({}, [{ route: 'compose', response: endTurn(compE01) }], cs);
+    const { plan, trace } = await run;
+    assert.equal(h.transport.calls.length, 0);
+    assert.deepEqual([plan.outcome, plan.notices.map((n) => n.code), trace.fallback_reason, plan.validation.attempts], ['COORDINATOR_FALLBACK', ['COORDINATOR_FALLBACK'], 'PROJECTION_ERROR', 0]);
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
   });
 });

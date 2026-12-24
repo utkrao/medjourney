@@ -10,12 +10,15 @@
 //                                           frozen copy is never refreshed in place.
 //   --evals (with or without --copy)        the same for the eval set: evals/v1.3 against
 //                                           Sprint-1/planner/evals (scenarios, fixtures)
+//   --api (with or without --copy)          the same for the API contract: contracts/api-v1.1.1
+//                                           against Sprint-2/api (schemas, examples, contract)
 //
 // Exit code 1 on any problem.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
+  API_SPEC,
   buildManifest,
   compareCopyToManifest,
   compareCopyToSource,
@@ -114,12 +117,20 @@ export function copy(root: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): n
   return 0;
 }
 
-export function main(argv: readonly string[]): number {
-  const spec = argv.includes('--evals') ? EVALS_SPEC : CONTRACTS_SPEC;
-  const rest = argv.filter((a) => a !== '--evals');
-  if (rest.length === 0) return check(repoRoot, spec);
-  if (rest.length === 1 && rest[0] === '--copy') return copy(repoRoot, spec);
-  console.error('usage: node scripts/check-manifest.ts [--evals] [--copy]');
+/** The copy a command line names: --evals, --api or (neither) the contracts; null when both are given. */
+export function specFor(argv: readonly string[]): Readonly<CopySpec> | null {
+  const evals = argv.includes('--evals');
+  const api = argv.includes('--api');
+  if (evals && api) return null;
+  return evals ? EVALS_SPEC : api ? API_SPEC : CONTRACTS_SPEC;
+}
+
+export function main(argv: readonly string[], root: string = repoRoot): number {
+  const spec = specFor(argv);
+  const rest = argv.filter((a) => a !== '--evals' && a !== '--api');
+  if (spec !== null && rest.length === 0) return check(root, spec);
+  if (spec !== null && rest.length === 1 && rest[0] === '--copy') return copy(root, spec);
+  console.error('usage: node scripts/check-manifest.ts [--evals | --api] [--copy]');
   return 2;
 }
 

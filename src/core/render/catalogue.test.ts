@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import { ASSUMPTION_CODES, ITEM_KEYS, LABEL_CODES, MISSING_FIELDS, NOTICE_CODES, WARNING_CODES } from '../contracts/types/common.ts';
 import { SCREEN_NOTICE_TEMPLATES } from '../safety/notices.ts';
 import { CONTRACTS_DIR } from '../test-support/contracts.ts';
-import { ASSUMPTION_TEMPLATES, CATALOGUE_INLINE, CATALOGUE_TABLES, chipText, HEADLINE_TEMPLATES, missingTemplate, NOTICE_TEMPLATES, text, titleTemplate, TURN_NOTICE_TEMPLATES, WARNING_CHIP_TEMPLATES } from './catalogue.ts';
+import { ASSUMPTION_TEMPLATES, CATALOGUE_INLINE, CATALOGUE_TABLES, chipText, HEADLINE_TEMPLATES, missingTemplate, NOTICE_TEMPLATES, PROGRESS_LABELS, PROGRESS_TEMPLATES, text, titleTemplate, TURN_NOTICE_TEMPLATES, WARNING_CHIP_TEMPLATES } from './catalogue.ts';
 
 const lines = readFileSync(join(CONTRACTS_DIR, 'safety', 'notice-templates.md'), 'utf8').split('\n');
 
@@ -33,6 +33,14 @@ describe('catalogue strings equal notice-templates.md (contracts v1.4)', () => {
       else if (!cells(row).includes(value)) problems.push(`${id}: text differs`);
     }
     assert.deepEqual(problems, []);
+  });
+
+  test('PC-3 (WP-16): each progress template is its defining row: template ID, label key, active text, done text', () => {
+    assert.deepEqual(Object.keys(PROGRESS_TEMPLATES), [...PROGRESS_LABELS]);
+    for (const label of PROGRESS_LABELS) {
+      const t = PROGRESS_TEMPLATES[label];
+      assert.deepEqual(cells(definingRow(lines, t.template_id) ?? ''), [`\`${t.template_id}\``, label, t.text, t.done_text], label);
+    }
   });
 
   test('T-032b review Y-2: a row that only cites an ID (slot table, changelog) never stands in for its defining row', () => {

@@ -157,7 +157,18 @@ export type RegenerateRequest = {
   language: 'en' | 'bn';
 };
 
+/**
+ * Why a transport could not answer (review J-9, T-039): traces and logs keep this code, never the message, because a
+ * live provider's error text can carry anything. WP-13's adapter maps its failures onto these.
+ */
+export type TransportErrorCode = 'NO_RECORDING' | 'MALFORMED_RESPONSE' | 'PROVIDER_ERROR' | 'TIMEOUT';
+
 /** A transport could not answer (no recording left, a provider error, a timeout). The pipeline falls back to a coordinator. */
 export class LlmTransportError extends Error {
   override name = 'LlmTransportError';
+  readonly code: TransportErrorCode;
+  constructor(message: string, code: TransportErrorCode = 'PROVIDER_ERROR') {
+    super(message);
+    this.code = code;
+  }
 }

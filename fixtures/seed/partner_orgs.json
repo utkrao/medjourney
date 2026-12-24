@@ -8,11 +8,11 @@
   "dropped_columns": [
     {
       "column": "id",
-      "reason": "replaced by <type>_<hub>_Tnn"
+      "reason": "replaced by <type>_<hub>_Snn"
     },
     {
       "column": "name",
-      "reason": "identifies a real organisation or person: not carried into a synthetic seed; replaced by \"Test <type> Tnn (synthetic)\""
+      "reason": "identifies a real organisation or person: not carried into a synthetic seed; replaced by \"Test <type> Snn (synthetic)\""
     },
     {
       "column": "licence_ref",

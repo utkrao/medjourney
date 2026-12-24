@@ -26,7 +26,7 @@
         "hi"
       ],
       "status": "ACTIVE",
-      "source_ref": "ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv",
+      "source_ref": "ops/DECISIONS.md#D2; Sprint-0/planner-data-templates/hubs.csv",
       "verified_at": "2026-12-23",
       "synthetic": true
     },
@@ -44,7 +44,7 @@
         "sw"
       ],
       "status": "ACTIVE",
-      "source_ref": "ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv",
+      "source_ref": "ops/DECISIONS.md#D2; Sprint-0/planner-data-templates/hubs.csv",
       "verified_at": "2026-12-23",
       "synthetic": true
     },

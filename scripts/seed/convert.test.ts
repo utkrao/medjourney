@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { convertTable, convertTemplates, newContext, parseCell, serialiseSeed, specFor, TABLE_SPECS } from './convert.ts';
+import { convertTable, convertTemplates, isSourceReference, newContext, parseCell, serialiseSeed, specFor, TABLE_SPECS } from './convert.ts';
 import { findTemplates, readTemplates } from './seed.ts';
 import { repoRoot } from '../lib/repo.ts';
 
@@ -66,8 +66,8 @@ describe('money: major units to integer minor units, never rounded (ADR-007)', (
     assert.deepEqual(out?.errors, []);
     // B-11: the decision of record (P-01) leads the source, and its date is verified_at.
     assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['fee_minor'], r['source_ref'], r['verified_at']]), [
-      ['pkgfee_ESSENTIAL_A', 40000, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)', '2026-12-23'],
-      ['pkgfee_FREE', 0, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv', '2026-12-23'],
+      ['pkgfee_ESSENTIAL_A', 40000, 'ops/DECISIONS.md#P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)', '2026-12-23'],
+      ['pkgfee_FREE', 0, 'ops/DECISIONS.md#P-01; Sprint-0/planner-data-templates/package_prices.csv', '2026-12-23'],
     ]);
   });
 
@@ -75,8 +75,8 @@ describe('money: major units to integer minor units, never rounded (ADR-007)', (
     const out = run({ 'hubs.csv': `${HUBS}DEL,Delhi,Delhi,DEL,hi|en,PLANNED,\n` })['hubs.csv'];
     assert.deepEqual(out?.errors, []);
     assert.deepEqual(out?.file.rows.map((r) => [r['code'], r['source_ref'], r['verified_at']]), [
-      ['CCU', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
-      ['BOM', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['CCU', 'ops/DECISIONS.md#D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['BOM', 'ops/DECISIONS.md#D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
       ['DEL', 'Sprint-0/planner-data-templates/hubs.csv', null],
     ]);
   });
@@ -126,8 +126,8 @@ describe('no source, no row (templates README rule 1)', () => {
     const ok = run({ 'hospitals.csv': hospitals(hospitalRow('hosp_ccu_001', 'CCU', 'Quillmark Hospital', 'VERIFIED', '2027-05-10', 'verification-letter.pdf')) })['hospitals.csv'];
     assert.deepEqual(ok?.errors, []);
     assert.deepEqual(ok?.file.rows[0], {
-      id: 'hosp_ccu_T01', hub_code: 'CCU', display_name: 'Test Hospital T01 (synthetic)', accreditations: [], verification_status: 'VERIFIED',
-      verified_at: '2027-05-10', next_review_at: null, source_ref: 'doc_SYN_hosp_ccu_T01', synthetic: true,
+      id: 'hosp_ccu_S01', hub_code: 'CCU', display_name: 'Test Hospital S01 (synthetic)', accreditations: [], verification_status: 'VERIFIED',
+      verified_at: '2027-05-10', next_review_at: null, source_ref: 'doc_SYN_hosp_ccu_S01', synthetic: true,
     });
   });
 
@@ -150,6 +150,15 @@ describe('no source, no row (templates README rule 1)', () => {
       assert.deepEqual(verified(good)?.errors, [], good);
     }
     assert.match(verified('quote.pdf; Priority A')?.errors.join() ?? '', /not a document, URL or email/, 'every joined source must have a source form');
+  });
+
+  test('review H-7 (T-035): a decision of record (ops/DECISIONS.md#<ID>) is a source, and a source may carry one note in brackets', () => {
+    for (const good of ['ops/DECISIONS.md#D2', 'ops/DECISIONS.md#P-01', 'ops/DECISIONS.md#F-12', 'quote.pdf ([E] arm A)', 'ops/DECISIONS.md#P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] Essential A + 300)']) {
+      assert.equal(isSourceReference(good), true, good);
+    }
+    for (const bad of ['ops/DECISIONS.md D2', 'ops/DECISIONS.md', 'ops/DECISIONS.md#', 'ops/DECISIONS.md#d2', 'notes/DECISIONS.md#D2', 'Priority A (see quote.pdf)', 'Priority A', '(quote.pdf)', 'quote.pdf (a) (b)']) {
+      assert.equal(isSourceReference(bad), false, bad);
+    }
   });
 
   test('review D-2: a hospital package or protocol with a verified_at needs a document as source_document; a VERIFY reference row may cite research text', () => {
@@ -178,9 +187,9 @@ describe('synthetic identities and provenance', () => {
     })['hospitals.csv'];
     assert.deepEqual(out?.errors, []);
     assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['display_name'], r['source_ref']]), [
-      ['hosp_ccu_T01', 'Test Hospital T01 (synthetic)', null],
-      ['hosp_bom_T01', 'Test Hospital T01 (synthetic)', 'doc_SYN_hosp_bom_T01'],
-      ['hosp_ccu_T02', 'Test Hospital T02 (synthetic)', null],
+      ['hosp_ccu_S01', 'Test Hospital S01 (synthetic)', null],
+      ['hosp_bom_S01', 'Test Hospital S01 (synthetic)', 'doc_SYN_hosp_bom_S01'],
+      ['hosp_ccu_S02', 'Test Hospital S02 (synthetic)', null],
     ]);
     const text = serialiseSeed(out?.file as never);
     for (const real of ['Quillmark', 'Testwell', 'Brightford', 'Sometown', 'Desk Person', 'desk@example.invalid', 'hosp_ccu_001']) assert.ok(!text.includes(real), real);
@@ -197,10 +206,10 @@ describe('synthetic identities and provenance', () => {
     })['procedure_protocols.csv'];
     assert.deepEqual(out?.errors, ['procedure_protocols.csv:3: hospital_id hosp_ccu_009 is not in hospitals.csv']);
     assert.deepEqual(out?.file.rows[0], {
-      id: 'prot_hosp_ccu_T01_ORTHO_TKR_UNI', hospital_id: 'hosp_ccu_T01', procedure_code: 'ORTHO_TKR_UNI', is_current: true,
+      id: 'prot_hosp_ccu_S01_ORTHO_TKR_UNI', hospital_id: 'hosp_ccu_S01', procedure_code: 'ORTHO_TKR_UNI', is_current: true,
       preop_days_low: 1, preop_days_high: 2, inpatient_nights_low: 4, inpatient_nights_high: 5, stay_before_travel_days_low: 10, stay_before_travel_days_high: 14,
       first_appointment_lead_days: null, followup_schedule: [{ at: '+2w', type: 'TELECONSULT' }, { at: '+6w', type: 'FOLLOWUP_VISIT' }],
-      supplied_by_name: 'Synthetic Desk Lead T01', supplied_by_role: 'Desk head', source_ref: 'doc_SYN_prot_hosp_ccu_T01_ORTHO_TKR_UNI',
+      supplied_by_name: 'Synthetic Desk Lead S01', supplied_by_role: 'Desk head', source_ref: 'doc_SYN_prot_hosp_ccu_S01_ORTHO_TKR_UNI',
       verified_at: '2027-05-10', valid_until: '2027-11-10', status: 'VERIFY', synthetic: true,
     });
   });
@@ -212,13 +221,13 @@ describe('synthetic identities and provenance', () => {
     });
     assert.deepEqual(out['partners.csv']?.errors, []);
     assert.deepEqual(out['partners.csv']?.file.rows, [
-      { id: 'stay_ccu_T01', type: 'STAY', hub_code: 'CCU', name: 'Test Stay T01 (synthetic)', licence_ref: 'SYN-LIC-stay_ccu_T01', accessibility: { step_free: true, grab_rails: true }, languages: ['bn', 'en'], verification_status: 'CANDIDATE', verified_at: null, synthetic: true },
-      { id: 'agent_T01', type: 'TRAVEL_AGENT', hub_code: null, name: 'Test IATA Agent T01 (synthetic)', licence_ref: null, accessibility: {}, languages: [], verification_status: 'IN_REVIEW', verified_at: null, synthetic: true },
+      { id: 'stay_ccu_S01', type: 'STAY', hub_code: 'CCU', name: 'Test Stay S01 (synthetic)', licence_ref: 'SYN-LIC-stay_ccu_S01', accessibility: { step_free: true, grab_rails: true }, languages: ['bn', 'en'], verification_status: 'CANDIDATE', verified_at: null, synthetic: true },
+      { id: 'agent_S01', type: 'TRAVEL_AGENT', hub_code: null, name: 'Test IATA Agent S01 (synthetic)', licence_ref: null, accessibility: {}, languages: [], verification_status: 'IN_REVIEW', verified_at: null, synthetic: true },
     ]);
     const rc = out['rate_cards.csv'];
     assert.deepEqual(rc?.file.rows[0], {
-      id: 'rc_stay_ccu_T01_T01', partner_id: 'stay_ccu_T01', service: 'ROOM_DOUBLE_NIGHT', unit: 'NIGHT', low_minor: 4500, high_minor: 6000, currency: 'USD',
-      valid_from: '2027-04-01', valid_until: '2027-12-31', source_ref: 'doc_SYN_rc_stay_ccu_T01_T01', status: 'VERIFY', synthetic: true,
+      id: 'rc_stay_ccu_S01_S01', partner_id: 'stay_ccu_S01', service: 'ROOM_DOUBLE_NIGHT', unit: 'NIGHT', low_minor: 4500, high_minor: 6000, currency: 'USD',
+      valid_from: '2027-04-01', valid_until: '2027-12-31', source_ref: 'doc_SYN_rc_stay_ccu_S01_S01', status: 'VERIFY', synthetic: true,
     });
     assert.deepEqual(rc?.errors, ['rate_cards.csv:3: partner_id sp9 is not in partners.csv', 'rate_cards.csv:4: valid_from 2027-12-31 is after valid_until 2027-04-01']);
     const text = serialiseSeed(out['partners.csv']?.file as never) + serialiseSeed(rc?.file as never);

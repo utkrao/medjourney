@@ -11,7 +11,7 @@ import { createChecker, formatErrors } from '../contracts/checker.ts';
 import { clone, loadSchemas, readContract } from '../test-support/contracts.ts';
 import { twelveMonthsBefore } from './candidates.ts';
 import { DEFAULT_PLANNER_CONFIG, GeneratorInputError, type PlannerConfig } from './config.ts';
-import { generateOptionSets, type GenerateResult } from './generate.ts';
+import { generateOptionSets, planHub, type GenerateResult } from './generate.ts';
 import { assignLabels, balancedScores, type HospitalMetrics } from './labels.ts';
 import { followupOffsetDays } from './options.ts';
 import { monthsBefore, staleRecordIds } from './stale.ts';
@@ -359,6 +359,14 @@ describe('Wave-4, Complete, interpreters, accessibility, stale data, budget, ass
 });
 
 describe('small helpers', () => {
+  it('planHub (D18, exported for the API progress label): an active preferred hub wins, else the first active default hub, else null', () => {
+    const req = (hub?: string) => ({ preferences: hub === undefined ? undefined : { hub } }) as unknown as PlanRequest;
+    assert.equal(planHub(req(), { default_hubs: ['CCU'] }, ['CCU', 'BOM']), 'CCU');
+    assert.equal(planHub(req('BOM'), { default_hubs: ['CCU'] }, ['CCU', 'BOM']), 'BOM');
+    assert.equal(planHub(req('DEL'), { default_hubs: ['DEL', 'BOM'] }, ['CCU', 'BOM']), 'BOM', 'an inactive hub is skipped, preferred or default');
+    assert.equal(planHub(req(), { default_hubs: [] }, ['CCU', 'BOM']), null);
+  });
+
   it('follow-up offsets and the 12-month accreditation window', () => {
     assert.equal(followupOffsetDays('+10d'), 10);
     assert.equal(followupOffsetDays('+6w'), 42);

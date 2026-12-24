@@ -246,6 +246,21 @@ export const TURN_NOTICE_TEMPLATES: Readonly<Partial<Record<NoticeCode, string>>
 /** The template of a notice in a scope: the TURN variant where one exists, else the code's template. */
 export const noticeTemplate = (code: NoticeCode, scope: NoticeScope = 'PLAN'): string => (scope === 'TURN' ? TURN_NOTICE_TEMPLATES[code] : undefined) ?? NOTICE_TEMPLATES[code];
 
+/** The four progress labels (T-003 Q5), in the order a run reaches them (API §5.1). */
+export const PROGRESS_LABELS = Object.freeze(['checking_hospitals', 'visa_timing', 'pricing', 'composing'] as const);
+export type ProgressLabel = (typeof PROGRESS_LABELS)[number];
+
+/**
+ * Progress templates (catalogue v1.4 "Progress", PC-3): the active text and the done text of each label. The API sends
+ * both rendered, with `[HUB_CITY]` filled by code (API §5.1; PlanEvent.v1 pins them).
+ */
+export const PROGRESS_TEMPLATES: Readonly<Record<ProgressLabel, Readonly<{ template_id: string; text: string; done_text: string }>>> = Object.freeze({
+  checking_hospitals: Object.freeze({ template_id: 'prg_checking_hospitals.v1', text: 'Checking verified hospitals…', done_text: 'Checked verified hospitals in [HUB_CITY]' }),
+  visa_timing: Object.freeze({ template_id: 'prg_visa_timing.v1', text: 'Working out visa timing…', done_text: 'Worked out visa timing' }),
+  pricing: Object.freeze({ template_id: 'prg_pricing.v1', text: 'Pricing flights and stays…', done_text: 'Priced flights and stays' }),
+  composing: Object.freeze({ template_id: 'prg_composing.v1', text: 'Putting your plan together…', done_text: 'Plan put together' }),
+});
+
 /** Assumption code → template ID (catalogue §3; all 23 codes). */
 export const ASSUMPTION_TEMPLATES: Readonly<Record<AssumptionCode, string>> = Object.freeze({
   PROTOCOL_DURATIONS: 'asm_protocol_durations.v2',

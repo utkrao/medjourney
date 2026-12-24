@@ -153,7 +153,7 @@ describe('normaliseResponse', () => {
     const payload = endTurn(compositionE01) as unknown as Record<string, unknown>;
     const { model: _m, ...noModel } = payload;
     const llm = createPlannerLlm(createReplayTransport([{ route: 'compose', response: noModel as never }]));
-    await assert.rejects(llm.compose({ view: VIEW, language: 'en', attempt: 1, retry_message: null }), (e: unknown) => e instanceof LlmTransportError && /^compose: malformed provider response/.test(e.message) && !e.message.includes('opt_A'));
+    await assert.rejects(llm.compose({ view: VIEW, language: 'en', attempt: 1, retry_message: null }), (e: unknown) => e instanceof LlmTransportError && e.code === 'MALFORMED_RESPONSE' && /^compose: malformed provider response/.test(e.message) && !e.message.includes('opt_A'));
   });
 });
 

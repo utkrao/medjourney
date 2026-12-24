@@ -1,0 +1,1318 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "PlanDiff.v1.json",
+ "$comment": "api-v1.1 (T-032b, 24 Dec 2026) on planner contracts v1.4. Refs resolve by $id against Sprint-1/planner/schemas (contracts v1.4) plus Sprint-2/api/schemas. Keywords: only those already used in Sprint-1/planner/schemas (no oneOf, no not, no else). File names stay *.v1.json: nothing consumes them yet (WP-16 not built), as contracts deviation 32; from the first WP-16 commit on, every change bumps the file version. Contract: Sprint-2/api/api-contract-v1.md (v1.1 changelog at the top).",
+ "title": "PlanDiff.v1 - what changed between a plan version and its parent (X-M9)",
+ "description": "Stored in itinerary_versions.diff (Data Model v1 section 4) for every version with a parent, returned by the mutation endpoints and carried by the plan_changed event. Drives 'What changed' (T-003 D14), Undo (Undo restores from_version's content) and the eval assertion cost_diff_shown (evals README changes[k] = this object's changes). Every value comes from the two RenderedPlan versions: rendered text from their 'rendered' strings, numbers from the cost and rules engines. No model text, no chat text.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "plan_id",
+  "from_version",
+  "to_version",
+  "created_at",
+  "created_by",
+  "rule_context",
+  "cause",
+  "undoable",
+  "changes",
+  "totals",
+  "warnings_added",
+  "warnings_removed"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "PlanDiff.v1"
+  },
+  "plan_id": {
+   "type": "string",
+   "pattern": "^pln_[A-Za-z0-9_]+$"
+  },
+  "from_version": {
+   "type": "integer",
+   "minimum": 1,
+   "description": "The parent version (to_version - 1)."
+  },
+  "to_version": {
+   "type": "integer",
+   "minimum": 2
+  },
+  "created_at": {
+   "$ref": "Common.v1.json#/$defs/date_time"
+  },
+  "created_by": {
+   "$ref": "Common.v1.json#/$defs/edited_by"
+  },
+  "rule_context": {
+   "enum": [
+    "AI_DRAFT",
+    "USER_EDIT"
+   ],
+   "description": "The context rules D1-D20 ran in for to_version (dependency-rules.md 'Outcome' columns). USER_EDIT exactly when created_by is USER."
+  },
+  "cause": {
+   "$ref": "#/$defs/cause"
+  },
+  "undoable": {
+   "type": "boolean",
+   "description": "Whether this kind of change can be undone (false only for an UNDO). Whether Undo is available right now is in the plan session (api-contract-v1.md section 4.12)."
+  },
+  "changes": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/change"
+   }
+  },
+  "totals": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/totals_change"
+   }
+  },
+  "warnings_added": {
+   "type": "array",
+   "items": {
+    "$ref": "OptionSets.v1.json#/$defs/warning"
+   }
+  },
+  "warnings_removed": {
+   "type": "array",
+   "items": {
+    "$ref": "OptionSets.v1.json#/$defs/warning"
+   }
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "created_by": {
+      "const": "USER"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "rule_context": {
+      "const": "USER_EDIT"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "created_by": {
+      "const": "AI"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "rule_context": {
+      "const": "AI_DRAFT"
+     },
+     "cause": {
+      "properties": {
+       "action": {
+        "const": "RECOMPOSE"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "cause": {
+      "properties": {
+       "action": {
+        "const": "RECOMPOSE"
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "created_by": {
+      "const": "AI"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "cause": {
+      "properties": {
+       "action": {
+        "enum": [
+         "MOVE_ITEM_DATE",
+         "SET_LOCK",
+         "REGENERATE_ITEM",
+         "REQUEST_CHANGE",
+         "UNDO"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "created_by": {
+      "const": "USER"
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "cause": {
+      "properties": {
+       "action": {
+        "const": "UNDO"
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "undoable": {
+      "const": false
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "cause": {
+      "properties": {
+       "action": {
+        "enum": [
+         "MOVE_ITEM_DATE",
+         "SET_LOCK",
+         "REGENERATE_ITEM",
+         "REQUEST_CHANGE",
+         "RECOMPOSE"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "undoable": {
+      "const": true
+     }
+    }
+   }
+  }
+ ],
+ "$defs": {
+  "cause": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "action",
+    "via"
+   ],
+   "description": "What made the new version. Holds enums, IDs and user-chosen dates only: never chat text.",
+   "properties": {
+    "action": {
+     "enum": [
+      "MOVE_ITEM_DATE",
+      "SET_LOCK",
+      "REGENERATE_ITEM",
+      "REQUEST_CHANGE",
+      "RECOMPOSE",
+      "UNDO"
+     ]
+    },
+    "via": {
+     "enum": [
+      "UI",
+      "CHAT"
+     ],
+     "description": "CHAT: the change came from the chat tool request_plan_change (chat-tools.v1.2)."
+    },
+    "option_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/option_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "item_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/item_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "slot": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/slot"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "date_field": {
+     "anyOf": [
+      {
+       "enum": [
+        "start",
+        "end"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "new_date": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "offset_days": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": -60,
+       "maximum": 60
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "locked": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "change_type": {
+     "anyOf": [
+      {
+       "enum": [
+        "CHEAPER",
+        "DIFFERENT_PROVIDER",
+        "ACCESSIBILITY"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "constraints": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "LOWER_COST",
+       "KITCHEN",
+       "ACCESSIBLE",
+       "NEAR_HOSPITAL",
+       "VEGETARIAN_FRIENDLY",
+       "HALAL_FRIENDLY",
+       "WHEELCHAIR_VEHICLE"
+      ]
+     }
+    },
+    "fields": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "pattern": "^[a-z_]+(\\.[a-z_]+)*$"
+     },
+     "description": "REQUEST_CHANGE and RECOMPOSE: the PlanRequest paths that changed (values are in the new version's inputs_snapshot)."
+    },
+    "undoes_version": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 2
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "restores_version": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "const": "MOVE_ITEM_DATE"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "option_id",
+       "item_id",
+       "date_field",
+       "new_date",
+       "offset_days"
+      ],
+      "properties": {
+       "option_id": {
+        "$ref": "Common.v1.json#/$defs/option_id"
+       },
+       "item_id": {
+        "$ref": "Common.v1.json#/$defs/item_id"
+       },
+       "date_field": {
+        "enum": [
+         "start",
+         "end"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "const": "MOVE_ITEM_DATE"
+       },
+       "new_date": {
+        "type": "string"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "offset_days": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "const": "MOVE_ITEM_DATE"
+       },
+       "new_date": {
+        "type": "null"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "offset_days": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "const": "SET_LOCK"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "option_id",
+       "item_id",
+       "locked"
+      ],
+      "properties": {
+       "item_id": {
+        "$ref": "Common.v1.json#/$defs/item_id"
+       },
+       "locked": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "const": "REGENERATE_ITEM"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "option_id",
+       "item_id",
+       "slot",
+       "change_type",
+       "constraints"
+      ],
+      "properties": {
+       "item_id": {
+        "$ref": "Common.v1.json#/$defs/item_id"
+       },
+       "slot": {
+        "enum": [
+         "STAY_PRE",
+         "STAY_RECOVERY",
+         "TRANSFER",
+         "INTERPRETER",
+         "CARE_PHYSIO",
+         "CARE_NURSING",
+         "EQUIPMENT"
+        ]
+       },
+       "change_type": {
+        "enum": [
+         "CHEAPER",
+         "DIFFERENT_PROVIDER",
+         "ACCESSIBILITY"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "enum": [
+         "REQUEST_CHANGE",
+         "RECOMPOSE"
+        ]
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "fields"
+      ],
+      "properties": {
+       "fields": {
+        "minItems": 1
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "const": "UNDO"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "undoes_version",
+       "restores_version"
+      ],
+      "properties": {
+       "undoes_version": {
+        "type": "integer"
+       },
+       "restores_version": {
+        "type": "integer"
+       },
+       "via": {
+        "const": "UI"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "action": {
+        "enum": [
+         "MOVE_ITEM_DATE",
+         "SET_LOCK",
+         "REQUEST_CHANGE"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "via": {
+        "const": "UI"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "change": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "option_id",
+    "item_id",
+    "milestone_id",
+    "field",
+    "before",
+    "after",
+    "before_text",
+    "after_text",
+    "moved_by"
+   ],
+   "description": "One changed value. QA X-M9's {option_id, item_id, field, before, after}, plus milestone_id, the rendered text before and after (taken from the two versions' rendered strings, never formatted by the client) and, for dates, why the date moved.",
+   "properties": {
+    "option_id": {
+     "$ref": "Common.v1.json#/$defs/option_id"
+    },
+    "item_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/item_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "milestone_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/milestone_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "field": {
+     "enum": [
+      "item",
+      "provider_ref",
+      "dates",
+      "cost",
+      "flags",
+      "locked",
+      "edited_by",
+      "confidence",
+      "pay_to",
+      "status",
+      "reason_codes",
+      "option",
+      "label_code",
+      "hospital_id",
+      "milestone_dates"
+     ],
+     "description": "Item fields: item (added or removed), provider_ref, dates, cost, flags, locked, edited_by, confidence, pay_to, status, reason_codes. Option fields: option (added or removed), label_code, hospital_id. Milestone field: milestone_dates. before and after carry the RenderedPlan value of that field."
+    },
+    "before": {
+     "description": "Value in from_version (shape set by field)."
+    },
+    "after": {
+     "description": "Value in to_version (shape set by field)."
+    },
+    "before_text": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 300,
+       "pattern": "^[^\\[\\]{}]*$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "after_text": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 300,
+       "pattern": "^[^\\[\\]{}]*$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "moved_by": {
+     "anyOf": [
+      {
+       "enum": [
+        "DIRECT",
+        "ANCHOR",
+        "RECOMPUTE"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "dates only: DIRECT = the date the user moved; ANCHOR = an item anchored to it, moved one level (contracts README 7.1); RECOMPUTE = moved by a timeline recompute (request change)."
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "item"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/client_item"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "after": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/client_item"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "provider_ref"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "anyOf": [
+         {
+          "$ref": "Common.v1.json#/$defs/record_id"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "after": {
+        "anyOf": [
+         {
+          "$ref": "Common.v1.json#/$defs/record_id"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "dates"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "$ref": "RenderedPlan.v1.json#/$defs/dates"
+       },
+       "after": {
+        "$ref": "RenderedPlan.v1.json#/$defs/dates"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "cost"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "anyOf": [
+         {
+          "$ref": "RenderedPlan.v1.json#/$defs/cost"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "after": {
+        "anyOf": [
+         {
+          "$ref": "RenderedPlan.v1.json#/$defs/cost"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "flags"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+         "$ref": "Common.v1.json#/$defs/item_flag"
+        }
+       },
+       "after": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+         "$ref": "Common.v1.json#/$defs/item_flag"
+        }
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "locked"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "type": "boolean"
+       },
+       "after": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "edited_by"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "$ref": "Common.v1.json#/$defs/edited_by"
+       },
+       "after": {
+        "$ref": "Common.v1.json#/$defs/edited_by"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "confidence"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "$ref": "Common.v1.json#/$defs/confidence"
+       },
+       "after": {
+        "$ref": "Common.v1.json#/$defs/confidence"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "pay_to"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "anyOf": [
+         {
+          "$ref": "Common.v1.json#/$defs/pay_to"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "after": {
+        "anyOf": [
+         {
+          "$ref": "Common.v1.json#/$defs/pay_to"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "status"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "$ref": "Common.v1.json#/$defs/item_status"
+       },
+       "after": {
+        "$ref": "Common.v1.json#/$defs/item_status"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "reason_codes"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+         "$ref": "Common.v1.json#/$defs/reason_code"
+        }
+       },
+       "after": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+         "$ref": "Common.v1.json#/$defs/reason_code"
+        }
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "option"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/client_option"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "after": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/client_option"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "label_code"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "$ref": "Common.v1.json#/$defs/label_code"
+       },
+       "after": {
+        "$ref": "Common.v1.json#/$defs/label_code"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "hospital_id"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "anyOf": [
+         {
+          "$ref": "Common.v1.json#/$defs/hospital_id"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "after": {
+        "anyOf": [
+         {
+          "$ref": "Common.v1.json#/$defs/hospital_id"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "const": "milestone_dates"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "before": {
+        "$ref": "RenderedPlan.v1.json#/$defs/dates"
+       },
+       "after": {
+        "$ref": "RenderedPlan.v1.json#/$defs/dates"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "enum": [
+         "item",
+         "provider_ref",
+         "dates",
+         "cost",
+         "flags",
+         "locked",
+         "edited_by",
+         "confidence",
+         "pay_to",
+         "status",
+         "reason_codes"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "item_id": {
+        "$ref": "Common.v1.json#/$defs/item_id"
+       },
+       "milestone_id": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "enum": [
+         "option",
+         "label_code",
+         "hospital_id"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "item_id": {
+        "type": "null"
+       },
+       "milestone_id": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "enum": [
+         "milestone_dates"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "item_id": {
+        "type": "null"
+       },
+       "milestone_id": {
+        "$ref": "Common.v1.json#/$defs/milestone_id"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "enum": [
+         "dates",
+         "milestone_dates"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "moved_by": {
+        "enum": [
+         "DIRECT",
+         "ANCHOR",
+         "RECOMPUTE"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "field": {
+        "enum": [
+         "item",
+         "provider_ref",
+         "cost",
+         "flags",
+         "locked",
+         "edited_by",
+         "confidence",
+         "pay_to",
+         "status",
+         "reason_codes",
+         "option",
+         "label_code",
+         "hospital_id"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "moved_by": {
+        "type": "null"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "totals_change": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "option_id",
+    "before",
+    "after",
+    "before_text",
+    "after_text"
+   ],
+   "description": "Totals of one option before and after, so the UI shows 'What changed' for the totals and Undo can say what it restores (cost_diff_shown). Present for every option whose totals changed.",
+   "properties": {
+    "option_id": {
+     "$ref": "Common.v1.json#/$defs/option_id"
+    },
+    "before": {
+     "anyOf": [
+      {
+       "$ref": "RenderedPlan.v1.json#/$defs/totals"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "after": {
+     "anyOf": [
+      {
+       "$ref": "RenderedPlan.v1.json#/$defs/totals"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "before_text": {
+     "anyOf": [
+      {
+       "$ref": "RenderedPlan.v1.json#/$defs/rendered_totals"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "after_text": {
+     "anyOf": [
+      {
+       "$ref": "RenderedPlan.v1.json#/$defs/rendered_totals"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "client_item": {
+   "description": "RenderedPlan item in the client projection (api-contract-v1.md section 2.9): the hidden model text explain.text_template is null.",
+   "allOf": [
+    {
+     "$ref": "RenderedPlan.v1.json#/$defs/item"
+    },
+    {
+     "properties": {
+      "explain": {
+       "properties": {
+        "text_template": {
+         "type": "null"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "client_option": {
+   "description": "RenderedPlan option in the client projection (section 2.9): the hidden model explanation explain.text_template is the empty string and every item's explain.text_template is null, while generated_by.explanation_shown is false (C-20). Showing it needs a QA re-check and a new PlanEvent/PlanDiff version.",
+   "allOf": [
+    {
+     "$ref": "RenderedPlan.v1.json#/$defs/option"
+    },
+    {
+     "properties": {
+      "explain": {
+       "properties": {
+        "text_template": {
+         "maxLength": 0
+        }
+       }
+      },
+      "items": {
+       "items": {
+        "properties": {
+         "explain": {
+          "properties": {
+           "text_template": {
+            "type": "null"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

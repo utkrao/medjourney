@@ -21,6 +21,8 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
 
+**Planner API, local run (offline, in-memory, not persistent):** `node src/server/api/node-adapter.ts --emergency-number 0000-0000 [--port 8787]` serves `http://127.0.0.1:<port>/api/v1/plans` from the E01 fixtures and the replay transport (no model call, no network beyond the local port). It refuses to start without a dialable emergency number (H-3, J-3; `0000-0000` is a zero-filled synthetic value). Tests never start it: they call the handler directly and bind no port.
+
 ## What the gate checks
 
 `scripts/check.sh` runs every step and fails if any step fails. The pre-commit hook runs it on an export of the index, so it checks exactly what will be committed.
@@ -35,6 +37,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
 | Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
 | Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
+| API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.1.1/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
 | Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
 | *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
 
@@ -43,13 +46,16 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 ```
 app/
 ├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
-├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md
+├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md, planner-api.md (WP-16)
 ├─ contracts/v1.4/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
+├─ contracts/api-v1.1.1/ frozen copy of Sprint-2/api (PlanEvent, PlanDiff, PlanView schemas, examples) + manifest (T-038)
 ├─ src/
 │  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)
 │  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/
 │  ├─ llm/               provider-agnostic interface + record/replay transport (WP-10)
-│  ├─ server/  app/  ui/ after the registry opens (WP-12+)
+│  ├─ server/planner/    the offline pipeline (WP-08)
+│  ├─ server/api/        the planner API, part 1 (WP-16: P1–P4, P15, P16; Web Request → Response, SSE; PlanStore + in-memory store)
+│  ├─ app/  ui/          after packages are possible (WP-15, WP-17)
 │  └─ i18n/              en master; bn entries marked UNREVIEWED until native review
 ├─ db/migrations/        plain SQL (WP-11), run after WP-14
 ├─ fixtures/             synthetic seed only; every record marked synthetic

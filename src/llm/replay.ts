@@ -52,7 +52,7 @@ export function createReplayTransport(recordings: readonly Recording[]): ReplayT
       calls.push(copy(request));
       const queue = queues.get(request.route) ?? [];
       const next = queue[0];
-      if (next === undefined) throw new LlmTransportError(`replay: no recorded ${request.route} response left for attempt ${request.attempt}`);
+      if (next === undefined) throw new LlmTransportError(`replay: no recorded ${request.route} response left for attempt ${request.attempt}`, 'NO_RECORDING');
       next.left -= 1;
       if (next.left === 0) queue.shift();
       return copy(next.response);
