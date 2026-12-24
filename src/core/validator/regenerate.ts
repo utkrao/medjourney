@@ -54,11 +54,12 @@ export function validateRegeneration(input: RegenerateValidationInput, deps: Val
   if (!sameOption) {
     failures.push(failure('V2', 'UNKNOWN_OPTION', '/option_set_id'));
   } else {
-    const target = ctx.items.find((i) => i.slot === out.slot);
+    // Every item of the slot counts (review N-4): STAY_PRE can hold stay_pre and stay_attendant_inpatient.
+    const inSlot = ctx.items.filter((i) => i.slot === out.slot);
     const isHospital = out.candidate_id.startsWith('hosp_') || out.candidate_id === ctx.hospital_id;
-    if (target?.locked === true) failures.push(failure('V15', 'SLOT_LOCKED', '/slot'));
+    if (inSlot.some((i) => i.locked)) failures.push(failure('V15', 'SLOT_LOCKED', '/slot'));
     else if (isHospital) failures.push(failure('V15', 'HOSPITAL_TOUCHED', '/candidate_id'));
-    else if (out.slot !== ctx.slot) failures.push(target?.edited_by === 'USER' ? failure('V15', 'EDIT_LOST', '/slot') : failure('V3', 'SLOTS_NOT_FILLED_ONCE', '/slot'));
+    else if (out.slot !== ctx.slot) failures.push(inSlot.some((i) => i.edited_by === 'USER') ? failure('V15', 'EDIT_LOST', '/slot') : failure('V3', 'SLOTS_NOT_FILLED_ONCE', '/slot'));
     else {
       const candidate = ctx.candidates.find((c) => c.candidate_id === out.candidate_id);
       if (candidate === undefined) failures.push(failure('V3', 'CANDIDATE_NOT_LISTED', '/candidate_id'));
