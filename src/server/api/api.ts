@@ -46,7 +46,7 @@ import { createEnquiry, createLogTransport, type EnquiryTransport } from './enqu
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
-export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
+export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR' | 'RECORD_TEXT'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
 
 export type PlannerApiDeps = {
   /** The WP-08 pipeline's I/O: the validator, the model (the replay transport, WP-10) and retrieval. */
@@ -479,6 +479,8 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
       diff = planDiff({ parent: parent.plan, child: plan, cause: p.cause ?? { action: 'RECOMPOSE', via: 'UI' }, created_at: plan.created_at, undoable: true });
     }
     if (trace.fallback_reason === 'PROJECTION_ERROR') alert({ code: 'PROJECTION_ERROR', error: new ProjectionAlert(), request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+    // Review X-5: a record broke the record-text rule and was refused; the trace names it (kind, ID), the alert carries codes.
+    if ((trace.records_refused?.length ?? 0) > 0) alert({ code: 'RECORD_TEXT', error: new RecordTextAlert(), request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
     // Every payload is built before anything is stored, so a payload that can't be built ends the run with nothing
     // stored, and once the version is stored its events always go out (§2.8: nothing shown is ever taken back).
     let events: { type: 'notice' | 'option' | 'warning'; data: PlanEvent['data'] }[];
@@ -703,6 +705,11 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
 /** An error's class name (the only part of an error that is ever stored or alerted). */
 function errorName(e: unknown): string {
   return e instanceof Error ? e.name : 'Error';
+}
+
+/** Names a record refused by the record-text rule in an alert (review X-5; contracts v1.5.2 §5.2 rule 4). */
+class RecordTextAlert extends Error {
+  override name = 'RecordTextError';
 }
 
 /** Names a ProjectionError hand-off in an alert (the pipeline handled the error itself; only its name travels). */

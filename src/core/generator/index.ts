@@ -8,3 +8,4 @@ export * from './generate.ts';
 export * from './missing-info.ts';
 export * from './rerank.ts';
 export * from './pins.ts';
+export * from './record-text.ts';

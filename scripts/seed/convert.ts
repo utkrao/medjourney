@@ -25,6 +25,7 @@
 // - Unknown or missing columns are errors. The output is deterministic (no clock).
 
 import { decimalToMinor, exponentOf } from '../../src/core/money/money.ts';
+import { badRecordText, RECORD_TEXT_FIELDS } from '../../src/core/generator/record-text.ts';
 import { sha256 } from '../lib/manifest.ts';
 import { parseCsv } from './csv.ts';
 
@@ -728,6 +729,13 @@ export function convertTable(spec: TableSpec, text: string, ctx: Ctx): { file: S
 
     const row = spec.build(cells, ctx, fail);
     if (row === null || errors.length > before) continue;
+    // Review X-5 (contracts v1.5.2 §5.2 rule 4, CandidateSet.v1): a record whose shown text holds a bracket character
+    // never enters the seed; the plan copies these strings into code-rendered text and chat replies.
+    const badText = RECORD_TEXT_FIELDS.filter((f) => badRecordText(row[f]));
+    if (badText.length > 0) {
+      fail(`${badText.join(', ')} holds a bracket character (contracts v1.5.2 section 5.2 rule 4): no such record enters`);
+      continue;
+    }
     const key = String(row[spec.key]);
     if (keys.has(key)) {
       fail(`duplicate ${spec.key} ${key}`);

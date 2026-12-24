@@ -38,6 +38,7 @@ import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } 
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
 import { generateOptionSets, planHub, type GenerateResult } from '../../core/generator/generate.ts';
 import { runRulesWithPins, type LockedOption, type PinAudit } from '../../core/generator/pins.ts';
+import { screenRecordText, type RefusedRecord } from '../../core/generator/record-text.ts';
 import { buildComposeView, DEFAULT_PROJECTION_CONFIG, ProjectionError, type ProjectionConfig } from '../../core/projections/projections.ts';
 import { canRender, RENDER_LANGUAGES, renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
 import { screenRequest, screenTreatment, type ScreenStop } from '../../core/render/request-screen.ts';
@@ -146,6 +147,8 @@ export type PipelineTrace = {
   composition: PlanComposition | null;
   /** PC-7 (P10 recompose): the locks kept and dropped; null when the generator didn't run or no lock was given. */
   pins?: PinAudit | null;
+  /** Review X-5: records refused by the record-text rule (contracts v1.5.2 §5.2 rule 4), IDs only; absent when none. */
+  records_refused?: RefusedRecord[];
 };
 
 /**
@@ -235,9 +238,10 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
   const retrieved = new Set<string>();
   let labels: LabelAudit | null = null;
   let pins: PinAudit | null = null;
+  let refused: RefusedRecord[] = [];
   let hub: HubCode | null = null;
   const sofar = () => ({ attempts, labels, retrieved_ids: [...retrieved].sort() });
-  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition, ...(pins === null ? {} : { pins }) });
+  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition, ...(pins === null ? {} : { pins }), ...(refused.length === 0 ? {} : { records_refused: refused }) });
   // P16 checkpoints: a cancelled run stops before its next stage or model call, and discards an answer that arrives after it.
   const checkpoint = (): void => {
     if (control.cancelled?.() === true) throw new PipelineCancelledError(sofar());
@@ -275,8 +279,13 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
 
     // 2. Retrieval, then the treatment screen.
     stage('retrieving');
-    const cs = await deps.retrieval.candidates(request);
-    for (const id of recordIds(cs)) retrieved.add(id);
+    const retrievedSet = await deps.retrieval.candidates(request);
+    for (const id of recordIds(retrievedSet)) retrieved.add(id);
+    // Review X-5: a record whose shown text breaks the record-text rule doesn't enter the run (record-text.ts); one the
+    // run can't do without sends it to the coordinator hand-off below. Never a stream error.
+    const screened = screenRecordText(retrievedSet);
+    const cs = screened.candidateSet;
+    refused = [...screened.dropped, ...screened.blocking];
     hub = cs.hub?.code ?? hub;
     const treatmentStop = screenTreatment(request, cs.treatment);
     if (treatmentStop !== null) return noticeOnly(treatmentStop, cs.as_of);
@@ -324,6 +333,7 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
 
     // 4. Projections P0–P2, checked against ModelView before any call. A record that breaks them goes to a coordinator
     //    (API §2.6: a ProjectionError is the coordinator hand-off, never a raw exception; the API raises the alert).
+    if (screened.blocking.length > 0) return fallback('PROJECTION_ERROR');
     let view: ReturnType<typeof buildComposeView>;
     try {
       view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
