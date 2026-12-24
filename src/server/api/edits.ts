@@ -13,7 +13,7 @@ import type { HandlerContext } from './context.ts';
 import { ApiError, canonicalJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, unknownFields, type FieldError, type ResponseContext } from './http.ts';
 import type { IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import { carryUserMarks, planDiff, type MovedBy } from './diff.ts';
-import type { WorkingSet } from '../planner/pipeline.ts';
+import type { OptionSets } from '../../core/contracts/types/option-sets.ts';
 import { addItem, costAndRules, moveItemDate, picksOf, removeItem, renderUserVersion, type EditRefusal } from '../planner/user-edit.ts';
 import { NOT_EDITABLE, planSessionView, planView } from './views.ts';
 
@@ -181,11 +181,19 @@ function checkEdit(edit: unknown, fields: FieldError[]): Edit | null {
   return e as Edit;
 }
 
-/** The latest version the AI composed (the compose run ADD_ITEM puts items back from; contracts §7.4). */
-async function originVersion(hc: HandlerContext, itineraryId: string, from: number): Promise<VersionRecord | null> {
+/**
+ * What ADD_ITEM puts items back from (contracts v1.5.2 §7.4; review X-6): the latest generator run for the plan, which
+ * is the compose run (an AI version's option sets) or a P10 recompute (its working set's `generated`), and the latest
+ * AI version's plan, whose rendered anchors say which item an added item's start follows.
+ */
+async function addOrigin(hc: HandlerContext, itineraryId: string, from: number): Promise<{ os: OptionSets; plan: RenderedPlan } | null> {
+  let os: OptionSets | null = null;
   for (let n = from; n >= 1; n--) {
     const v = await hc.deps.store.getVersion(itineraryId, n);
-    if (v !== null && v.created_by === 'AI' && v.working_set != null) return v;
+    const ws = v?.working_set;
+    if (v === null || ws == null) continue;
+    if (os === null && ws.generated !== undefined) os = ws.generated;
+    if (v.created_by === 'AI') return { os: os ?? ws.optionSets, plan: v.plan };
   }
   return null;
 }
@@ -220,10 +228,10 @@ export async function editItem(hc: HandlerContext, request: Request, url: URL, r
   let result: ReturnType<typeof moveItemDate>;
   if (edit.kind === 'ADD_ITEM') {
     if (optionIndex < 0) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'NOT_IN_OPTION' });
-    const origin = await originVersion(hc, itinerary.id, current.n);
-    const originItem = origin?.working_set?.optionSets.option_sets.find((o) => o.option_set_id === optionId)?.items.find((it) => it.item_id === edit.item_id);
+    const origin = await addOrigin(hc, itinerary.id, current.n);
+    const originItem = origin?.os.option_sets.find((o) => o.option_set_id === optionId)?.items.find((it) => it.item_id === edit.item_id);
     if (origin === null || originItem === undefined) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'NOT_IN_OPTION' });
-    result = addItem({ ...common, step: { kind: 'action', action: 'ADD_ITEM', option: optionId, item_key: originItem.item_key, item_id: edit.item_id, ...(edit.candidate_id == null ? {} : { candidate_id: edit.candidate_id }) }, origin: { os: (origin.working_set as WorkingSet).optionSets, plan: origin.plan } });
+    result = addItem({ ...common, step: { kind: 'action', action: 'ADD_ITEM', option: optionId, item_key: originItem.item_key, item_id: edit.item_id, ...(edit.candidate_id == null ? {} : { candidate_id: edit.candidate_id }) }, origin });
   } else {
     if (item === undefined) throw new ApiError('ITEM_NOT_FOUND');
     if (edit.kind === 'MOVE_ITEM_DATE') {

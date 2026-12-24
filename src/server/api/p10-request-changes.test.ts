@@ -284,3 +284,25 @@ describe('P10 errors and replays', () => {
     assert.equal((await h.store.getItinerary(PLAN))?.current_version_n, 2, 'one version');
   });
 });
+
+describe('review X-6 (T-045; contracts v1.5.2 §7.4): ADD_ITEM restores from the latest generator run', () => {
+  test('remove the transfer, recompute a later window (dates move), add it back: it ends with the recomputed return, as a plan that kept it does', async () => {
+    const { h, change, cookie } = await planned();
+    const edit = (base: number, e: Record<string, unknown>) => h.post(`/api/v1/plans/${PLAN}/edits`, { base_version: base, edit: e }, { cookie });
+    assert.equal((await edit(1, { kind: 'REMOVE_ITEM', item_id: 'it_A_transfer' })).status, 200);
+    const list = await events(await change({ base_version: 2, changes: { timing: { from: '2027-07-19' } } }));
+    assert.equal(list[0]?.run_kind, 'REQUEST_CHANGE', 'a recompute (no tie: T03 stays later)');
+    const added = (await (await edit(3, { kind: 'ADD_ITEM', item_id: 'it_A_transfer', candidate_id: null })).json()) as PlanView;
+    assert.deepEqual(apiChecker.check('PlanView.v1.json', added), []);
+    const a = added.plan?.options[0];
+    const transfer = a?.items.find((i) => i.item_id === 'it_A_transfer');
+    const ret = a?.items.find((i) => i.item_key === 'flight_return');
+    const out = a?.items.find((i) => i.item_key === 'flight_out');
+    assert.deepEqual([transfer?.dates.start, transfer?.dates.end, transfer?.dates.end_latest], [out?.dates.start, ret?.dates.start, ret?.dates.start_latest], 'the pickup meets the flight in and the drop meets the recomputed return');
+    // The same plan with the transfer kept: identical transfer dates.
+    const kept = await planned();
+    await events(await kept.change({ base_version: 1, changes: { timing: { from: '2027-07-19' } } }));
+    const keptTransfer = (await version(kept.h, 2)).plan.options[0]?.items.find((i) => i.item_id === 'it_A_transfer');
+    assert.deepEqual(transfer?.dates, keptTransfer?.dates);
+  });
+});

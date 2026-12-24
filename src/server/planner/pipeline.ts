@@ -157,7 +157,18 @@ export type PipelineTrace = {
  * sends it, and uses it to resolve a chat reply's placeholders exactly as the version's own texts (API v1.2 P5) and,
  * in T-042b, to edit the version (P9, as evals/lib/edit.ts does on the same four inputs).
  */
-export type WorkingSet = { candidateSet: CandidateSet; optionSets: OptionSets; composition: PlanComposition; costs: OptionCost[] };
+export type WorkingSet = {
+  candidateSet: CandidateSet;
+  optionSets: OptionSets;
+  composition: PlanComposition;
+  costs: OptionCost[];
+  /**
+   * Review X-6 (contracts v1.5.2 §7.4): a P10 recompute's own generator run, every item in the generator's form
+   * (removed items included), so ADD_ITEM restores from the latest generator run. Absent on a compose version, whose
+   * `optionSets` are the generator's.
+   */
+  generated?: OptionSets;
+};
 
 export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null; workingSet: WorkingSet | null };
 

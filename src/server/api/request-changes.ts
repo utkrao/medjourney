@@ -161,7 +161,8 @@ export function recompute(p: { current: VersionRecord; ws: WorkingSet; request: 
   const { plan } = renderUserVersion({ plan: p.current.plan, os, comp, cs: ws.candidateSet, request, config, clock: p.clock, costs, runs, editedItemIds: new Set() });
   carryUserMarks(p.current.plan, plan, new Map());
   Object.assign(plan, { ai_trace_id: null, validation: { passed: true, attempts: 0, checks_run: [], failures: [] } });
-  return { kind: 'VERSION', plan, ws: { candidateSet: ws.candidateSet, optionSets: os, composition: comp, costs } };
+  // Review X-6 (contracts v1.5.2 §7.4): the generator's form of every item, removed ones included, for ADD_ITEM.
+  return { kind: 'VERSION', plan, ws: { candidateSet: ws.candidateSet, optionSets: os, composition: comp, costs, generated: structuredClone(generated.optionSets) } };
 }
 
 /**
