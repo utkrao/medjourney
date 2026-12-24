@@ -4,9 +4,11 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.1 (API contract v1.1 with nits H-4, H-6)', () => {
+describe('contracts/api-v1.1.1 (API contract v1.1 with nits H-4, H-6; v1.1.1 documentation lines)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.4', () => {
     for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
@@ -35,6 +37,16 @@ describe('contracts/api-v1.1 (API contract v1.1 with nits H-4, H-6)', () => {
     assert.equal(runs, 11, 'T-035 §4: 11 streams');
     const e78 = (readApiContract('examples/PlanEvent.misc-events.json') as StreamEvent[]).filter((e) => e.run_id === 'run_E78_create');
     assert.deepEqual(e78.map((e) => e.plan_id), ['pln_E78_example', 'pln_E78_example']);
+  });
+
+  test('v1.1.1 (T-039 J-1, J-4, J-6): the contract carries the retry rule (§2.5) and the two gates (§12)', () => {
+    const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
+    const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+    assert.match(section('### 2.5 Idempotency', '### 2.6'), /A retry after a failure uses a new key \(v1\.1\.1, J-6\)/);
+    const gaps = text.slice(text.indexOf('## 12. Gaps'));
+    assert.match(gaps, /Hard gate before WP-13, the first live model call \(v1\.1\.1, J-1; C-39\):\*\* `planner\.run\.budget_s`.*abort signal/);
+    assert.match(gaps, /Go-live condition \(v1\.1\.1, J-4; C-39\):\*\* the anonymous daily limit/);
+    assert.match(text, /MJ-Contract` stays `api-v1\.1; contracts-v1\.4`/, 'documentation only: the wire version is unchanged');
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {

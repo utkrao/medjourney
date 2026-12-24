@@ -1,6 +1,6 @@
 # MedJourney API contract v1.1: planner first
 
-Sprint 2 · T-005 · 24 Dec 2026 · **v1.1: Sprint 3 · T-032b · 24 Dec 2026** · Owner: mj-tech-lead · Readers: the WP-16 (planner API) and WP-17 (planner UI) builders, mj-qa-engineer (T-035).
+Sprint 2 · T-005 · 24 Dec 2026 · **v1.1: Sprint 3 · T-032b · 24 Dec 2026** · **v1.1.1: T-038 fix pass, 24 Dec 2026 (documentation only)** · Owner: mj-tech-lead · Readers: the WP-16 (planner API) and WP-17 (planner UI) builders, mj-qa-engineer (T-035).
 **Status: v1.1, for QA T-035.** v1.0 closed X-M9 (QA T-031). v1.1 closes T-031's four Majors T05-M1 to M4, answers its Minors T05-m1 to m7 and nit T05-n1, corrects P14 (B-8) and adopts contracts v1.4 with its 8 API proposals (contracts README §0; C-32). The changelog below has one line per change.
 
 | File | What it is |
@@ -41,6 +41,16 @@ Decisions applied: G-1…G-12 (above all G-4 AI label, G-9 nothing booked, G-11 
 | 20 | P1 sends plan notices in catalogue §1 priority order; `RenderedPlan.notices` keeps the stored code order | T-032b review Y-5 |
 | 21 | Examples rebuilt from the app's own code (WP-08 renderer; the eval harness's MOVE_ITEM_DATE): v1.4 headlines, `rendered.warnings`, the fallback version's WP-08 shape (mode COORDINATOR, visa kept), the moved flight's anchor offset, rule warnings with no `item_id`, JSON Pointer failure paths (§11) | v1.0 example drift; contracts v1.4 |
 | 22 | `MJ-Contract: api-v1.1; contracts-v1.4`. Schema files keep their `*.v1.json` names because nothing consumes them yet (contracts deviation 32's reasoning); from the first WP-16 commit on, every schema change bumps the file version (§2.3) | C-32 (2) |
+
+### v1.1.1 (T-038 fix pass, 24 Dec 2026): documentation only
+
+No schema, endpoint or behaviour change; `MJ-Contract` stays `api-v1.1; contracts-v1.4`.
+
+| # | Change (where) | Closes |
+|---|---|---|
+| 1 | A retry after a failure sends the same body with a new `Idempotency-Key` (§2.5) | T-039 J-6 |
+| 2 | Hard gate before WP-13's first live model call: the run budget and an abort signal (§12) | T-039 J-1 (C-39) |
+| 3 | Go-live condition: a server-side key for the anonymous daily limit before the planner is publicly reachable (§12) | T-039 J-4 (C-39) |
 
 ---
 
@@ -112,6 +122,7 @@ Production IDs are ULIDs after the prefix. Examples use readable synthetic IDs. 
 - **`Idempotency-Key`** (a ULID or UUIDv4) is required on every POST, PUT and DELETE (400 `IDEMPOTENCY_KEY_REQUIRED`). Keys are scoped to the caller (device hash or user ID) and the route, and kept 24 h with a hash of the body.
   - Same key and same body: JSON routes replay the stored response; stream routes re-attach to the same run (as P15 from `seq` 1, or a `done` rebuilt from the stored version once the run's buffer is gone).
   - Same key, different body: 422 `IDEMPOTENCY_KEY_REUSED`.
+  - **A retry after a failure uses a new key (v1.1.1, J-6).** A key keeps its first answer for 24 h, so a run that ended in `error` (or a request answered 5xx) replays that answer. "Try again" sends the same body with a new `Idempotency-Key`.
 - **`base_version`** is required on every change (P5, P7–P12). If it is not the current version: 409 `VERSION_CONFLICT` with `current_version`. The chat model always answers about `base_version`.
 - **One run at a time per plan.** A second streamed request, or a change (P8, P9, P11, P12), while a run is active gets 409 `RUN_IN_PROGRESS` with `run_id`. This also keeps the chat prompt cache valid (chat-refine.v1.2: no parallel requests per session).
 
@@ -703,4 +714,6 @@ That overlaps PRD-5 stories AI-7 (8), AI-9 (5), AI-12 (8), AI-13 (5), FLAG-1 (3)
 - **Language switch** re-renders a version per language (DM-11) but model-written questions exist in one language only: later.
 - **Coordinator alert on an emergency** (signed-in users) and the console's review queue: console API, later.
 - **SSE through the hosting proxy** (buffering, idle timeouts) [VERIFY] at deploy (WP-27).
+- **Hard gate before WP-13, the first live model call (v1.1.1, J-1; C-39):** `planner.run.budget_s` as a pipeline deadline that ends in COORDINATOR_FALLBACK, and an abort signal through the transport request, so P16 and the budget stop an in-flight call and free its generation slot. WP-16 part 1 has neither: the replay transport answers at once, and a hung call would hold its slot.
+- **Go-live condition (v1.1.1, J-4; C-39):** the anonymous daily limit (§2.7) binds only clients that keep the device cookie. Before the planner is publicly reachable, anonymous limits need a server-side key (a CEO decision; the API owner, v1.2).
 - **Bot-check provider** and auth provider: not chosen (out of scope).

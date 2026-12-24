@@ -125,9 +125,9 @@ test('--api copies and checks the API contract (Sprint-2/api: schemas, examples,
   }
   assert.deepEqual([specFor([]), specFor(['--evals']), specFor(['--api', '--copy']), specFor(['--api', '--evals'])], [CONTRACTS_SPEC, EVALS_SPEC, API_SPEC, null]);
   assert.equal(main(['--api', '--copy'], app), 0);
-  assert.deepEqual([...readContractFiles(join(app, 'contracts/api-v1.1'), API_SPEC).keys()].sort(), ['api-contract-v1.md', 'examples/PlanEvent.E01.json', 'schemas/PlanEvent.v1.json']);
+  assert.deepEqual([...readContractFiles(join(app, API_SPEC.dir), API_SPEC).keys()].sort(), ['api-contract-v1.md', 'examples/PlanEvent.E01.json', 'schemas/PlanEvent.v1.json']);
   assert.equal(main(['--api'], app), 0);
-  assert.ok(out.some((l) => l.includes('API contract manifest: contracts/api-v1.1 matches MANIFEST.json and Sprint-2/api')), out.join('\n'));
+  assert.ok(out.some((l) => l.includes(`API contract manifest: ${API_SPEC.dir} matches MANIFEST.json and Sprint-2/api`)), out.join('\n'));
   writeFileSync(join(api, 'api-contract-v1.md'), '# api, edited\n');
   assert.equal(main(['--api'], app), 1, 'a changed contract text is drift');
   assert.equal(main(['--api', '--evals'], app), 2);
