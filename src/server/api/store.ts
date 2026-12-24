@@ -170,6 +170,23 @@ export type ConsentRecord = {
   recorded_at: IsoDateTime;
 };
 
+/**
+ * journeys (Data Model §4; DM-22) as P12 writes it: the hand-off to the coordinator queue. IDs, codes and the hospitals
+ * the patient picked; no money (C-12: no margin figure), nothing booked, charged or sent (G-9).
+ */
+export type JourneyRecord = {
+  id: string;
+  user_id: string;
+  plan_session_id: string;
+  itinerary_id: string;
+  plan_version_n: number;
+  option_id: string;
+  state: 'PLANNING';
+  hospital_ids: string[];
+  role: 'SELF' | 'CAREGIVER';
+  created_at: IsoDateTime;
+};
+
 /** audit_events (Data Model v1 §8): what happened, by whom, IDs and codes only (API §2.12: P12, P13, P14), append-only. */
 export type AuditRecord = {
   id: string;
@@ -302,4 +319,17 @@ export type PlanStore = {
   eraseSession(p: EraseSessionInput): Promise<ClaimResult>;
   /** The audit rows (IDs and codes only), oldest first. */
   listAudit(): Promise<AuditRecord[]>;
+  /**
+   * P12 (API §4 P12; DM-22): the journey, its consent records (C2, one C3 per hospital, C7), the audit row and the key, in
+   * one transaction; the itinerary gets the journey's ID. Nothing is written if the key exists (replay), if the session
+   * already has a journey (`exists`), or if `journey.plan_version_n` is no longer current.
+   */
+  createJourney(p: { journey: JourneyRecord; consents: ConsentRecord[]; audit: AuditRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult | { created: false; journey_exists: true } | { created: false; current_version: number | null }>;
+  getJourney(planSessionId: string): Promise<JourneyRecord | null>;
+  /**
+   * P14 (API §4 P14; B-8): the session becomes the user's (user_id, claimed_at, expires_at null), the C8 record is linked
+   * to the user (a new row; consent rows are never updated), the audit row and the key, in one transaction. No version,
+   * no plan_messages write. `claimed_by_other` when someone else holds it.
+   */
+  claimSession(p: { planSessionId: string; userId: string; at: IsoDateTime; consent: ConsentRecord | null; audit: AuditRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult | { created: false; claimed_by_other: true }>;
 };

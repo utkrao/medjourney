@@ -93,7 +93,8 @@ export async function chatTurn(hc: HandlerContext, request: Request, url: URL, r
   if (screen.route === 'EMERGENCY') return emergencyTurn(hc, turn, ctx);
 
   // Every other turn: read-only (409), C8 (403), base_version (409), the daily turn count (429), then the run lock (409).
-  const { current } = await hc.viewOf(session);
+  const { current, sessionView } = await hc.viewOf(session);
+  if (sessionView.journey_id !== null) throw new ApiError('PLAN_READ_ONLY', { reason: 'JOURNEY_REQUESTED' }); // after P12 (T-042c)
   if (current !== null && NOT_EDITABLE.includes(current.plan.outcome)) throw new ApiError('PLAN_READ_ONLY', { reason: 'NOT_EDITABLE_OUTCOME' });
   if (session.consent_c8_at === null) throw new ApiError('CONSENT_REQUIRED', { consent: { type: 'C8', reason: 'MISSING' } });
   if (current === null || current.n !== base) throw new ApiError('VERSION_CONFLICT', current === null ? {} : { current_version: current.n });

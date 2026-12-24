@@ -16,6 +16,7 @@
 // Every route not built yet (P7, P9–P14: T-042a/T-042b) and every unknown path answers 404 PLAN_NOT_FOUND. No handler lets a raw
 // exception out: anything unexpected is 500 INTERNAL_ERROR (or a stream `error`) with an alert of codes and IDs.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { compareIsoDates } from '../../core/dates/dates.ts';
 import { ulid } from '../../core/ids/ids.ts';
@@ -37,7 +38,7 @@ import { editItem, lockItem, undo } from './edits.ts';
 import { regenerateItem } from './regenerate.ts';
 import { chatHistoryList, chatTurn } from './chat.ts';
 import { requestChanges } from './request-changes.ts';
-import { deletePlan } from './lifecycle.ts';
+import { claimPlan, deletePlan, requestJourney } from './lifecycle.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
@@ -63,6 +64,11 @@ export type PlannerApiDeps = {
   botCheck: (token: string) => boolean | Promise<boolean>;
   alert: (alert: ApiAlert) => void;
   timers?: Timers;
+  /**
+   * The account session (WP-20: the auth provider is not chosen yet, API §12). Returns the signed-in user's ID
+   * (`usr_…`) or null. Absent: no accounts, every caller is anonymous, and P12 and P14 answer 401.
+   */
+  accounts?: { userOf(request: Request): Promise<string | null> };
 };
 
 export type PlannerApi = {
@@ -89,7 +95,9 @@ type Route =
   | { id: 'P7'; plan: string; item: string }
   | { id: 'P9'; plan: string }
   | { id: 'P10'; plan: string }
+  | { id: 'P12'; plan: string; option: string }
   | { id: 'P13'; plan: string }
+  | { id: 'P14'; plan: string }
   | { id: 'P11'; plan: string }
   | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
@@ -106,6 +114,8 @@ function match(method: string, path: string): Route | null {
   if (parts.length === 2 && a === 'edits') return method === 'POST' ? { id: 'P9', plan } : null;
   if (parts.length === 2 && a === 'undo') return method === 'POST' ? { id: 'P11', plan } : null;
   if (parts.length === 2 && a === 'request-changes') return method === 'POST' ? { id: 'P10', plan } : null;
+  if (parts.length === 2 && a === 'claim') return method === 'POST' ? { id: 'P14', plan } : null;
+  if (parts.length === 4 && a === 'options' && b !== undefined && c === 'request-journey') return method === 'POST' ? { id: 'P12', plan, option: b } : null;
   if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'regenerate') return method === 'POST' ? { id: 'P7', plan, item: b } : null;
@@ -128,6 +138,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
   /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
   const inflight = new Map<string, Promise<void>>();
   let generations = 0;
+  /** The caller of the request being handled (API §2.4): its device hash and its account, if signed in. */
+  const access = new AsyncLocalStorage<{ device: string | null; user: string | null }>();
   const nowIso = () => isoAt(deps.now());
   const alert = (a: Omit<ApiAlert, 'error'> & { error: unknown }) => {
     try {
@@ -153,12 +165,18 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
 
   // ---------------------------------------------------------------- access (API §2.4)
 
-  /** The caller's own anonymous plan, or 404 (a plan's existence is never revealed); 410 once expired. */
-  async function ownedSession(planId: string, device: string | null): Promise<PlanSessionRecord> {
+  /**
+   * The caller's own plan, or 404 (a plan's existence is never revealed); 410 once expired (API §2.4). An anonymous plan
+   * opens with the device cookie that made it; a claimed plan (P14) only with its owner's account session, never with
+   * the cookie. `scope` is the caller's key scope (the device hash, or the user for a signed-in caller).
+   */
+  async function ownedSession(planId: string, scope: string | null): Promise<PlanSessionRecord> {
     if (!PLAN_ID.test(planId)) throw new ApiError('PLAN_NOT_FOUND');
+    const who = access.getStore() ?? { device: scope, user: null };
     const s = await deps.store.getSession(planId);
-    // Part 1 has no accounts: a claimed plan (user_id set) is never opened by the device cookie.
-    if (s === null || s.user_id !== null || device === null || s.anon_device_hash === null || !sameHash(s.anon_device_hash, device)) throw new ApiError('PLAN_NOT_FOUND');
+    if (s === null) throw new ApiError('PLAN_NOT_FOUND');
+    const mine = s.user_id !== null ? who.user !== null && who.user === s.user_id : who.device !== null && s.anon_device_hash !== null && sameHash(s.anon_device_hash, who.device);
+    if (!mine) throw new ApiError('PLAN_NOT_FOUND');
     if (s.expires_at !== null && nowIso() >= s.expires_at) throw new ApiError('PLAN_EXPIRED');
     return s;
   }
@@ -512,7 +530,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     const current = itinerary?.current_version_n == null ? null : await deps.store.getVersion(itinerary.id, itinerary.current_version_n);
     const active = await deps.store.activeRun(session.id);
     const turns = (await deps.rates.peek(`chat:${session.id}`, DAY_MS, deps.now())).count;
-    return { itinerary, current, sessionView: planSessionView({ session, current, activeRunId: active?.id ?? null, chatTurnsToday: turns, chatTurnsLimit: config.chat_turns_per_plan_per_day }) };
+    return { itinerary, current, sessionView: planSessionView({ session, current, activeRunId: active?.id ?? null, chatTurnsToday: turns, chatTurnsLimit: config.chat_turns_per_plan_per_day, journeyId: itinerary?.journey_id ?? null }) };
   }
 
   async function getPlan(route: { plan: string }, device: string | null, ctx: ResponseContext): Promise<Response> {
@@ -595,6 +613,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     viewOf,
     takeSlot,
     composeRun,
+    caller: () => access.getStore() ?? { device: null, user: null },
   };
 
   // ---------------------------------------------------------------- dispatch
@@ -608,7 +627,24 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
         const route = match(request.method, url.pathname);
         if (route === null) throw new ApiError('PLAN_NOT_FOUND');
         const token = readDeviceToken(request);
-        const device = token === null ? null : deviceHash(deps.deviceKey, token);
+        const deviceOnly = token === null ? null : deviceHash(deps.deviceKey, token);
+        // T-042c: the account session, if any (WP-20 supplies it). Keys and limits are scoped to the user when signed in.
+        const user = deps.accounts === undefined ? null : await deps.accounts.userOf(request);
+        const device = user !== null ? `usr:${user}` : deviceOnly;
+        return await access.run({ device: deviceOnly, user }, () => dispatch(route, request, url, device, ctx));
+      } catch (e) {
+        if (e instanceof ApiError) return errorResponse(e, ctx);
+        alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: null, run_id: null });
+        return errorResponse(new ApiError('INTERNAL_ERROR'), ctx);
+      }
+    },
+    async idle() {
+      while (pending.size > 0) await Promise.all([...pending]);
+    },
+  };
+
+  async function dispatch(route: Route, request: Request, url: URL, device: string | null, ctx: ResponseContext): Promise<Response> {
+      try {
         switch (route.id) {
           case 'P1':
             return await createPlan(request, ctx);
@@ -632,8 +668,12 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await requestChanges(hc, request, url, route, device, ctx);
           case 'P11':
             return await undo(hc, request, url, route, device, ctx);
+          case 'P12':
+            return await requestJourney(hc, request, url, route, device, ctx);
           case 'P13':
             return await deletePlan(hc, request, url, route, device, ctx);
+          case 'P14':
+            return await claimPlan(hc, request, url, route, device, ctx);
           case 'P15':
             return await resume(request, route, device, ctx);
           case 'P16':
@@ -644,11 +684,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
         alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: null, run_id: null });
         return errorResponse(new ApiError('INTERNAL_ERROR'), ctx);
       }
-    },
-    async idle() {
-      while (pending.size > 0) await Promise.all([...pending]);
-    },
-  };
+  }
 }
 
 /** An error's class name (the only part of an error that is ever stored or alerted). */

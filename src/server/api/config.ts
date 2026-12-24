@@ -51,6 +51,11 @@ export type ApiConfig = {
    * keeps them for the planner quality reports, and only counsel's written answer may set it. Not final until then.
    */
   erasure_drop_retrieved_ids: boolean;
+  /**
+   * P12 (API §4 P12): the current C2, C3 and C7 text versions (Module A consents, WP-20). null = no current text yet, so
+   * no consent can be current and P12 answers 403 CONSENT_REQUIRED (fail closed until WP-20 and counsel's texts).
+   */
+  consent_text_versions: { c2: string | null; c3: string | null; c7: string | null };
   /** The WP-08 pipeline's configuration, including `render` (reply_time, hotline, emergency_number, explanation_shown). */
   pipeline: PipelineConfig;
 };
@@ -78,6 +83,7 @@ export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'a
   kill_switch: false,
   allow_synthetic_emergency_number: false,
   erasure_drop_retrieved_ids: true, // J-10: pending counsel (FA-3, DM-17)
+  consent_text_versions: Object.freeze({ c2: null, c3: null, c7: null }),
   pipeline: DEFAULT_PIPELINE_CONFIG,
 });
 

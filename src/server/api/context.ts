@@ -47,6 +47,8 @@ export type HandlerContext = {
     retrieval?: Retrieval;
     storeTerminal?: boolean;
   }): Promise<void>;
+  /** The caller of the request being handled (API §2.4): its device hash (cookie) and its account (WP-20), each or null. */
+  caller(): { device: string | null; user: string | null };
 };
 
 /** A generation slot: handed to a run, or released by the request that took it. */

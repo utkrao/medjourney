@@ -81,7 +81,12 @@ export type HarnessOptions = {
   retrieval?: (inner: Retrieval) => Retrieval;
   /** Replaces the validator's inputs (e.g. to make a code fault happen after the model call). */
   validator?: ValidatorDeps;
+  /** Turns on synthetic accounts (WP-20 stand-in): the header `x-synthetic-user: usr_…` is the signed-in user. Tests only. */
+  accounts?: boolean;
 };
+
+/** The test-only account header (never read outside tests): a synthetic user ID stands for an account session. */
+export const SYNTHETIC_USER_HEADER = 'x-synthetic-user';
 
 export function apiHarness(o: HarnessOptions = {}) {
   const config = o.config ?? SYNTHETIC_CONFIG;
@@ -134,6 +139,7 @@ export function apiHarness(o: HarnessOptions = {}) {
       botCheck: (token) => token === BOT_TOKEN,
       alert: (a) => alerts.push(a),
       timers,
+      ...(o.accounts === true ? { accounts: { userOf: async (req: Request) => { const u = req.headers.get(SYNTHETIC_USER_HEADER); return u !== null && /^usr_[A-Za-z0-9_]+$/.test(u) ? u : null; } } } : {}),
     },
     config,
   );

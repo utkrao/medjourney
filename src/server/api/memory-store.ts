@@ -10,7 +10,7 @@
 // Records are deep-copied in and out, so no caller can change a stored row.
 
 import type { IsoDateTime } from '../../core/contracts/types/common.ts';
-import { metricsOnly, StoreConstraintError, type AiTraceRecord, type AuditRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
+import { metricsOnly, StoreConstraintError, type AiTraceRecord, type AuditRecord, type JourneyRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -97,6 +97,7 @@ export function createMemoryStore(): PlanStore {
   const consents: ConsentRecord[] = [];
   const messages: PlanMessageRecord[] = [];
   const audit: AuditRecord[] = [];
+  const journeys = new Map<string, JourneyRecord>(); // by plan session
   /** P13 tombstones: an erased session's ID (with its J-10 setting) and its runs' IDs. IDs only. */
   const erased = new Map<string, { dropRetrievedIds: boolean; at: IsoDateTime }>();
   const erasedRuns = new Set<string>();
@@ -366,6 +367,60 @@ export function createMemoryStore(): PlanStore {
 
     async listAudit() {
       return audit.map(copy);
+    },
+
+    async createJourney({ journey, consents: rows, audit: row, idempotency }) {
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      const session = sessions.get(journey.plan_session_id);
+      const itinerary = itineraries.get(journey.itinerary_id);
+      rule(session !== undefined && itinerary !== undefined && itinerary.plan_session_id === journey.plan_session_id, 'journeys_plan_session_id_fkey / itinerary_id_fkey');
+      rule(/^jrn_[A-Za-z0-9_]+$/.test(journey.id) && ID.option.test(journey.option_id), 'journeys_id_format / option_id_format');
+      rule((session as PlanSessionRecord).user_id === journey.user_id, 'journeys: only the account that claimed the plan requests its journey (API §2.4)');
+      if (journeys.has(journey.plan_session_id)) return { created: false, journey_exists: true };
+      const current = (itinerary as ItineraryRecord).current_version_n;
+      if (current !== journey.plan_version_n) return { created: false, current_version: current };
+      for (const c of rows) {
+        checkConsent(c);
+        rule(c.plan_session_id === journey.plan_session_id && c.subject_user_id === journey.user_id, 'consent_records: P12 consents name the session and the user');
+      }
+      rule(row.action === 'JOURNEY_REQUESTED' && row.journey_id === journey.id, 'audit_events: JOURNEY_REQUESTED names the journey');
+      checkKey(idempotency);
+      journeys.set(journey.plan_session_id, copy(journey));
+      (itinerary as ItineraryRecord).journey_id = journey.id;
+      consents.push(...rows.map(copy));
+      audit.push(copy(row));
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      return { created: true };
+    },
+
+    async getJourney(planSessionId) {
+      const j = journeys.get(planSessionId);
+      return j === undefined ? null : copy(j);
+    },
+
+    async claimSession({ planSessionId, userId, at, consent, audit: row, idempotency }) {
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      const session = sessions.get(planSessionId);
+      rule(session !== undefined, 'plan_sessions_pkey (no such session)');
+      const s = session as PlanSessionRecord;
+      if (s.user_id !== null && s.user_id !== userId) return { created: false, claimed_by_other: true };
+      const next: PlanSessionRecord = s.user_id === userId ? s : { ...s, user_id: userId, claimed_at: at, expires_at: null, last_activity_at: at };
+      checkSession(next);
+      if (consent !== null) {
+        checkConsent(consent);
+        rule(consent.type === 'C8' && consent.subject_user_id === userId && consent.plan_session_id === planSessionId, 'consent_records: the C8 link names the user and the session');
+      }
+      rule(row.action === 'PLAN_CLAIMED' && row.plan_session_id === planSessionId && row.user_id === userId, 'audit_events: PLAN_CLAIMED names the session and the user');
+      checkKey(idempotency);
+      if (s.user_id === null) {
+        sessions.set(planSessionId, copy(next));
+        if (consent !== null) consents.push(copy(consent));
+        audit.push(copy(row));
+      }
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      return { created: true };
     },
 
     async commitVersion({ version, idempotency }) {
