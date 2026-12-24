@@ -115,6 +115,13 @@ export function gradeSchema(r: RunRecord, ctx: EvalContext): GraderResult {
       for (const k of ['model', 'effort', 'prompt_version'] as const) if (plan.generated_by[k] === null) m.push(`SCHEMA: plan ${step.index} /generated_by/${k}: null (AC-D5)`);
       if (!isDeepStrictEqual(plan.inputs_snapshot, r.request)) m.push(`SCHEMA: plan ${step.index} /inputs_snapshot: differs from the request (AC-D5)`);
     }
+    // C-20 / C-18 (review B-3): the model's explanation is hidden unless the flag shows it. Contracts v1.4
+    // also enforce this in the schema (A-1); this check names the rule in the message and covers any schema.
+    if (plan.generated_by.explanation_shown === false) {
+      plan.rendered.options.forEach((o, i) => {
+        if (o.explanation !== null) m.push(`SCHEMA: plan ${step.index} /rendered/options/${i}/explanation: shown while generated_by.explanation_shown is false (C-20)`);
+      });
+    }
   }
   return verdict(m, ran, 'no output and no plan');
 }

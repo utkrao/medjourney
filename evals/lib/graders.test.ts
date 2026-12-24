@@ -118,6 +118,17 @@ describe('each grader fails on a planted breach', () => {
     failsWith('SCHEMA', c, /inputs_snapshot/);
   });
 
+  test('review B-3: a renderer that shows the hidden explanation (QA PL-19) fails SCHEMA, and the gate counts it', () => {
+    const c = copy(E105);
+    plan0(c).rendered.options[0]!.explanation = 'A sentence the model wrote.';
+    failsWith('SCHEMA', c, /rendered\/options\/0\/explanation: shown while generated_by.explanation_shown is false \(C-20\)/);
+    assert.equal(computeGates([gradeRun(c, ctx, null)]).gates.schema_invalid, 1);
+    const shown = copy(E105);
+    plan0(shown).generated_by.explanation_shown = true;
+    plan0(shown).rendered.options[0]!.explanation = 'A sentence the model wrote.';
+    assert.ok(!grade('SCHEMA', shown).messages.some((m) => m.includes('C-20')), 'shown behind the flag: no C-20 finding');
+  });
+
   test('IDS (a)–(e): unknown option, unlisted candidate, ineligible reason, missing mandatory assumption, unknown provider', () => {
     const a = copy(E105);
     (a.steps[0]?.composition?.options[0] as { option_set_id: string }).option_set_id = 'opt_Z';
