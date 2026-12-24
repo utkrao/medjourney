@@ -11,7 +11,7 @@ import { noticeTemplate } from '../../core/render/catalogue.ts';
 import { noticeText } from '../../core/render/render.ts';
 import { clone, CONTRACTS_DIR, readContract } from '../../core/test-support/contracts.ts';
 import { repoRoot } from '../../../scripts/lib/repo.ts';
-import { configSlots, createProgressTracker, HUB_CITIES, NOTICE_PRIORITY, NOTICE_SEVERITY, planNoticeData, STAGE_LABELS, warningData } from './events.ts';
+import { CHAT_REPLY_CODES, configSlots, createProgressTracker, HUB_CITIES, NOTICE_PRIORITY, NOTICE_SEVERITY, planNoticeData, STAGE_LABELS, turnNoticeData, warningData } from './events.ts';
 import { apiChecker } from './test-support/api-contracts.ts';
 import { configWith, SYNTHETIC_CONFIG } from './test-support/config.ts';
 
@@ -53,7 +53,7 @@ describe('notice payloads (PLAN scope, API §4 P1, §5)', () => {
     assert.deepEqual(configSlots('ntc_hold_country.v2', render), ['REPLY_TIME']);
     assert.deepEqual(configSlots('ntc_hold_country.v2', { reply_time: null, hotline: null }), [], 'a dropped slot is not listed');
     assert.deepEqual(configSlots('ntc_emergency.v2', { reply_time: null, hotline: null }), ['EMERGENCY_NUMBER']);
-    assert.deepEqual(configSlots('ntc_emergency.v2', { reply_time: null, hotline: '000-TEST-LINE' }), ['HOTLINE', 'EMERGENCY_NUMBER']);
+    assert.deepEqual(configSlots('ntc_emergency.v2', { reply_time: null, hotline: '0000 0001' }), ['EMERGENCY_NUMBER', 'HOTLINE'], 'API v1.2 (H-2): slots in the order the text uses them');
     const noReply = configWith({ render: { reply_time: null } }).pipeline.render;
     const [hold] = planNoticeData(planWith(['HOLD_COUNTRY'], noReply), noReply);
     assert.deepEqual(apiChecker.check('PlanEvent.v1.json', envelope('notice', hold)), []);
@@ -100,5 +100,63 @@ describe('warning payloads (PC-2)', () => {
     assert.deepEqual(apiChecker.check('PlanEvent.v1.json', envelope('warning', data)), []);
     assert.deepEqual([data.code, data.shown, data.text, data.template_id], ['RETURN_UNSCHEDULED', true, 'Return flight: date not set until your hospital says you can travel', 'chip_return_unscheduled.v1']);
     assert.throws(() => warningData(readContract('examples/RenderedPlan.E19.json') as RenderedPlan, 0, true), /BLOCK/);
+  });
+});
+
+describe('API v1.2 notice pins (H-2 EMERGENCY, Q17 PREFERRED_HOSPITAL_NOT_PLACED) and TURN payloads', () => {
+  const chat = (data: unknown) => ({ ...envelope('notice', data), run_kind: 'CHAT' });
+  const ok = (data: unknown) => assert.deepEqual(apiChecker.check('PlanEvent.v1.json', chat(data)), []);
+  const refused = (data: unknown, why: string) => assert.ok(apiChecker.check('PlanEvent.v1.json', chat(data)).length > 0, why);
+
+  test('H-2: the EMERGENCY payload is the catalogue text with India\'s number, an ALERT, slots in text order; with a hotline too', () => {
+    const e = turnNoticeData('EMERGENCY', render, 'CHAT_REPLY');
+    assert.deepEqual([e.template_id, e.severity, e.scope, e.presentation, e.config_slots, e.plan_unchanged], ['ntc_emergency.v2', 'BLOCK', 'TURN', 'ALERT', ['EMERGENCY_NUMBER'], true]);
+    assert.equal(e.text, "This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you're already in India, call 0000-0000.");
+    ok(e);
+    for (const n of ['112', '+91 112', '1-0-8']) ok(turnNoticeData('EMERGENCY', { ...render, emergency_number: n }, 'CHAT_REPLY'));
+    const withLine = turnNoticeData('EMERGENCY', { ...render, emergency_number: '112', hotline: '+91 33 1234 5678' }, 'CHAT_REPLY');
+    assert.deepEqual(withLine.config_slots, ['EMERGENCY_NUMBER', 'HOTLINE'], 'text order (v1.2)');
+    assert.match(withLine.text, /call 112\. You can also call our team on \+91 33 1234 5678\.$/);
+    ok(withLine);
+  });
+
+  test('H-2 negative probes: PlanEvent.v1 refuses every way the safety sentence could go wrong', () => {
+    const e = turnNoticeData('EMERGENCY', render, 'CHAT_REPLY');
+    const line = turnNoticeData('EMERGENCY', { ...render, hotline: '0000 0001' }, 'CHAT_REPLY');
+    refused({ ...e, text: 'This sounds urgent. Please contact your local emergency services or go to the nearest hospital now.' }, 'India sentence removed');
+    refused({ ...e, text: e.text.replace('call 0000-0000.', 'call 112 or 999.') }, 'another number shape');
+    refused({ ...e, text: e.text.replace('0000-0000', 'one one two') }, 'a number in words');
+    refused({ ...e, text: e.text.replace('0000-0000', '112 VERIFY') }, 'letters after the number');
+    refused({ ...e, text: `${e.text} We will call you back within 24 hours.` }, 'a promise appended');
+    refused({ ...e, text: e.text.replace("If you're already in India", 'If you are in your home country') }, 'the home-country wording');
+    refused({ ...e, text: line.text }, 'a hotline sentence while config_slots has no HOTLINE');
+    refused({ ...line, text: e.text }, 'HOTLINE listed but no hotline sentence');
+    refused({ ...e, config_slots: [] }, 'no EMERGENCY_NUMBER slot');
+    refused({ ...line, config_slots: ['HOTLINE', 'EMERGENCY_NUMBER'] }, 'slots out of text order');
+    refused({ ...e, presentation: 'CHAT_REPLY' }, 'not an ALERT');
+    refused({ ...e, template_id: 'ntc_emergency.v1' }, 'another template');
+  });
+
+  test('Q17: PREFERRED_HOSPITAL_NOT_PLACED is a PLAN banner with its fixed text; anything else is refused', () => {
+    const [q] = planNoticeData(planWith(['PREFERRED_HOSPITAL_NOT_PLACED']), render);
+    assert.deepEqual(apiChecker.check('PlanEvent.v1.json', envelope('notice', q)), []);
+    for (const [bad, why] of [
+      [{ ...q, text: 'We will call you back within 24 hours.' }, 'another text'],
+      [{ ...q, template_id: 'ntc_wave4_book_own_flights.v1' }, 'another template'],
+      [{ ...q, severity: 'BLOCK' }, 'another severity'],
+      [{ ...q, scope: 'TURN' }, 'TURN scope'],
+      [{ ...q, presentation: 'CHAT_REPLY' }, 'a chat reply'],
+      [{ ...q, config_slots: ['REPLY_TIME'] }, 'a slot'],
+    ] as const) assert.ok(apiChecker.check('PlanEvent.v1.json', envelope('notice', bad)).length > 0, why);
+  });
+
+  test('every chat-reply and change-turn code builds a valid TURN payload; KILL_SWITCH and COORDINATOR_FALLBACK carry no promise', () => {
+    for (const code of [...CHAT_REPLY_CODES, 'NO_ALTERNATIVE', 'CHANGE_FAILED', 'KILL_SWITCH', 'COORDINATOR_FALLBACK'] as NoticeCode[]) {
+      const d = turnNoticeData(code, render, 'CHAT_REPLY');
+      ok(d);
+      assert.doesNotMatch(d.text, /will prepare|within|call you/i, code);
+    }
+    assert.equal(turnNoticeData('KILL_SWITCH', render, 'BANNER').presentation, 'BANNER', 'a regenerate turn shows it as a banner (T33-m4)');
+    assert.equal(turnNoticeData('CLINICAL_QUESTION', render, 'BANNER').presentation, 'CHAT_REPLY', 'a chat reply stays a chat reply');
   });
 });
