@@ -1,4 +1,4 @@
-// MOVE_ITEM_DATE for the eval harness (WP-09; contracts v1.4 README §7.1, §7.2; evals README §3,
+// User edits for the eval harness (WP-09; contracts README §7.1, §7.2 since v1.4, §7.4 since v1.5; evals README §3,
 // §8; EvalScenario v1.2, G-19). The plan editor does not exist yet (T-005 endpoint, WP-16),
 // so the harness applies the edit itself, exactly as §7.1 states, on the step-0 reference
 // plan (evals README §2.1: dates and rule outcomes do not depend on the model's picks):

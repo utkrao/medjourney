@@ -1,4 +1,4 @@
-// Option generator (WP-05): Engine Spec v1 §6 as refined by contracts v1.3 README §6.
+// Option generator (WP-05): Engine Spec v1 §6 as refined by contracts README (frozen copy: CONTRACTS_DIR) §6.
 //
 // generateOptionSets(request, candidate set) -> OptionSets.v1. Pure: no clock (as_of is
 // the candidate set's), no I/O, no model. Steps:

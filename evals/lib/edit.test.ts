@@ -1,4 +1,4 @@
-// WP-09: MOVE_ITEM_DATE on the reference plan (contracts v1.4 README §7.1, §7.2), checked by hand
+// WP-09: user edits on the reference plan (contracts README §7.1, §7.2; §7.4 for REMOVE_ITEM and ADD_ITEM), checked by hand
 // against E01's option A: arrival 15 Jul, first appointment 16 Jul, admission 17–18 Jul,
 // visa decision 12 Jul.
 

@@ -1,4 +1,4 @@
-// Test support (WP-06/07, repointed in WP-09 and T-032a): reads the planner eval set v1.3 for the
+// Test support (WP-06/07, repointed in WP-09 and T-032a): reads the frozen planner eval set (EVALS_SPEC) for the
 // tests that check code against its scenarios (generator, rules, cost, validator mocks,
 // pipeline sweep). Test code may do I/O.
 //

@@ -1,5 +1,5 @@
 // One option's items, milestone and slots (WP-05): Engine Spec v1 §5 dependents as refined
-// by contracts v1.3 README §6 and the OptionSets.v1 schema, in the item order of
+// by contracts README §6 (frozen copy: CONTRACTS_DIR) and the OptionSets.v1 schema, in the item order of
 // OptionSets.E01.
 //
 // Applied while building (dependency-rules.md "Runs in: skeleton/generator"):

@@ -1,4 +1,4 @@
-// Skeleton builder (WP-05): Engine Spec v1 §5 as refined by contracts v1.3 README §6.1–6.2.
+// Skeleton builder (WP-05): Engine Spec v1 §5 as refined by contracts README (frozen copy: CONTRACTS_DIR) §6.1–6.2.
 //
 // Visa anchor (D14): as_of + apply_min_days + processing_buffer_days; with no visa rule
 // (route UNKNOWN) the processing time is visa_unknown_buffer_days. Earliest arrival =

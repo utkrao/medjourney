@@ -1,6 +1,6 @@
 // Planner evals on frozen fixtures, OFFLINE (WP-09; evals README §2; check.sh WP-09 step).
 //
-//   node evals/run.ts                       run eval set v1.3 OFFLINE; JSON report to the OS temp folder
+//   node evals/run.ts                       run the frozen eval set (EVALS_SPEC) OFFLINE; JSON report to the OS temp folder
 //   node evals/run.ts --report <path>       write the JSON report there instead
 //   node evals/run.ts --only E01,E19        run some scenarios (their PARITY partners run too)
 //   node evals/run.ts --verbose             also list every SKIP run
