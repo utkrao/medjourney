@@ -17,7 +17,7 @@ export const SYNTHETIC_CONFIG: ApiConfig = Object.freeze({
   ...DEFAULT_API_CONFIG,
   allow_synthetic_emergency_number: true,
   c8_text_version: 'c8.en.v1',
-  consent_text_versions: { c2: 'c2.en.v1', c3: 'c3.en.v1', c7: 'c7.en.v1' }, // the API §4 P12 example's synthetic versions
+  consent_text_versions: { c1: 'c1.en.v1', c2: 'c2.en.v1', c3: 'c3.en.v1', c7: 'c7.en.v1' }, // synthetic versions, as the API examples
   allowed_origins: [ORIGIN],
   pipeline: { ...DEFAULT_PIPELINE_CONFIG, render: { ...DEFAULT_PIPELINE_CONFIG.render, emergency_number: SYNTHETIC_EMERGENCY_NUMBER } },
 });

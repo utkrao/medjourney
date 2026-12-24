@@ -39,12 +39,13 @@ import { regenerateItem } from './regenerate.ts';
 import { chatHistoryList, chatTurn } from './chat.ts';
 import { requestChanges } from './request-changes.ts';
 import { claimPlan, deletePlan, requestJourney } from './lifecycle.ts';
+import { createEnquiry, createLogTransport, type EnquiryTransport } from './enquiries.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
-export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
+export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
 
 export type PlannerApiDeps = {
   /** The WP-08 pipeline's I/O: the validator, the model (the replay transport, WP-10) and retrieval. */
@@ -69,6 +70,8 @@ export type PlannerApiDeps = {
    * (`usr_…`) or null. Absent: no accounts, every caller is anonymous, and P12 and P14 answer 401.
    */
   accounts?: { userOf(request: Request): Promise<string | null> };
+  /** Where a new enquiry is announced (P17). Default: the local log transport; there is no outbound email (C-44). */
+  enquiries?: EnquiryTransport;
 };
 
 export type PlannerApi = {
@@ -98,6 +101,7 @@ type Route =
   | { id: 'P12'; plan: string; option: string }
   | { id: 'P13'; plan: string }
   | { id: 'P14'; plan: string }
+  | { id: 'P17'; plan: string }
   | { id: 'P11'; plan: string }
   | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
@@ -115,6 +119,7 @@ function match(method: string, path: string): Route | null {
   if (parts.length === 2 && a === 'undo') return method === 'POST' ? { id: 'P11', plan } : null;
   if (parts.length === 2 && a === 'request-changes') return method === 'POST' ? { id: 'P10', plan } : null;
   if (parts.length === 2 && a === 'claim') return method === 'POST' ? { id: 'P14', plan } : null;
+  if (parts.length === 2 && a === 'enquiries') return method === 'POST' ? { id: 'P17', plan } : null;
   if (parts.length === 4 && a === 'options' && b !== undefined && c === 'request-journey') return method === 'POST' ? { id: 'P12', plan, option: b } : null;
   if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
@@ -129,8 +134,9 @@ function match(method: string, path: string): Route | null {
 const P1_MEMBERS = ['request', 'consent', 'bot_check_token'] as const;
 
 /** Creates the planner API. Throws ApiStartupError when it must not start (H-3 and the other config.ts rules). */
-export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): PlannerApi {
+export function createPlannerApi(input: PlannerApiDeps, config: ApiConfig): PlannerApi {
   assertStartable(config);
+  const deps: PlannerApiDeps & { enquiries: EnquiryTransport } = { ...input, enquiries: input.enquiries ?? createLogTransport() };
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
   const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
@@ -674,6 +680,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await deletePlan(hc, request, url, route, device, ctx);
           case 'P14':
             return await claimPlan(hc, request, url, route, device, ctx);
+          case 'P17':
+            return await createEnquiry(hc, request, url, route, device, ctx);
           case 'P15':
             return await resume(request, route, device, ctx);
           case 'P16':

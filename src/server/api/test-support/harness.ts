@@ -15,6 +15,7 @@ import { createPlannerApi, type ApiAlert, type IdPrefix } from '../api.ts';
 import type { ApiConfig } from '../config.ts';
 import { createMemoryFlagStore, createMemoryRateCounter } from '../limits.ts';
 import { createMemoryStore } from '../memory-store.ts';
+import { createLogTransport, type EnquiryTransport } from '../enquiries.ts';
 import type { Timers } from '../runs.ts';
 import type { PlanStore } from '../store.ts';
 import { ORIGIN, SYNTHETIC_CONFIG } from './config.ts';
@@ -83,6 +84,8 @@ export type HarnessOptions = {
   validator?: ValidatorDeps;
   /** Turns on synthetic accounts (WP-20 stand-in): the header `x-synthetic-user: usr_…` is the signed-in user. Tests only. */
   accounts?: boolean;
+  /** Replaces the enquiry transport (default: a local log the test can read). */
+  enquiries?: EnquiryTransport;
 };
 
 /** The test-only account header (never read outside tests): a synthetic user ID stands for an account session. */
@@ -126,6 +129,7 @@ export function apiHarness(o: HarnessOptions = {}) {
     },
   };
   const baseLlm = createPlannerLlm(transport);
+  const enquiryLog = createLogTransport();
   const api = createPlannerApi(
     {
       pipeline: { validator: o.validator ?? validatorDeps, llm: o.llm === undefined ? baseLlm : o.llm(baseLlm), retrieval: o.retrieval === undefined ? baseRetrieval : o.retrieval(baseRetrieval) },
@@ -139,6 +143,7 @@ export function apiHarness(o: HarnessOptions = {}) {
       botCheck: (token) => token === BOT_TOKEN,
       alert: (a) => alerts.push(a),
       timers,
+      enquiries: o.enquiries ?? enquiryLog,
       ...(o.accounts === true ? { accounts: { userOf: async (req: Request) => { const u = req.headers.get(SYNTHETIC_USER_HEADER); return u !== null && /^usr_[A-Za-z0-9_]+$/.test(u) ? u : null; } } } : {}),
     },
     config,
@@ -154,6 +159,7 @@ export function apiHarness(o: HarnessOptions = {}) {
     timers,
     alerts,
     retrievals,
+    enquiryLog,
     config,
     now: () => nowMs,
     advance(ms: number) {

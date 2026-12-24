@@ -187,6 +187,21 @@ export type JourneyRecord = {
   created_at: IsoDateTime;
 };
 
+/**
+ * An enquiry behind a notice that promises contact (API v1.2.1 P17; C-44; F-15): the plan, the notice code, the email
+ * address to answer and its contact consent. Personal data (the address): never logged or sent anywhere by the API, and
+ * erased with the plan (P13).
+ */
+export type EnquiryRecord = {
+  id: string;
+  plan_session_id: string;
+  plan_version_n: number;
+  notice_code: NoticeCode;
+  contact_email: string;
+  consent_id: string;
+  created_at: IsoDateTime;
+};
+
 /** audit_events (Data Model v1 §8): what happened, by whom, IDs and codes only (API §2.12: P12, P13, P14), append-only. */
 export type AuditRecord = {
   id: string;
@@ -236,6 +251,7 @@ export type EraseSessionInput = {
   /** Review J-10, pending counsel (FA-3, DM-17): drop `retrieved_ids` from the session's traces. */
   dropRetrievedIds: boolean;
 };
+// eraseSession also deletes the session's enquiries (their addresses are personal data linked to the plan).
 
 /** What P1 writes before its stream opens, in one transaction (API §2.5: the key is claimed with the run). */
 export type BeginComposeInput = {
@@ -332,4 +348,8 @@ export type PlanStore = {
    * no plan_messages write. `claimed_by_other` when someone else holds it.
    */
   claimSession(p: { planSessionId: string; userId: string; at: IsoDateTime; consent: ConsentRecord | null; audit: AuditRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult | { created: false; claimed_by_other: true }>;
+  /** P17 (enquiries): the enquiry, its contact consent and the key, in one transaction; nothing is written if the key exists. */
+  createEnquiry(p: { enquiry: EnquiryRecord; consent: ConsentRecord; idempotency: IdempotencyRecord }): Promise<ClaimResult>;
+  /** The session's enquiries, oldest first (the console, later). */
+  listEnquiries(planSessionId: string): Promise<EnquiryRecord[]>;
 };

@@ -10,7 +10,7 @@
 // Records are deep-copied in and out, so no caller can change a stored row.
 
 import type { IsoDateTime } from '../../core/contracts/types/common.ts';
-import { metricsOnly, StoreConstraintError, type AiTraceRecord, type AuditRecord, type JourneyRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
+import { metricsOnly, StoreConstraintError, type AiTraceRecord, type AuditRecord, type JourneyRecord, type EnquiryRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -98,6 +98,7 @@ export function createMemoryStore(): PlanStore {
   const messages: PlanMessageRecord[] = [];
   const audit: AuditRecord[] = [];
   const journeys = new Map<string, JourneyRecord>(); // by plan session
+  const enquiries: EnquiryRecord[] = [];
   /** P13 tombstones: an erased session's ID (with its J-10 setting) and its runs' IDs. IDs only. */
   const erased = new Map<string, { dropRetrievedIds: boolean; at: IsoDateTime }>();
   const erasedRuns = new Set<string>();
@@ -354,6 +355,7 @@ export function createMemoryStore(): PlanStore {
         itineraries.delete(id);
       }
       for (let i = messages.length - 1; i >= 0; i--) if (messages[i]?.plan_session_id === p.planSessionId) messages.splice(i, 1);
+      for (let i = enquiries.length - 1; i >= 0; i--) if (enquiries[i]?.plan_session_id === p.planSessionId) enquiries.splice(i, 1);
       const planPath = `/plans/${p.planSessionId}`;
       for (const [k, v] of [...keys]) if (v.route.includes(`${planPath}/`) || v.route.endsWith(planPath) || (v.run_id !== null && sessionRuns.includes(v.run_id))) keys.delete(k);
       for (const [id, t] of traces) if (t.plan_session_id === p.planSessionId) traces.set(id, metricsOnly(t, p.at, p.dropRetrievedIds));
@@ -392,6 +394,25 @@ export function createMemoryStore(): PlanStore {
       audit.push(copy(row));
       keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
       return { created: true };
+    },
+
+    async createEnquiry({ enquiry, consent, idempotency }) {
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      rule(sessions.has(enquiry.plan_session_id), 'enquiries_plan_session_id_fkey');
+      rule(/^enq_[A-Za-z0-9_]+$/.test(enquiry.id) && !enquiries.some((e) => e.id === enquiry.id), 'enquiries_id_format / pkey');
+      rule(enquiry.contact_email.length > 0 && enquiry.contact_email.length <= 254, 'enquiries_contact_email_length');
+      checkConsent(consent);
+      rule(consent.id === enquiry.consent_id && consent.plan_session_id === enquiry.plan_session_id, 'consent_records: the enquiry\'s contact consent names it');
+      checkKey(idempotency);
+      enquiries.push(copy(enquiry));
+      consents.push(copy(consent));
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      return { created: true };
+    },
+
+    async listEnquiries(planSessionId) {
+      return enquiries.filter((e) => e.plan_session_id === planSessionId).map(copy);
     },
 
     async getJourney(planSessionId) {
