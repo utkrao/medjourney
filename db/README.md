@@ -76,7 +76,7 @@ All adopted: each is needed by WP-16 or by the planner data the pipeline reads, 
 | DM-15r | Adopted | Retention row in the `plan_messages` table comment and §7 below |
 | DM-16 | Adopted | `plan_sessions.claimed_at`, `last_activity_at`; `anon_device_hash` column comment records the access binding |
 | DM-17 | Adopted | `ai_traces` stage CHAT, `plan_session_id`, `run_id`, `erased_at`; the erasure update (0002) |
-| DM-18 | Adopted | `plan_messages.run_id`, `based_on_version_n`, `text_shown` |
+| DM-18 | Adopted | `plan_messages.run_id`, `based_on_version_n`, `text_shown` (ASSISTANT replies; and NOTICE texts as shown, API v1.1 T05-m6) |
 | DM-19 | Adopted | `idempotency_keys` (IDs and hashes only, never a response body) |
 | DM-20 | Adopted | `plan_runs`; a partial unique index enforces one running run per plan (API §2.5) |
 | DM-21 | Adopted | `itinerary_versions.diff` holds PlanDiff.v1; null exactly for version 1 |

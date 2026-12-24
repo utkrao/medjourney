@@ -311,6 +311,15 @@ describe('review B-8 (T-030): chat message expiry is derived from the session', 
   });
 });
 
+describe('API v1.1 T05-m6: a NOTICE chat row keeps the text as shown', () => {
+  test('text_shown is allowed on ASSISTANT and NOTICE rows only, and required on NOTICE rows with the template ID', () => {
+    const k = table('plan_messages').constraints;
+    assert.match(k.find((c) => c.name === 'plan_messages_text_shown_reply_only')?.body ?? '', /role in \('assistant', 'notice'\) or text_shown is null/);
+    assert.match(k.find((c) => c.name === 'plan_messages_notice_has_template')?.body ?? '', /notice_template_id is not null and text_shown is not null/);
+    assert.equal(k.some((c) => c.name === 'plan_messages_text_shown_assistant_only'), false);
+  });
+});
+
 describe('append-only tables (Data Model §1, DM-15)', () => {
   const triggers = [...full.triggers.values()];
   const guards = new Set(['mj_append_only', 'mj_ai_traces_append_only']);

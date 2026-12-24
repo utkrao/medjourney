@@ -108,13 +108,15 @@ create table plan_messages (
   constraint plan_messages_id_format check (id ~ '^pmsg_[A-Za-z0-9_]+$'),
   constraint plan_messages_turn_positive check (turn_n >= 1),
   constraint plan_messages_role check (role in ('USER', 'ASSISTANT', 'NOTICE')),
-  constraint plan_messages_text_shown_assistant_only check (role = 'ASSISTANT' or text_shown is null),
-  constraint plan_messages_notice_has_template check (role <> 'NOTICE' or notice_template_id is not null),
+  -- text_shown: the ASSISTANT reply as shown (DM-18) and, API v1.1 (T05-m6), a NOTICE's text as shown, so P6
+  -- serves what was promised, never a re-render with today's configuration. USER rows never carry it. [VERIFY in WP-14]
+  constraint plan_messages_text_shown_reply_only check (role in ('ASSISTANT', 'NOTICE') or text_shown is null),
+  constraint plan_messages_notice_has_template check (role <> 'NOTICE' or (notice_template_id is not null and text_shown is not null)),
   constraint plan_messages_redaction_counts_object check (jsonb_typeof(redaction_counts) = 'object'),
   constraint plan_messages_version_positive check (based_on_version_n is null or based_on_version_n >= 1)
 );
 create index plan_messages_session_turn_idx on plan_messages (plan_session_id, turn_n);
-comment on table plan_messages is 'PD, append-only. Planner chat messages, redacted and health-stripped text only (DM-15); run_id, based_on_version_n and text_shown (ASSISTANT replies as shown) are DM-18. redaction_counts holds class to count, never values. Retention (DM-15r): anonymous session 30 days unless claimed; claimed plan at most 12 months after last activity [VERIFY with counsel]. Expiry is derived from plan_sessions (expires_at, last_activity_at), never stored per row (B-8).';
+comment on table plan_messages is 'PD, append-only. Planner chat messages, redacted and health-stripped text only (DM-15); run_id, based_on_version_n and text_shown (ASSISTANT replies as shown) are DM-18; a NOTICE row stores its text as shown in text_shown too (API v1.1, T05-m6). redaction_counts holds class to count, never values. Retention (DM-15r): anonymous session 30 days unless claimed; claimed plan at most 12 months after last activity [VERIFY with counsel]. Expiry is derived from plan_sessions (expires_at, last_activity_at), never stored per row (B-8).';
 
 create trigger plan_messages_append_only
   before update or delete on plan_messages
