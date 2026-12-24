@@ -329,6 +329,44 @@ describe('P5 EMERGENCY: never calls the model, never errors (H-2, H-3, K-2)', ()
   });
 });
 
+describe('P5 EMERGENCY with a reused Idempotency-Key (review R-6, C-48)', () => {
+  const rowsOf = async (h: ReturnType<typeof apiHarness>) => (await h.store.listMessages(PLAN, { afterTurn: null, limit: 20 })).map((r) => `${r.turn_n}:${r.role}:${r.notice_code ?? r.screen_result ?? ''}`);
+
+  test('an emergency sent with a key that already holds another turn gets the emergency text, not 422; its retry replays the same run, counted once', async () => {
+    const { h, send } = await planned([reply('Yes, there is a lift.')]);
+    const key = '01JFZ8Q4W5T7RS9ABCDEF12340';
+    await chatEvents(await send('Is there a lift?', {}, { 'idempotency-key': key }));
+    const res = await send(EMERGENCY_TEXT, {}, { 'idempotency-key': key });
+    const events = await chatEvents(res);
+    assert.deepEqual(kinds(events), ['message:USER', 'notice:EMERGENCY', 'done']);
+    assert.equal((events[1]?.data as { text: string }).text, "This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you're already in India, call 0000-0000.");
+    assert.deepEqual([done(events).no_change_reason, done(events).model_called], ['SCREENED', false]);
+    assert.equal(chatCalls(h).length, 1, 'only the first turn called the model');
+    const again = await chatEvents(await send(EMERGENCY_TEXT, {}, { 'idempotency-key': key }));
+    assert.deepEqual(again, events, 'the retry replays the emergency run');
+    assert.deepEqual(await rowsOf(h), ['1:USER:', '1:ASSISTANT:', '2:USER:EMERGENCY', '2:NOTICE:EMERGENCY']);
+    assert.equal((await h.store.getSession(PLAN))?.chat_turns, 2, 'the retry is not a new turn');
+    // The first turn's key is untouched: its own replay still works, and any other non-emergency body is still 422.
+    assert.equal((await send('Is there a lift?', {}, { 'idempotency-key': key })).status, 200);
+    assert.deepEqual((await errorOf(await send('Something else', {}, { 'idempotency-key': key }))).slice(0, 2), [422, 'IDEMPOTENCY_KEY_REUSED']);
+    assert.deepEqual(h.alerts, []);
+  });
+
+  test('if the key is taken while the emergency runs, the emergency is still answered and filed under its own key', async () => {
+    const inner = createMemoryStore();
+    let hide = false;
+    const store: PlanStore = { ...inner, getIdempotencyKey: async (...a) => (hide ? null : inner.getIdempotencyKey(...a)) };
+    const { h, send } = await planned([reply('Yes, there is a lift.')], { store });
+    const key = '01JFZ8Q4W5T7RS9ABCDEF12341';
+    await chatEvents(await send('Is there a lift?', {}, { 'idempotency-key': key }));
+    hide = true; // the turn sees no key; the store finds it when the emergency is filed, as if it was taken in between
+    const events = await chatEvents(await send(EMERGENCY_TEXT, {}, { 'idempotency-key': key }));
+    assert.deepEqual(kinds(events), ['message:USER', 'notice:EMERGENCY', 'done']);
+    assert.deepEqual(await rowsOf(h), ['1:USER:', '1:ASSISTANT:', '2:USER:EMERGENCY', '2:NOTICE:EMERGENCY']);
+    assert.deepEqual([(await h.store.getRun(String(events[0]?.run_id)))?.state, h.alerts], ['DONE', []]);
+  });
+});
+
 describe('P5 errors (API §2.6) and idempotency (§2.5)', () => {
   test('body, access, version, read-only, run and limit checks answer with their codes before any stream', async () => {
     const { h, cookie, send } = await planned([{ route: 'chat', response: endTurn('Hello.') }], { llm: (inner) => ({ ...inner, chat: async (r) => { await held.wait; return inner.chat(r); } }) });

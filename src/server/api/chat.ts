@@ -87,9 +87,19 @@ export async function chatTurn(hc: HandlerContext, request: Request, url: URL, r
   const scope = device as string;
   const keyRoute = `POST ${url.pathname}`;
   const requestHash = sha256Text(canonicalJson({ base_version: base, text_redacted: screen.text_redacted }));
-  const existing = await hc.deps.store.getIdempotencyKey(scope, keyRoute, key, hc.nowIso());
+  let existing = await hc.deps.store.getIdempotencyKey(scope, keyRoute, key, hc.nowIso());
+  let turnKey = key;
+  if (screen.route === 'EMERGENCY' && existing !== null && existing.request_hash !== requestHash) {
+    // Review R-6 (C-48): an emergency is screened before a reused key is refused, so it gets the emergency text, not a
+    // 422. It is filed under a key of its own (emergencyKey), and a retry of it replays that run, counted once.
+    turnKey = emergencyKey(key, requestHash);
+    existing = await hc.deps.store.getIdempotencyKey(scope, keyRoute, turnKey, hc.nowIso()).catch((e: unknown) => {
+      hc.alert({ code: 'STORE_ERROR', error: e, request_id: ctx.requestId, plan_id: session.id, run_id: null });
+      return null;
+    });
+  }
   if (existing !== null) return reattachRun(hc, existing, requestHash, ctx);
-  const turn: Turn = { session, base, screen, key, scope, keyRoute, requestHash, requestId: ctx.requestId };
+  const turn: Turn = { session, base, screen, key: turnKey, scope, keyRoute, requestHash, requestId: ctx.requestId };
   if (screen.route === 'EMERGENCY') return emergencyTurn(hc, turn, ctx);
 
   // Every other turn, in the P5 build rules' order: read-only (409), C8 (403), base_version (409), the run lock (409),
@@ -159,6 +169,14 @@ function noticeRow(hc: HandlerContext, t: Turn, runId: string, turnN: number, at
 }
 
 /**
+ * The key an emergency is filed under when the client's key already holds a different request (review R-6): the key
+ * and this request's hash. No client key has this shape (§2.5 keys are a ULID or a UUIDv4), so it can't collide.
+ */
+export function emergencyKey(key: string, requestHash: string): string {
+  return `${key}~emergency~${requestHash}`;
+}
+
+/**
  * The EMERGENCY turn (API v1.2 P5 build rules; H-2, H-3, K-2). No check can refuse it, no flag is read, no model is
  * called, and it never ends in `error`: the rows and the ended run are written in one store call, and if that fails
  * the events are still sent with an alert. In a session with no version yet there is no version to file the echo
@@ -188,12 +206,17 @@ async function emergencyTurn(hc: HandlerContext, t: Turn, ctx: ResponseContext):
   const user = userRow(hc, t, runId, 0, at, echo, version);
   try {
     const rows = [user, noticeRow(hc, t, runId, 0, at, notice, false, version)].map(({ turn_n: _ignored, ...rest }) => rest);
-    const filed = await hc.deps.store.recordScreenedTurn({
-      run: { id: runId, plan_session_id: t.session.id, kind: 'CHAT', state: 'DONE', started_at: at, ended_at: at, last_seq: seqs, result: 'NO_CHANGE', terminal: done as unknown as Record<string, unknown> },
-      idempotency: { scope_hash: t.scope, route: t.keyRoute, key: t.key, request_hash: t.requestHash, response_status: 200, response_ref: null, run_id: runId, created_at: at, expires_at: isoAt(nowMs + KEY_TTL_MS) },
-      messages: rows,
-    });
-    if (!filed.created) return reattachRun(hc, filed.existing, t.requestHash, ctx); // a simultaneous duplicate filed it first
+    const file = (key: string) =>
+      hc.deps.store.recordScreenedTurn({
+        run: { id: runId, plan_session_id: t.session.id, kind: 'CHAT', state: 'DONE', started_at: at, ended_at: at, last_seq: seqs, result: 'NO_CHANGE', terminal: done as unknown as Record<string, unknown> },
+        idempotency: { scope_hash: t.scope, route: t.keyRoute, key, request_hash: t.requestHash, response_status: 200, response_ref: null, run_id: runId, created_at: at, expires_at: isoAt(nowMs + KEY_TTL_MS) },
+        messages: rows,
+      });
+    let filed = await file(t.key);
+    // Review R-6: another request took the client's key while this one ran. The emergency is never refused: it is filed
+    // under its own key (emergencyKey), so a retry of the same emergency still replays this run.
+    if (!filed.created && filed.existing.request_hash !== t.requestHash && !t.key.includes('~emergency~')) filed = await file(emergencyKey(t.key, t.requestHash));
+    if (!filed.created) return reattachRun(hc, filed.existing, t.requestHash, ctx); // a duplicate of this emergency filed it first
     turnN = filed.turn_n;
   } catch (e) {
     hc.alert({ code: 'STORE_ERROR', error: e, request_id: t.requestId, plan_id: t.session.id, run_id: runId });
