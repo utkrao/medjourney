@@ -1,10 +1,10 @@
-# Planner API (WP-16 part 1)
+# Planner API (WP-16 part 1 and part 2, first half)
 
 **For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2/`](../contracts/api-v1.2/) (API v1.2 since T-042a). This page records how part 1 applies it, and what it does not do yet.
 
 ## What is built
 
-`src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run). The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. P5 to P14 are part 2.
+`src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run); **part 2, first half (T-042a): P5 chat turn and P6 chat history (`chat.ts`), P8 lock (`edits.ts`)**. The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. **Not built yet:** P7 regenerate (and with it P5's `request_plan_change` CHEAPER, DIFFERENT_PROVIDER and ACCESSIBILITY, which end in the TURN fallback until then), P9–P14 and the enquiry route (T-042b).
 
 ## Kill switch (FLAG-1, API §2.10; review J-8)
 
@@ -30,3 +30,18 @@ Each label goes out at most once per run, in order. `checking_hospitals` ("Check
 - **"Try again" sends the same body with a new `Idempotency-Key`.** That starts a new run. WP-17's stream client mints the new key when the patient retries, never on a quiet reconnect (a dropped stream resumes with P15 and `Last-Event-ID`).
 - A run that failed on our side doesn't use up a daily plan (review J-5), so retries don't run into the 429. A run the patient cancelled does count.
 - A key reused with another body is 422 `IDEMPOTENCY_KEY_REUSED`.
+
+## Chat turn (P5) and chat history (P6) (API v1.2 §4 P5 build rules; T-042a)
+
+- **Order (T05-M1).** The raw text is screened in memory, then redacted and health-stripped; from then on only the screen result exists. The raw text is never stored, logged or sent, and nothing derived from it is either: the idempotency key's request hash is taken over `{base_version, text_redacted}`.
+- **EMERGENCY always wins.** After the write checks, the body, access and a key replay, an emergency is answered whatever the version, the read-only state, an active run or the day's turn count: `message`(USER) → `notice` EMERGENCY (ALERT, India's number, the hotline sentence only when configured) → `done` SCREENED. No flag read, no model call, never `error`. The rows and the ended run are written in one store call (`recordScreenedTurn`); if it fails the events still go out and a `STORE_ERROR` alert is raised. In a session with no version yet (a P1 cancelled before version 1) there is no version to file the echo under, so the stream is `notice` → `done` and P6 leaves those rows out.
+- **Append-only rows.** The USER row is written before any notice or reply, with `model_called` false; the row that ends the turn carries the turn's `model_called`.
+- **History (PC-8).** `chatHistory(base, turns)`: the stored questions as one assistant turn, then each earlier turn that ended in a reply (USER redacted text, stored unresolved reply). Turns without a reply are left out.
+- **The model.** P3 of `base_version`, the version's allow-list (`OptionSets.placeholders`, from the version's working set), the history and the redacted turn. `get_*` tools are answered from the version's candidate set with IDs and booleans only. `show_notice` ends the reply (any text is dropped and logged as `text_dropped`). `request_plan_change`: forms (`action_required`), a locked slot (SLOT_LOCKED), OTHER (NOT_SUPPORTED); a change that needs P7 ends in the TURN fallback until P7 exists. At most 3 model calls per turn (tool rounds and the reply retry share it).
+- **Replies.** V4 on the allow-list (BARE_BRACKET, K-1), V6–V11, then the renderer's `placeholderResolver` on the version's working set, then PlanEvent's `message` rule (1–600 characters, no brackets). One retry with block R; then the TURN fallback. A reply never becomes an invalid event.
+- **Working set.** Each PLAN or LOGISTICS_ONLY version keeps what it was built from (candidate set, option sets, composition, costs), never sent. P8 copies it; T-042b's P9 edits with it (as `evals/lib/edit.ts` does). WP-14 stores it as JSON with the version (proposed DM-24).
+- **P6** serves rows as stored: USER `text_redacted`, ASSISTANT and NOTICE `text_shown` (never re-rendered, T05-m6), whole turns per page of ≤ 100 rows.
+
+## Lock (P8) (API v1.2 §4 P8 build rules; T-042a)
+
+A lock version copies its parent and changes only `locked` (the consult and the treatment together for the hospital), with `created_by` USER, `ai_trace_id` null and an empty validation. Labels, warnings, `rendered` and the review state stay (a lock alone is not a change, §2.11). The diff is SET_LOCK with one `locked` change per item, `undoable` true. The same state answers 200 with the current version and writes nothing. The version and the JSON key are written in one transaction, so two changes on one base version can't both win (the second is 409 VERSION_CONFLICT). `planner.burst.writes_per_minute` limits writes per device (429 BURST).
