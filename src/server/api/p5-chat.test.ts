@@ -341,7 +341,7 @@ describe('P5 errors (API §2.6) and idempotency (§2.5)', () => {
       [{ base_version: 1, text: 7 }, '/text', 'TYPE'],
       [{ base_version: 0, text: 'hi' }, '/base_version', 'RANGE'],
       [{ text: 'hi' }, '/base_version', 'REQUIRED'],
-      [{ base_version: 1, text: 'hi', name: 'x' }, '/name', 'UNKNOWN_FIELD'],
+      [{ base_version: 1, text: 'hi', name: 'x' }, '', 'UNKNOWN_FIELD'],
     ] as const) {
       const [status, code, err] = await errorOf(await h.post(PATH, body, { cookie }));
       assert.deepEqual([status, code, (err['fields'] as { path: string; reason: string }[]).some((f) => f.path === path && f.reason === reason)], [400, 'VALIDATION_FAILED', true], JSON.stringify(body).slice(0, 60));

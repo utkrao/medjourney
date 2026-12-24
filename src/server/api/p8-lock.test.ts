@@ -93,7 +93,7 @@ describe('P8 errors (API §2.6) and idempotency (§2.5)', () => {
     for (const id of ['it_Z_transfer', 'nope', 'it_A_flight_out_9']) assert.deepEqual((await errorOf(await lock(id, { base_version: 1, locked: true }))).slice(0, 2), [404, 'ITEM_NOT_FOUND'], id);
     const [s, c, e] = await errorOf(await lock('it_A_transfer', { base_version: 3, locked: true }));
     assert.deepEqual([s, c, e['current_version']], [409, 'VERSION_CONFLICT', 1]);
-    for (const [body, path, reason] of [[{ base_version: 1 }, '/locked', 'REQUIRED'], [{ base_version: 1, locked: 'yes' }, '/locked', 'TYPE'], [{ locked: true }, '/base_version', 'REQUIRED'], [{ base_version: 1, locked: true, why: 'x' }, '/why', 'UNKNOWN_FIELD']] as const) {
+    for (const [body, path, reason] of [[{ base_version: 1 }, '/locked', 'REQUIRED'], [{ base_version: 1, locked: 'yes' }, '/locked', 'TYPE'], [{ locked: true }, '/base_version', 'REQUIRED'], [{ base_version: 1, locked: true, why: 'x' }, '', 'UNKNOWN_FIELD']] as const) {
       const [st, co, er] = await errorOf(await lock('it_A_transfer', body));
       assert.deepEqual([st, co, (er['fields'] as { path: string; reason: string }[]).some((f) => f.path === path && f.reason === reason)], [400, 'VALIDATION_FAILED', true], JSON.stringify(body));
     }

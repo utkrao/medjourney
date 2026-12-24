@@ -128,12 +128,22 @@ export function reasonOf(keyword: string): FieldReason {
   }
 }
 
-/** Checker errors as `fields[]` under a body path, e.g. `/request` (paths and reasons only, deduplicated). */
+/** The parent of a JSON Pointer ("" for a top-level member). */
+function parentPath(path: string): string {
+  const i = path.lastIndexOf('/');
+  return i <= 0 ? '' : path.slice(0, i);
+}
+
+/**
+ * Checker errors as `fields[]` under a body path, e.g. `/request` (paths and reasons only, deduplicated). Review K-4:
+ * an unknown member (additionalProperties) is reported at its parent's path, because its name is submitted content too.
+ */
 export function fieldsOf(errors: readonly CheckError[], prefix: string): FieldError[] {
   const seen = new Set<string>();
   const out: FieldError[] = [];
   for (const e of errors) {
-    const f = { path: `${prefix}${e.path}`, reason: reasonOf(e.keyword) };
+    const path = e.keyword === 'additionalProperties' ? parentPath(e.path) : e.path;
+    const f = { path: `${prefix}${path}`, reason: reasonOf(e.keyword) };
     const k = `${f.path} ${f.reason}`;
     if (!seen.has(k)) out.push(f);
     seen.add(k);
@@ -209,11 +219,13 @@ export function parseObject(text: string, emptyIs: Record<string, unknown> | nul
   return value as Record<string, unknown>;
 }
 
-/** `fields[]` for members of a closed object that aren't allowed (API §2.1: an unknown field is a 400). */
+/**
+ * `fields[]` for members of a closed object that aren't allowed (API §2.1: an unknown field is a 400). Review K-4 (API
+ * v1.2.1 §2.1): one entry at the object's own path (`prefix`, "" for the body), never the member's name, which is
+ * submitted content too (e.g. `call me on +880…` as a key).
+ */
 export function unknownFields(value: Record<string, unknown>, allowed: readonly string[], prefix = ''): FieldError[] {
-  return Object.keys(value)
-    .filter((k) => !allowed.includes(k))
-    .map((k) => ({ path: `${prefix}/${k.replaceAll('~', '~0').replaceAll('/', '~1')}`, reason: 'UNKNOWN_FIELD' as const }));
+  return Object.keys(value).some((k) => !allowed.includes(k)) ? [{ path: prefix, reason: 'UNKNOWN_FIELD' as const }] : [];
 }
 
 /** A ULID (Data Model §1; contracts ids.ts). */

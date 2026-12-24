@@ -87,7 +87,7 @@ describe('P17 errors', () => {
       [BODY('STRETCHER_NEEDED', { contact_email: 'not an address +8801700000000' }), '/contact_email', 'FORMAT'],
       [BODY('STRETCHER_NEEDED', { contact_email: undefined }), '/contact_email', 'REQUIRED'],
       [BODY('STRETCHER_NEEDED', { consent: undefined }), '/consent', 'REQUIRED'],
-      [BODY('STRETCHER_NEEDED', { phone: '+8801700000000' }), '/phone', 'UNKNOWN_FIELD'],
+      [BODY('STRETCHER_NEEDED', { phone: '+8801700000000' }), '', 'UNKNOWN_FIELD'],
       [BODY('hello'), '/notice_code', 'PATTERN'],
       [BODY('HOLD_COUNTRY'), '/notice_code', 'CONSTRAINT'],
     ] as const) {

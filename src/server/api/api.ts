@@ -17,6 +17,7 @@
 // exception out: anything unexpected is 500 INTERNAL_ERROR (or a stream `error`) with an alert of codes and IDs.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { deepFreeze } from '../../core/freeze.ts';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { compareIsoDates } from '../../core/dates/dates.ts';
 import { ulid } from '../../core/ids/ids.ts';
@@ -25,7 +26,7 @@ import { faultTrace, PipelineCancelledError, runPlanPipeline, type PipelineContr
 import { ApiStartupError, assertStartable, type ApiConfig } from './config.ts';
 import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } from './device.ts';
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
-import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
+import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, optionalJsonBody, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
 import type { FlagStore, RateCounter } from './limits.ts';
 import { createRunRegistry, type RunHandle, type Timers } from './runs.ts';
 import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord, VersionRecord } from './store.ts';
@@ -134,7 +135,10 @@ function match(method: string, path: string): Route | null {
 const P1_MEMBERS = ['request', 'consent', 'bot_check_token'] as const;
 
 /** Creates the planner API. Throws ApiStartupError when it must not start (H-3 and the other config.ts rules). */
-export function createPlannerApi(input: PlannerApiDeps, config: ApiConfig): PlannerApi {
+export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): PlannerApi {
+  // Review K-7: a deep-frozen copy, so the start-up checks (H-3, J-3, K-2, C-20) hold for the server's whole life: a
+  // later change to the caller's object (or a handler's mistake) can't reach emergency_number or explanation_shown.
+  const config: ApiConfig = deepFreeze(structuredClone(given));
   assertStartable(config);
   const deps: PlannerApiDeps & { enquiries: EnquiryTransport } = { ...input, enquiries: input.enquiries ?? createLogTransport() };
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
@@ -576,8 +580,9 @@ export function createPlannerApi(input: PlannerApiDeps, config: ApiConfig): Plan
   }
 
   async function cancel(request: Request, url: URL, route: { plan: string; run: string }, device: string | null, ctx: ResponseContext): Promise<Response> {
-    const key = writeChecks(request);
-    const body = parseObject(await readBody(request), {});
+    // Review K-9 (API v1.2.1 P16): the body is optional; a request with no body needs no Content-Type.
+    const key = writeChecks(request, { bodyOptional: true });
+    const body = await optionalJsonBody(request);
     const extra = unknownFields(body, []);
     if (extra.length > 0) throw new ApiError('VALIDATION_FAILED', { fields: extra });
     const session = await ownedSession(route.plan, device);

@@ -232,7 +232,7 @@ describe('P10 errors and replays', () => {
       [{ base_version: 0, changes: {} }, '/base_version', 'RANGE'],
       [{ base_version: 1 }, '/changes', 'REQUIRED'],
       [{ base_version: 1, changes: [] }, '/changes', 'TYPE'],
-      [{ base_version: 1, changes: {}, 'call me +8801700000000': 1 }, '/call me +8801700000000', 'UNKNOWN_FIELD'],
+      [{ base_version: 1, changes: {}, 'call me +8801700000000': 1 }, '', 'UNKNOWN_FIELD'] /* K-4: never the name */,
       [{ base_version: 1, changes: { timing: { mode: 'SOON' } } }, '/changes/timing/mode', 'ENUM'],
       [{ base_version: 1, changes: { timing: { from: '2027-09-30', to: '2027-07-31' } } }, '/changes/timing/to', 'RANGE'],
       [{ base_version: 1, changes: { budget: null } }, '/changes', 'CONSTRAINT'],

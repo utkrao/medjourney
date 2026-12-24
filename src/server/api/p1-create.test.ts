@@ -319,10 +319,11 @@ describe('P1 documented errors (API §2.6, §4 P1)', () => {
   test('400 VALIDATION_FAILED: unknown members, the PlanRequest shape and the normaliser rule, with paths only (no value echoed)', async () => {
     const h = apiHarness();
     const e1 = await errorOf(await h.create(bodyE01({ note: 'hello' })));
-    assert.deepEqual([e1['code'], e1['retryable'], e1['fields']], ['VALIDATION_FAILED', false, [{ path: '/note', reason: 'UNKNOWN_FIELD' }]]);
+    assert.deepEqual([e1['code'], e1['retryable'], e1['fields']], ['VALIDATION_FAILED', false, [{ path: '', reason: 'UNKNOWN_FIELD' }]], 'review K-4: the parent path, never the member name');
     const passport = readContract('examples/invalid/PlanRequest.has-passport-field.json') as Record<string, unknown> & { travellers: Record<string, unknown> };
     const e2 = await errorOf(await h.create(bodyE01({ request: passport })));
-    assert.deepEqual(e2['fields'], [{ path: '/request/travellers/patient_name', reason: 'UNKNOWN_FIELD' }, { path: '/request/passport_number', reason: 'UNKNOWN_FIELD' }]);
+    assert.deepEqual(e2['fields'], [{ path: '/request/travellers', reason: 'UNKNOWN_FIELD' }, { path: '/request', reason: 'UNKNOWN_FIELD' }], 'review K-4: parent paths');
+    assert.equal(JSON.stringify(e2).includes('patient_name') || JSON.stringify(e2).includes('passport'), false, 'review K-4: no member name is echoed');
     for (const value of [passport['passport_number'], passport.travellers['patient_name']]) assert.equal(JSON.stringify(e2).includes(String(value)), false, 'no submitted value is echoed');
     const e3 = await errorOf(await h.create(bodyE01({ request: { ...clone(requestE01), consent_c8: false } })));
     assert.deepEqual(e3['fields'], [{ path: '/request/consent_c8', reason: 'CONST' }]);

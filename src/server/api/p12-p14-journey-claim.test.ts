@@ -134,7 +134,7 @@ describe('P12 request the journey', () => {
       [{ ...JOURNEY, hospital_ids: ['a', 'b', 'c', 'd'] }, '/hospital_ids', 'RANGE'],
       [{ ...JOURNEY, role: 'FRIEND' }, '/role', 'ENUM'],
       [{ ...JOURNEY, consents: undefined }, '/consents', 'REQUIRED'],
-      [{ ...JOURNEY, note: 'call me' }, '/note', 'UNKNOWN_FIELD'],
+      [{ ...JOURNEY, note: 'call me' }, '', 'UNKNOWN_FIELD'],
     ] as const) {
       const [status, code, err] = await errorOf(await journey(u, body));
       assert.deepEqual([status, code], [400, 'VALIDATION_FAILED'], path);

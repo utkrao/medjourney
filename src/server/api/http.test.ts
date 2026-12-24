@@ -47,8 +47,11 @@ describe('bodies (API §2.1)', () => {
     assert.throws(() => parseObject(''), ApiError);
   });
 
-  test('closed objects: each unknown member is reported by JSON Pointer', () => {
-    assert.deepEqual(unknownFields({ request: 1, note: 2, 'a/b': 3 }, ['request'], '/x'), [{ path: '/x/note', reason: 'UNKNOWN_FIELD' }, { path: '/x/a~1b', reason: 'UNKNOWN_FIELD' }]);
+  test('closed objects, review K-4: unknown members are reported once, at the object\'s path, never by name (a name is submitted content too)', () => {
+    assert.deepEqual(unknownFields({ request: 1, note: 2, 'a/b': 3 }, ['request'], '/x'), [{ path: '/x', reason: 'UNKNOWN_FIELD' }]);
+    assert.deepEqual(unknownFields({ 'call me on +8801700000000': 1 }, []), [{ path: '', reason: 'UNKNOWN_FIELD' }]);
+    assert.deepEqual(unknownFields({ request: 1 }, ['request'], '/x'), []);
+    assert.deepEqual(fieldsOf([{ path: '/travellers/call me on +8801700000000', keyword: 'additionalProperties', message: 'm', schemaPath: 's' }, { path: '/a', keyword: 'additionalProperties', message: 'm', schemaPath: 's' }], '/request'), [{ path: '/request/travellers', reason: 'UNKNOWN_FIELD' }, { path: '/request', reason: 'UNKNOWN_FIELD' }]);
   });
 
   test('timestamps have whole seconds; canonical JSON sorts keys at every level; hashes are sha256:<hex>', () => {

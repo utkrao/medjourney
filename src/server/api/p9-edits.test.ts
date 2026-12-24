@@ -138,7 +138,7 @@ describe('P9 success and the API checks', () => {
     const [s2, c2, e2] = await errorOf(await edit(1, { kind: 'MOVE_ITEM_DATE', item_id: 'it_A_stay_pre', date_field: 'end', offset_days: -5 }));
     assert.deepEqual([s2, c2, e2['reason']], [422, 'EDIT_NOT_ALLOWED', 'INVALID_RANGE']);
     assert.deepEqual((await errorOf(await edit(1, { kind: 'REMOVE_ITEM', item_id: 'it_A_equipment' }))).slice(0, 2), [404, 'ITEM_NOT_FOUND']);
-    for (const [e, path] of [[{ kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start' }, '/edit'], [{ kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start', offset_days: 61 }, '/edit/offset_days'], [{ kind: 'SWAP', item_id: 'it_A_transfer' }, '/edit/kind'], [{ kind: 'REMOVE_ITEM', item_id: 'transfer' }, '/edit/item_id'], [{ kind: 'REMOVE_ITEM', item_id: 'it_A_transfer', date_field: 'start' }, '/edit/date_field']] as const) {
+    for (const [e, path] of [[{ kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start' }, '/edit'], [{ kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start', offset_days: 61 }, '/edit/offset_days'], [{ kind: 'SWAP', item_id: 'it_A_transfer' }, '/edit/kind'], [{ kind: 'REMOVE_ITEM', item_id: 'transfer' }, '/edit/item_id'], [{ kind: 'REMOVE_ITEM', item_id: 'it_A_transfer', date_field: 'start' }, '/edit']] as const) {
       const [s, c, er] = await errorOf(await edit(1, e));
       assert.deepEqual([s, c, (er['fields'] as { path: string }[]).some((f) => f.path === path)], [400, 'VALIDATION_FAILED', true], JSON.stringify(e));
     }
