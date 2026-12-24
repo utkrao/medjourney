@@ -202,3 +202,28 @@ export function buildChatView(plan: RenderedPlan, checker: Checker): ModelViewP3
   assertValid(checker, 'chat view', 'ModelView.v1.json#/$defs/P3', p3);
   return p3;
 }
+
+/** One turn of the chat route's message history: the stored redacted text, never raw text (DM-15). */
+export type ChatTurn = { role: 'user' | 'assistant'; text: string };
+
+/**
+ * PC-8 (contracts v1.5 §4.1): the version's clarifying questions as one earlier ASSISTANT turn,
+ * so the model can follow up on its own questions. The text is the STORED top-level
+ * `clarifying_questions` (model text that passed V4 and V6–V11, placeholders unresolved, one
+ * question per line), never `rendered.clarifying_questions`: resolving a placeholder writes a
+ * display name, and names never reach the model (README §4). Null when the version asked none.
+ */
+export function clarifyingQuestionsTurn(plan: RenderedPlan): ChatTurn | null {
+  const questions = plan.clarifying_questions.filter((q) => q.trim() !== '');
+  return questions.length === 0 ? null : { role: 'assistant', text: questions.join('\n') };
+}
+
+/**
+ * The chat route's history for a turn on `plan` (the base version): the questions turn first
+ * (PC-8), then the earlier turns of this chat as the caller rebuilt them from the stored redacted
+ * rows, in order. The new turn (block B) follows and is not part of the history.
+ */
+export function chatHistory(plan: RenderedPlan, earlierTurns: readonly ChatTurn[]): ChatTurn[] {
+  const first = clarifyingQuestionsTurn(plan);
+  return [...(first === null ? [] : [first]), ...earlierTurns.map((t) => ({ role: t.role, text: t.text }))];
+}
