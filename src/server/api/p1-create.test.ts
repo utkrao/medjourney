@@ -421,6 +421,56 @@ describe('review J-1: the generation cap holds under simultaneous requests', () 
   });
 });
 
+describe('review K-3 (T-040, C-40): three regressions the part-1 tests missed', () => {
+  test('(1) notice-before-option order: E184 streams its PLAN notice (Q17) before its options, through the stream checker', { skip: EVALS_SKIP }, async () => {
+    const s = readEval('scenarios/E184.json') as { request: PlanRequest; fixtures: { candidate_set: string } };
+    const cs = readEval(s.fixtures.candidate_set) as CandidateSet;
+    const probe = pipelineHarness({ recordings: [{ route: 'compose', response: endTurn({}) }], countryConfig: cs, candidates: cs });
+    const os = (await runPlanPipeline(s.request, probe.deps, configWith().pipeline)).optionSets as OptionSets;
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(referenceComposition(os)) }], countryConfig: cs, candidates: cs });
+    const events = await checkedEvents(await h.create(bodyE01({ request: s.request }))); // streamProblems: notice* before option+
+    const k = kinds(events).filter((x) => x !== 'progress');
+    assert.equal(k[0], 'notice:PREFERRED_HOSPITAL_NOT_PLACED');
+    assert.ok(k.indexOf('option') > k.lastIndexOf('notice:PREFERRED_HOSPITAL_NOT_PLACED') && k.filter((x) => x === 'option').length >= 2, k.join(' '));
+    // The checker itself refuses the swapped order (PB03), so this test fails if the server sends options first.
+    const swapped = [...events];
+    const n = swapped.findIndex((e) => e.type === 'notice');
+    const o = swapped.findIndex((e) => e.type === 'option');
+    [swapped[n], swapped[o]] = [swapped[o] as PlanEvent, swapped[n] as PlanEvent];
+    assert.ok(streamProblems(swapped.map((e, i) => ({ ...e, seq: i + 1 }))).some((p) => /comes after a later kind/.test(p)));
+  });
+
+  test('(2) J-5(a) single flight: limit + 1 simultaneous same-device, same-key requests all re-attach to one run and use one daily plan', async () => {
+    const limit = 3;
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: limit }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 2 }] });
+    const device = { cookie: `mj_device=${'C'.repeat(43)}`, 'idempotency-key': '01JFZ8Q4W5T7RS9ABCDEF12399' };
+    const all = await Promise.all(Array.from({ length: limit + 1 }, () => h.create(bodyE01(), device)));
+    assert.deepEqual(all.map((r) => r.status), Array(limit + 1).fill(200), 'none gets 429: duplicates wait for the request in flight, then re-attach');
+    assert.equal(new Set(all.map((r) => r.headers.get('mj-run-id'))).size, 1, 'one run');
+    const streams = await Promise.all(all.map(checkedEvents));
+    for (const s of streams) assert.deepEqual(s, streams[0]);
+    assert.equal(h.transport.calls.length, 1, 'one model call');
+    const next = await h.create(bodyE01(), { cookie: device.cookie });
+    assert.equal(next.status, 200, 'one daily plan used, so another key still plans');
+    await checkedEvents(next);
+  });
+
+  test('(3) idempotency keys are scoped to the device: the same key and body from two devices make two runs, neither sees the other\'s events', async () => {
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01), times: 2 }] });
+    const key = '01JFZ8Q4W5T7RS9ABCDEF12398';
+    const a = await h.create(bodyE01(), { cookie: `mj_device=${'D'.repeat(43)}`, 'idempotency-key': key });
+    const b = await h.create(bodyE01(), { cookie: `mj_device=${'E'.repeat(43)}`, 'idempotency-key': key });
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    assert.notEqual(a.headers.get('mj-run-id'), b.headers.get('mj-run-id'), 'two runs');
+    assert.notEqual(a.headers.get('mj-plan-id'), b.headers.get('mj-plan-id'), 'two plans');
+    const [ea, eb] = await Promise.all([checkedEvents(a), checkedEvents(b)]);
+    assert.ok(ea.every((e) => e.plan_id === a.headers.get('mj-plan-id')) && eb.every((e) => e.plan_id === b.headers.get('mj-plan-id')), 'each stream holds only its own plan\'s events');
+    assert.equal(h.transport.calls.length, 2, 'two model calls: nothing was re-attached across devices');
+    // The other device can't read the first device's plan either (404, API §2.4).
+    assert.equal((await h.get(`/api/v1/plans/${a.headers.get('mj-plan-id')}`, { cookie: `mj_device=${'E'.repeat(43)}` })).status, 404);
+  });
+});
+
 describe('review J-5: daily-plan accounting', () => {
   test('two simultaneous requests with the same device and key make one run and use one daily plan', async () => {
     const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: 3 }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 3 }] });
