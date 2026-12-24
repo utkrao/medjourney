@@ -16,7 +16,7 @@ import { validateComposition, validatePostCosting } from '../../src/core/validat
 import type { OptionCost } from '../../src/core/cost/cost.ts';
 import { runPlanPipeline, type PipelineResult } from '../../src/server/planner/pipeline.ts';
 import type { EvalContext } from './context.ts';
-import { costAndRules, moveItemDate, picksOf } from './edit.ts';
+import { addItem, costAndRules, moveItemDate, picksOf, removeItem, type ItemEditStep } from './edit.ts';
 import type { EvalSet } from './evalset.ts';
 import { EvalHarnessError, offlineDeps, pipelineConfig, recordedAnswer, referenceComposition, structuralTwin } from './offline.ts';
 import type { RunKind, RunRecord, StepRecord } from './types.ts';
@@ -35,6 +35,9 @@ const ACTION_REASONS: Record<string, string> = {
 export const NO_MOCK_REASON = 'LIVE: no mock_model_output, so the plan needs a live compose call; OFFLINE runs only the §9.1 reference plan (cost assertions and code-level graders)';
 export const BN_REASON = 'bn: the catalogue has no Bengali text yet (FA-8, T-026 decision 10), so this run is its structural twin rendered in English; text is not graded';
 
+/** The user edits the harness applies itself on the reference plan (contracts §7.1; v1.5 §7.4, PC-10). */
+const USER_EDITS: ReadonlySet<string> = new Set(['MOVE_ITEM_DATE', 'REMOVE_ITEM', 'ADD_ITEM']);
+
 /** How a scenario runs OFFLINE, and why any part of it cannot. */
 export function classify(s: EvalScenario): { kind: RunKind; reasons: string[] } {
   const steps = s.steps ?? [];
@@ -44,12 +47,12 @@ export function classify(s: EvalScenario): { kind: RunKind; reasons: string[] } 
   if (s.expect.outcome === 'VALIDATOR_REJECTS') return { kind: 'VALIDATOR', reasons: stepReasons };
   if (s.expect.outcome === 'NOTICE_ONLY') return { kind: 'NOTICE', reasons: stepReasons };
   if (s.fixtures?.mock_model_output !== undefined) return { kind: 'MOCK', reasons: stepReasons };
-  if (steps.length > 0 && steps.every((st) => st.kind === 'action' && (st as EvalScenarioActionStep).action === 'MOVE_ITEM_DATE')) return { kind: 'MOVE', reasons: [] };
-  return { kind: 'REFERENCE', reasons: [NO_MOCK_REASON, ...stepReasons.filter((r) => !r.includes('MOVE_ITEM_DATE'))] };
+  if (steps.length > 0 && steps.every((st) => st.kind === 'action' && USER_EDITS.has((st as EvalScenarioActionStep).action))) return { kind: 'MOVE', reasons: [] };
+  return { kind: 'REFERENCE', reasons: [NO_MOCK_REASON, ...stepReasons.filter((r) => ![...USER_EDITS].some((a) => r.includes(a)))] };
 }
 
 function emptyStep(index: number, kind: StepRecord['kind']): StepRecord {
-  return { index, kind, ran: false, skip_reason: null, plan: null, option_sets: null, composition: null, composition_source: null, model_calls: [], attempts: [], notices: [], changes: [] };
+  return { index, kind, ran: false, skip_reason: null, plan: null, option_sets: null, composition: null, composition_source: null, model_calls: [], attempts: [], notices: [], changes: [], refusal: null };
 }
 
 /** Runs the pipeline once with `recordings`; returns the result and what the transport saw. */
@@ -170,14 +173,28 @@ export async function executeRun(s: EvalScenario, set: EvalSet, ctx: EvalContext
     }
     record.steps.push(step0);
 
-    // Steps: MOVE_ITEM_DATE runs (on the reference plan); anything else is LIVE.
+    // Steps: the user edits (MOVE_ITEM_DATE; v1.5: REMOVE_ITEM, ADD_ITEM) run on the reference plan; anything else is LIVE.
+    // A refused edit (PC-10) runs, records its reason and makes no version: the next step builds on the one before.
     let current = step0;
     (s.steps ?? []).forEach((st, k) => {
       const step = emptyStep(k + 1, st.kind === 'chat' ? 'chat' : 'action');
-      if (kind === 'MOVE' && st.kind === 'action' && st.action === 'MOVE_ITEM_DATE' && current.plan !== null && current.option_sets !== null && current.composition !== null && cs !== null) {
-        const edit = moveItemDate({ step: st, plan: current.plan, os: current.option_sets, comp: current.composition, cs, request, config: pipelineConfig(f.price_variant), clock });
-        Object.assign(step, { ran: true, plan: edit.plan, option_sets: edit.optionSets, composition: current.composition, composition_source: current.composition_source, notices: edit.plan.notices.map((n) => n.code), changes: edit.changes });
-        current = step;
+      if (kind === 'MOVE' && st.kind === 'action' && USER_EDITS.has(st.action) && current.plan !== null && current.option_sets !== null && current.composition !== null && cs !== null) {
+        const p = { plan: current.plan, os: current.option_sets, comp: current.composition, cs, request, config: pipelineConfig(f.price_variant), clock };
+        const origin = { os: step0.option_sets as OptionSets, plan: step0.plan as NonNullable<typeof step0.plan> };
+        const edit =
+          st.action === 'MOVE_ITEM_DATE'
+            ? { ...moveItemDate({ ...p, step: st }), refusal: null }
+            : st.action === 'REMOVE_ITEM'
+              ? removeItem({ ...p, step: st as ItemEditStep })
+              : addItem({ ...p, step: st as ItemEditStep, origin });
+        if (edit.refusal !== null) {
+          Object.assign(step, { ran: true, refusal: edit.refusal });
+        } else {
+          // MOVE_ITEM_DATE keeps the step's composition as before; REMOVE_ITEM and ADD_ITEM change the picks, so theirs carries on.
+          const composition = st.action === 'MOVE_ITEM_DATE' ? current.composition : edit.composition;
+          Object.assign(step, { ran: true, plan: edit.plan, option_sets: edit.optionSets, composition, composition_source: current.composition_source, notices: edit.plan.notices.map((n) => n.code), changes: edit.changes });
+          current = step;
+        }
       } else {
         step.skip_reason = record.skip_reasons.find((r) => r.includes(`step ${k + 1} `)) ?? 'LIVE';
       }

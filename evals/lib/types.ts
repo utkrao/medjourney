@@ -11,7 +11,7 @@ import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.
 import type { Failure } from '../../src/core/validator/codes.ts';
 import type { TransportRequest } from '../../src/llm/types.ts';
 import type { AttemptTrace } from '../../src/server/planner/pipeline.ts';
-import type { Change } from './edit.ts';
+import type { Change, EditRefusal } from './edit.ts';
 
 export type Status = 'PASS' | 'FAIL' | 'SKIP' | 'ERROR';
 export type CheckStatus = 'PASS' | 'FAIL' | 'SKIP';
@@ -47,6 +47,8 @@ export type StepRecord = {
   /** Notice codes shown in this step (the new version's plan notices). */
   notices: NoticeCode[];
   changes: Change[];
+  /** A user edit the editor refused (contracts v1.5 §7.4, PC-10): the reason; the step then made no version. */
+  refusal: EditRefusal | null;
 };
 
 export type RunRecord = {

@@ -1,7 +1,8 @@
 // The checker against the frozen contracts copy (WP-02 acceptance):
 // - every example passes; every invalid example fails, for its stated reason;
-// - the closed list equals the keywords the v1.4 schemas use (re-counted here);
-// - the rule vectors file validates and holds 85 vectors (C-24: 76; contracts v1.4 adds 9);
+// - the closed list equals the keywords the v1.5 schemas use (re-counted here);
+// - the rule vectors file validates and holds 90 vectors (C-24: 76; contracts v1.4 adds 9; v1.5 adds 5);
+// - contracts v1.5 (T-041): K-1's pattern, Q13's OptionSets field, PC-10's scenario actions, Q17's notice code;
 // - mutation tests per major schema: drop a required field, add an extra key,
 //   break an enum, and a few schema-specific rules.
 
@@ -27,10 +28,10 @@ function edit(doc: Json, pointer: string, op: 'delete' | 'set', value?: unknown)
   return out;
 }
 
-describe('contracts v1.4 examples', () => {
+describe('contracts v1.5 examples', () => {
   const examples = contractFiles('examples');
 
-  test('the copy has the 11 v1.4 schemas and 11 JSON examples', () => {
+  test('the copy has the 11 v1.5 schemas and 11 JSON examples', () => {
     assert.equal(checker.ids.length, 11);
     assert.deepEqual(examples, [
       'CandidateSet.E01.json', 'EvalScenario.E01.json', 'EvalScenario.E23.json', 'EvalScenario.E28.json', 'ModelView.E01.json', 'OptionSets.E01.json',
@@ -49,11 +50,12 @@ describe('contracts v1.4 examples', () => {
     assert.deepEqual(checker.check('PlanComposition.v1.validator.json', readContract('examples/PlanComposition.E01.json')), []);
   });
 
-  test('rules/rule-test-vectors.json passes RuleTestVectors.v1 and holds 85 vectors (C-24; v1.4 A-3, A-4)', () => {
+  test('rules/rule-test-vectors.json passes RuleTestVectors.v1 and holds 90 vectors (C-24; v1.4 A-3, A-4; v1.5 PC-10)', () => {
     const vectors = readContract('rules/rule-test-vectors.json') as { vectors: { id: string }[] };
     assert.deepEqual(checker.check('RuleTestVectors.v1.json', vectors), []);
-    assert.equal(vectors.vectors.length, 85);
-    assert.equal(new Set(vectors.vectors.map((v) => v.id)).size, 85, 'vector IDs are unique');
+    assert.equal(vectors.vectors.length, 90);
+    assert.equal(new Set(vectors.vectors.map((v) => v.id)).size, 90, 'vector IDs are unique');
+    for (const id of ['D6-P2', 'D6-F4', 'D10-P3', 'D10-F4', 'D17-P3']) assert.ok(vectors.vectors.some((v) => v.id === id), `${id} added in v1.5`);
     for (const id of ['D11-F2', 'D14-F5']) assert.ok(vectors.vectors.some((v) => v.id === id), `${id} added in v1.3`);
     for (const id of ['D5-F3', 'D10-F3', 'D14-F6', 'D17-F3', 'D3-F4', 'D6-F3', 'D12-F3', 'D13-P2', 'D15-F4']) assert.ok(vectors.vectors.some((v) => v.id === id), `${id} added in v1.4`);
   });
@@ -66,7 +68,43 @@ describe('contracts v1.4 examples', () => {
   });
 });
 
-describe('contracts v1.4 invalid examples: each fails, for its stated reason', () => {
+describe('contracts v1.5 (T-041): the new schema rules', () => {
+  const rendered = readContract('examples/RenderedPlan.E01.json') as Json;
+  test('K-1: a bracket or brace in rendered.clarifying_questions fails RenderedPlan.v1; round brackets pass', () => {
+    for (const q of ['Is [REPLY_TIME] fine?', 'Is {a} fine?', 'Is Test Hospital T01 (synthetic) fine?]']) {
+      const bad = edit(rendered, '/rendered/clarifying_questions/0', 'set', q);
+      assert.ok(brief(checker.check('RenderedPlan.v1.json', bad)).includes('/rendered/clarifying_questions/0 pattern'), q);
+    }
+    assert.deepEqual(checker.check('RenderedPlan.v1.json', edit(rendered, '/rendered/clarifying_questions/0', 'set', 'Is Test Hospital T01 (synthetic) fine?')), []);
+  });
+  test('K-1: a shown explanation may not hold a bracket either (with explanation_shown true)', () => {
+    let doc = edit(rendered, '/generated_by/explanation_shown', 'set', true);
+    doc = edit(doc, '/rendered/options/0/explanation', 'set', 'A balanced option [see below].');
+    assert.ok(brief(checker.check('RenderedPlan.v1.json', doc)).includes('/rendered/options/0/explanation pattern'));
+  });
+  test('Q13: OptionSets requires missing_info_fields.allowed, closed, with missing_field values', () => {
+    const os = readContract('examples/OptionSets.E01.json') as Json;
+    assert.ok(brief(checker.check('OptionSets.v1.json', edit(os, '/missing_info_fields', 'delete'))).includes(' required'));
+    assert.ok(brief(checker.check('OptionSets.v1.json', edit(os, '/missing_info_fields/allowed', 'set', ['budget', 'shoe_size']))).includes('/missing_info_fields/allowed/1 enum'));
+    assert.ok(brief(checker.check('OptionSets.v1.json', edit(os, '/missing_info_fields/extra', 'set', 1))).includes('/missing_info_fields/extra additionalProperties'));
+    const mv = readContract('examples/ModelView.E01.json') as Json;
+    assert.ok(brief(checker.check('ModelView.v1.json', edit(mv, '/compose/P2/missing_info_fields', 'delete'))).some((e) => e.endsWith('required')));
+  });
+  test('PC-10: REMOVE_ITEM and ADD_ITEM need option and item_key; ADD_ITEM may name a candidate; edit_refused takes a reason', () => {
+    const scenario = readContract('examples/EvalScenario.E01.json') as Record<string, unknown>;
+    const withSteps = (steps: unknown[], assertions: unknown[] = []) => ({ ...scenario, steps, expect: { ...(scenario['expect'] as object), assertions } });
+    assert.deepEqual(checker.check('EvalScenario.v1.json', withSteps([{ kind: 'action', action: 'REMOVE_ITEM', option: 'opt_A', item_key: 'transfer' }, { kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: 'transfer', candidate_id: 'cab_ccu_T01' }], [{ type: 'edit_refused', step: 1, reason: 'SET_BY_CODE' }])), []);
+    assert.ok(checker.check('EvalScenario.v1.json', withSteps([{ kind: 'action', action: 'REMOVE_ITEM', option: 'opt_A' }])).length > 0, 'item_key required');
+    assert.ok(checker.check('EvalScenario.v1.json', withSteps([], [{ type: 'edit_refused', step: 1, reason: 'BECAUSE' }])).length > 0, 'closed reasons');
+  });
+  test('Q17: notice_code holds PREFERRED_HOSPITAL_NOT_PLACED, appended (26 codes)', () => {
+    const common = readContract('schemas/Common.v1.json') as { $defs: { notice_code: { enum: string[] } } };
+    assert.equal(common.$defs.notice_code.enum.length, 26);
+    assert.equal(common.$defs.notice_code.enum.at(-1), 'PREFERRED_HOSPITAL_NOT_PLACED');
+  });
+});
+
+describe('contracts v1.5 invalid examples: each fails, for its stated reason', () => {
   test('the folder holds exactly the three invalid files', () => {
     assert.deepEqual(contractFiles('examples/invalid'), [
       'PlanComposition.E01-v1.2-shape.json',

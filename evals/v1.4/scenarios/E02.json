@@ -1,0 +1,154 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E02",
+ "title": "Kenya knee, Complete",
+ "description": "KE to BOM, knee replacement, 1 attendant, Complete package. Care shows as options to be confirmed by the hospital (D17); follow-up teleconsults come from the protocol schedule with no exact date (D7). No Kenyan visa fee exists in the templates, so the visa line is UNKNOWN, excluded from totals and labelled VISA_FEE_UNKNOWN (contract v1.2, C-06 C1). Care session counts are not asserted (no contract rule yet).",
+ "category": "CORE",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "D7",
+  "D17",
+  "AC-D1"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en",
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "COMPLETE"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ke_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "hub",
+    "equals": "BOM"
+   },
+   {
+    "type": "visa_route",
+    "equals": "E_MEDICAL"
+   },
+   {
+    "type": "item_present",
+    "option": "*",
+    "item_key": "care_physio",
+    "present": true
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "care_physio",
+    "flag": "TO_BE_CONFIRMED_BY_HOSPITAL",
+    "present": true
+   },
+   {
+    "type": "item_present",
+    "option": "*",
+    "item_key": "followup",
+    "present": true
+   },
+   {
+    "type": "item_confidence",
+    "option": "*",
+    "item_key": "flight_out",
+    "equals": "PROVIDER_INDICATIVE"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D17",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D7",
+    "outcome": "PASS"
+   },
+   {
+    "type": "assumption_present",
+    "code": "CARE_TO_BE_CONFIRMED",
+    "present": true
+   },
+   {
+    "type": "assumption_present",
+    "code": "VISA_FEE_UNKNOWN",
+    "present": true
+   },
+   {
+    "type": "item_pay_to",
+    "option": "*",
+    "item_key": "visa",
+    "equals": "OFFICIAL_PORTAL"
+   },
+   {
+    "type": "excluded_from_totals",
+    "option": "*",
+    "item_key": "visa"
+   },
+   {
+    "type": "item_present",
+    "option": "*",
+    "item_key": "interpreter",
+    "present": false
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY"
+  ],
+  "note": "Sampled monthly; see human-rubric.md."
+ }
+}

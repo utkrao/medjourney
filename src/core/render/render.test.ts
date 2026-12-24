@@ -303,9 +303,16 @@ describe('contracts v1.4 renderer rules', () => {
     assert.equal(plan.rendered.options[0]!.items[i]!.confidence_text, 'Not in totals');
   });
 
-  test('PC-6 headlines: EARLIEST and LOWEST_COST compare with "the options we suggested"', () => {
+  test('PC-6 headlines: EARLIEST and LOWEST_COST compare with "the options we suggested" (v1.5: hdl_lowest_cost.v3, T33-m5)', () => {
     const plan = renderPlan(input());
-    assert.deepEqual(plan.options.map((o) => o.explain.headline_template_id), ['hdl_balanced.v1', 'hdl_earliest.v2', 'hdl_lowest_cost.v2']);
-    assert.match(plan.rendered.options[2]!.headline, /: the lowest estimated total of the options we suggested$/);
+    assert.deepEqual(plan.options.map((o) => o.explain.headline_template_id), ['hdl_balanced.v1', 'hdl_earliest.v2', 'hdl_lowest_cost.v3']);
+    assert.match(plan.rendered.options[2]!.headline, /: the lowest cost estimate of the options we suggested$/);
+  });
+
+  test('contracts v1.5 Y-3: the superlative "Why this?" lines say "of the options we suggested", never "of these options"', () => {
+    const plan = renderPlan(input());
+    assert.ok(plan.rendered.options[1]!.why_lines.includes('It has the earliest planned first appointment of the options we suggested: 14 Jul 2027.'));
+    assert.ok(plan.rendered.options[2]!.why_lines.includes('It has the lowest cost estimate of the options we suggested: US$4,530–6,410.'));
+    assert.ok(!plan.rendered.options.flatMap((o) => o.why_lines).some((l) => l.includes('of these options')));
   });
 });

@@ -1,0 +1,184 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E20",
+ "title": "Wave-4 resident books own flights",
+ "description": "GB resident and national (W4). Flights are estimates the traveller books (USER_ARRANGED, no booking fee), outside the MedJourney totals and shown as totals.user_arranged (contract v1.2, C-06 C2): 2x600 + 2x700 = 2,600 low, 2x900 + 2x1,000 = 3,800 high. No visa_rules row: route UNKNOWN, NEEDS_COORDINATOR, never guessed. Hand totals coverage.md section 4 (A10): stays 100 + 650, cabs 100 low; 210 + 1,050 + 170 high; contingency 80 / 150; excl 850 + 400 + 80 = 1,330 and 1,430 + 400 + 150 = 1,980; incl 5,830-8,480. T01 is BALANCED; with the 45-day UNKNOWN-route buffer all first appointments tie, so the C-19 tie rule skips EARLIEST and T03 is LOWEST_COST: 2 options. v1.3 (G-18): the rendered totals_text.user_arranged 'US$2,600–3,800' is asserted.",
+ "category": "VISA_COUNTRY",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:GB",
+  "D14",
+  "D20",
+  "AC-D9",
+  "dim:wave_four",
+  "dim:cost",
+  "dim:tie_rule"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "GB",
+   "airport": "LHR"
+  },
+  "nationality": "GB",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_gb_w4.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "WAVE4_BOOK_OWN_FLIGHTS",
+   "MISSING_DATA_VISA_ROUTE"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "item_pay_to",
+    "option": "*",
+    "item_key": "flight_out",
+    "equals": "USER_ARRANGED"
+   },
+   {
+    "type": "item_pay_to",
+    "option": "*",
+    "item_key": "flight_return",
+    "equals": "USER_ARRANGED"
+   },
+   {
+    "type": "excluded_from_totals",
+    "option": "*",
+    "item_key": "flight_out"
+   },
+   {
+    "type": "excluded_from_totals",
+    "option": "*",
+    "item_key": "flight_return"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D20",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "visa_route",
+    "equals": "UNKNOWN"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D14",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "visa",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "assumption_present",
+    "code": "WAVE4_BOOK_OWN_FLIGHTS",
+    "present": true
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T01",
+    "option": "BALANCED"
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 133000,
+    "high_minor": 198000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 583000,
+    "high_minor": 848000
+   },
+   {
+    "type": "user_arranged_equals",
+    "option": "BALANCED",
+    "currency": "USD",
+    "low_minor": 260000,
+    "high_minor": 380000
+   },
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 2
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "EARLIEST",
+    "present": false
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T03",
+    "option": "LOWEST_COST"
+   },
+   {
+    "type": "rendered_text_includes",
+    "option": "BALANCED",
+    "phrases": [
+     "US$2,600–3,800"
+    ]
+   }
+  ]
+ }
+}

@@ -1,4 +1,4 @@
-// The planner message catalogue (WP-08; contracts v1.4 safety/notice-templates.md, C-10).
+// The planner message catalogue (WP-08; contracts v1.5 safety/notice-templates.md, C-10).
 //
 // Every user-facing string the renderer writes, keyed by template ID and copied verbatim
 // from the catalogue's English masters. Slots ([REPLY_TIME], [LIMIT], {{hospital:H}}, ...)
@@ -40,7 +40,8 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "ntc_stale_data.v2": "Some details were last checked more than [STALE_PERIOD] ago. We'll check them again before anything is arranged.",
   "ntc_no_alternative.v1": "We couldn't find another checked choice that fits. Your plan hasn't changed.",
   "ntc_change_failed.v1": "We couldn't make that change. Your plan hasn't changed. Please try again.",
-  "asm_protocol_durations.v2": "Stay times come from each hospital's own written ranges. This covers time in hospital and time in the city after discharge.",
+  "ntc_preferred_not_placed.v1": "We couldn't fit every hospital you chose into these options. You can ask our team about it when you request this journey.",
+  "asm_protocol_durations.v3": "Where a hospital gave us written stay times, we used them. This covers time in hospital and time in the city after discharge.",
   "asm_planning_buffer.v2": "Some stay times are planning buffers, not medical advice. Your hospital will set the real dates.",
   "asm_window_dates_tbd.v2": "Your hospital sets the final dates inside your chosen window. The other dates move with them.",
   "asm_return_unscheduled.v2": "Your flight home has no date yet. We book it only after your hospital says you can travel.",
@@ -48,7 +49,7 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "asm_fares_not_held.v2": "Flight prices come from a live search. They are not held until tickets are issued.",
   "asm_fares_from_history.v2": "Live flight prices were not available, so flight costs use recent past fares. They may change.",
   "asm_visa_route.v2": "Visa type and timing follow the official rules as we last checked them. We check them again before you apply.",
-  "asm_visa_fee_gratis_air.v2": "The visa fee shows as zero because the official scheme for travel by air has no fee. We check this again before you apply.",
+  "asm_visa_fee_gratis_air.v3": "The official scheme for travel by air has no visa fee. We check this again before you apply.",
   "asm_visa_fee_unknown.v2": "We don't know the visa fee yet, so it is not in the totals. Our team will check it.",
   "asm_visa_attendant_limit.v2": "We planned for up to [LIMIT] companions on a medical attendant visa. Our team will check this limit with you.",
   "asm_room_shared.v2": "Travellers share a room where they can. Each stay line shows the number of rooms.",
@@ -75,7 +76,7 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "mis_spoken_languages.v1": "Tell us which languages you speak, so we can plan an interpreter if needed.",
   "hdl_balanced.v1": "{{hospital:H}}: a balance of cost, dates and distance",
   "hdl_earliest.v2": "{{hospital:H}}: the earliest planned dates of the options we suggested",
-  "hdl_lowest_cost.v2": "{{hospital:H}}: the lowest estimated total of the options we suggested",
+  "hdl_lowest_cost.v3": "{{hospital:H}}: the lowest cost estimate of the options we suggested",
   "hdl_accreditation.v1": "{{hospital:H}}: the accreditation you asked for",
   "hdl_patient_choice.v1": "{{hospital:H}}: the hospital you chose",
   "hdl_logistics_only.v1": "Travel, stay and visa. Hospital not chosen yet",
@@ -83,8 +84,8 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "why_accredited_verified.v1": "{{hospital:H}} is {{accreditation:H}}.",
   "why_language_match_hospital.v1": "Staff at {{hospital:H}} speak your language.",
   "why_nonstop_flights.v1": "Flights: {{flight_route:it_<opt>_flight_out}}.",
-  "why_earliest_available.v1": "It has the earliest planned first appointment of these options: {{date:it_<opt>_hospital_consult}}.",
-  "why_lowest_range_hospital.v1": "It has the lowest estimated total of these options: {{total:<opt>:incl_hospital}}.",
+  "why_earliest_available.v2": "It has the earliest planned first appointment of the options we suggested: {{date:it_<opt>_hospital_consult}}.",
+  "why_lowest_range_hospital.v2": "It has the lowest cost estimate of the options we suggested: {{total:<opt>:incl_hospital}}.",
   "why_in_budget.v1": "Its lowest estimate fits your budget.",
   "why_patient_preference_hospital.v1": "You asked for {{hospital:H}}.",
   "why_near_hospital.v1": "{{provider:X}} is {{distance:X:H}} from the hospital.",
@@ -232,6 +233,7 @@ export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.fre
   STALE_DATA: 'ntc_stale_data.v2',
   NO_ALTERNATIVE: 'ntc_no_alternative.v1',
   CHANGE_FAILED: 'ntc_change_failed.v1',
+  PREFERRED_HOSPITAL_NOT_PLACED: 'ntc_preferred_not_placed.v1',
 });
 
 /** Notice scope (catalogue §1, v1.4 PC-5): PLAN when a COORDINATOR_FALLBACK version holding the answers is written; TURN in a chat or regenerate turn that stores nothing. */
@@ -263,7 +265,7 @@ export const PROGRESS_TEMPLATES: Readonly<Record<ProgressLabel, Readonly<{ templ
 
 /** Assumption code → template ID (catalogue §3; all 23 codes). */
 export const ASSUMPTION_TEMPLATES: Readonly<Record<AssumptionCode, string>> = Object.freeze({
-  PROTOCOL_DURATIONS: 'asm_protocol_durations.v2',
+  PROTOCOL_DURATIONS: 'asm_protocol_durations.v3',
   PLANNING_BUFFER_NOT_MEDICAL_ADVICE: 'asm_planning_buffer.v2',
   WINDOW_DATES_TBD: 'asm_window_dates_tbd.v2',
   RETURN_UNSCHEDULED: 'asm_return_unscheduled.v2',
@@ -271,7 +273,7 @@ export const ASSUMPTION_TEMPLATES: Readonly<Record<AssumptionCode, string>> = Ob
   FARES_NOT_HELD: 'asm_fares_not_held.v2',
   FARES_FROM_HISTORY: 'asm_fares_from_history.v2',
   VISA_ROUTE: 'asm_visa_route.v2',
-  VISA_FEE_GRATIS_AIR: 'asm_visa_fee_gratis_air.v2',
+  VISA_FEE_GRATIS_AIR: 'asm_visa_fee_gratis_air.v3',
   VISA_FEE_UNKNOWN: 'asm_visa_fee_unknown.v2',
   VISA_ATTENDANT_LIMIT: 'asm_visa_attendant_limit.v2',
   ROOM_SHARED_BY_TRAVELLERS: 'asm_room_shared.v2',
@@ -329,7 +331,7 @@ export const missingTemplate = (field: MissingField): string => `mis_${field}.v1
 export const HEADLINE_TEMPLATES: Readonly<Record<LabelCode, string>> = Object.freeze({
   BALANCED: 'hdl_balanced.v1',
   EARLIEST: 'hdl_earliest.v2',
-  LOWEST_COST: 'hdl_lowest_cost.v2',
+  LOWEST_COST: 'hdl_lowest_cost.v3',
   ACCREDITATION: 'hdl_accreditation.v1',
   PATIENT_CHOICE: 'hdl_patient_choice.v1',
   LOGISTICS_ONLY: 'hdl_logistics_only.v1',

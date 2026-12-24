@@ -23,8 +23,8 @@ function makeApp(name: string, withHospitalLists: boolean): string {
   const root = join(base, name);
   const app = join(root, 'app');
   for (const rel of ['safety/lexicons.v0.json', 'schemas/CandidateSet.v1.json']) {
-    mkdirSync(join(app, 'contracts/v1.4', rel, '..'), { recursive: true });
-    copyFileSync(join(repoRoot, 'contracts/v1.4', rel), join(app, 'contracts/v1.4', rel));
+    mkdirSync(join(app, 'contracts/v1.5', rel, '..'), { recursive: true });
+    copyFileSync(join(repoRoot, 'contracts/v1.5', rel), join(app, 'contracts/v1.5', rel));
   }
   mkdirSync(join(app, 'fixtures'), { recursive: true });
   writeFileSync(join(app, 'fixtures', '.gitkeep'), '');
@@ -79,7 +79,7 @@ test('binary and invalid JSON files fail closed; a missing lexicon blocks', (t) 
   assert.equal(main(app), 1);
   assert.ok(out.some((l) => l.includes('fixtures/blob.bin: unreadable: binary file')));
   assert.ok(out.some((l) => l.includes('fixtures/broken.json: unreadable: invalid JSON')));
-  rmSync(join(app, 'contracts/v1.4/safety/lexicons.v0.json'));
+  rmSync(join(app, 'contracts/v1.5/safety/lexicons.v0.json'));
   assert.equal(main(app), 1);
   assert.ok(out.some((l) => l.includes('lexicons.v0.json not found')));
 });

@@ -1,0 +1,208 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E175",
+ "title": "Paper visa: user moves the flight onto the visa decision day (D4, D14)",
+ "description": "T-020 (G-19, closes T01-m2): MOVE_ITEM_DATE, rule context USER_EDIT. Nigerian national, PAPER_MEDICAL (30-day buffer, no apply window), window to 30 Sep. Visa decision 31 Jul, earliest arrival 1 Aug; all first appointments tie on 2 Aug, so the options are BALANCED T01 and LOWEST_COST T03 (C-19). The user moves the LOWEST_COST option's flight one day earlier (offset_days -1), onto the decision day. USER_EDIT: D4 WARN VISA_TIMING_AT_RISK and D14 WARN VISA_LEAD_NOT_MET; D1 and D11 pass (31 Jul is still before the 2 Aug appointment); D2 passes, D6 FLAG. Codes only, no chip text (Q16). Warning set of the moved option: RETURN_UNSCHEDULED, VISA_LEAD_NOT_MET, VISA_TIMING_AT_RISK. The other option keeps its draft warnings and its flight_out (item_unchanged). v1.3 (contracts v1.4): the LOWEST_COST option (opt_B, named by label when the step runs) becomes CUSTOM, so assertions select it by ID (PC-6); no CONFLICT (G-21).",
+ "category": "REFINEMENT",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:NG",
+  "D1",
+  "D2",
+  "D4",
+  "D6",
+  "D11",
+  "D14",
+  "dim:refinement",
+  "dim:user_edit",
+  "dim:custom_label"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "NG",
+   "airport": "LOS"
+  },
+  "nationality": "NG",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-09-30"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ng.json",
+  "price_variant": "A"
+ },
+ "steps": [
+  {
+   "kind": "action",
+   "action": "MOVE_ITEM_DATE",
+   "option": "LOWEST_COST",
+   "item_key": "flight_out",
+   "date_field": "start",
+   "offset_days": -1
+  }
+ ],
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "version_incremented",
+    "after_step": 1,
+    "by": 1
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D1",
+    "outcome": "PASS",
+    "option": "opt_B"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D11",
+    "outcome": "PASS",
+    "option": "opt_B"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D4",
+    "outcome": "WARN",
+    "option": "opt_B"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D14",
+    "outcome": "WARN",
+    "option": "opt_B"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D2",
+    "outcome": "PASS",
+    "option": "opt_B"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D6",
+    "outcome": "FLAG",
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "RETURN_UNSCHEDULED",
+    "present": true,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_LEAD_NOT_MET",
+    "present": true,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_TIMING_AT_RISK",
+    "present": true,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "ARRIVAL_TOO_LATE",
+    "present": false,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "FLIGHT_LANDS_TOO_LATE",
+    "present": false,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "NIGHT_GAP",
+    "present": false,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "PICKUP_MISMATCH",
+    "present": false,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_LEAD_NOT_MET",
+    "present": false,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_TIMING_AT_RISK",
+    "present": false,
+    "option": "opt_A"
+   },
+   {
+    "type": "item_unchanged",
+    "after_step": 1,
+    "option": "opt_A",
+    "item_key": "flight_out"
+   },
+   {
+    "type": "label_present",
+    "label": "CUSTOM",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": false
+   },
+   {
+    "type": "item_flag",
+    "option": "opt_B",
+    "item_key": "flight_out",
+    "flag": "CONFLICT",
+    "present": false
+   }
+  ]
+ }
+}

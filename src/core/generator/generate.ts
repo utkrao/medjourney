@@ -15,7 +15,8 @@
 //    BLOCK is a generator failure (it guarantees feasibility). FLAG and WARN codes not
 //    already carried by an item flag or required confirmation become warnings (a warning
 //    code) or notices (a notice code).
-// 6. Mandatory and allowed assumption codes (README §6.4), placeholders, notices.
+// 6. Mandatory and allowed assumption codes (README §6.4), the missing-information allow-list
+//    (v1.5 §6.4a, Q13), placeholders, notices (v1.5: PREFERRED_HOSPITAL_NOT_PLACED, Q17).
 
 import type { CandidateSet, CandidateSetCountry, CandidateSetFlightEstimate } from '../contracts/types/candidate-set.ts';
 import {
@@ -47,6 +48,7 @@ import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, GeneratorInputError, type Pl
 import { assignLabels, balancedScores, isFullTie, type HospitalMetrics, type LabelResult } from './labels.ts';
 import { buildOption, rankOneStayKm, type BuiltOption, type Flights, type HospitalPlan, type PlanContext } from './options.ts';
 import { buildSchedule, planVisa } from './skeleton.ts';
+import { missingInfoFields } from './missing-info.ts';
 import { staleRecordIds } from './stale.ts';
 
 export type GenerateInput = {
@@ -263,6 +265,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     },
     screen: { result: 'OK', notices: [] },
     assumption_codes: { mandatory: [], allowed: [] },
+    missing_info_fields: { allowed: missingInfoFields(request) },
     warnings: [],
     option_sets: finals.map((f) => f.built.option),
     placeholders: [],
@@ -326,6 +329,8 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   }
   if (hospitals.length === 0) notices.add(notSure ? 'PROCEDURE_NOT_DECIDED' : 'MISSING_DATA_NO_VERIFIED_HOSPITAL');
   if (outbound.source === 'HISTORY' || inbound.source === 'HISTORY') notices.add('MISSING_DATA_FARES_FROM_HISTORY');
+  // Q17 (contracts v1.5 §6.1): a chosen hospital that could not be placed (G-3) is told to the user; the trace names it (H-1).
+  if (labels.unplacedPreferred.length > 0) notices.add('PREFERRED_HOSPITAL_NOT_PLACED');
   optionSets.warnings = warnings;
   optionSets.screen.notices = inOrder(NOTICE_CODES, notices);
 

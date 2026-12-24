@@ -1,6 +1,6 @@
-// WP-03 definition of done: every vector in contracts/v1.4/rules/rule-test-vectors.json
+// WP-03 definition of done: every vector in contracts/v1.5/rules/rule-test-vectors.json
 // passes, one test per vector, named by its ID. The vectors are read from the frozen
-// contracts copy through WP-02's loader, never re-typed here (C-24: 76 vectors; contracts v1.4: 85).
+// contracts copy through WP-02's loader, never re-typed here (C-24: 76 vectors; contracts v1.4: 85; v1.5: 90).
 
 import assert from 'node:assert/strict';
 import { after, describe, test } from 'node:test';
@@ -10,11 +10,11 @@ import { RULES } from './rules.ts';
 import type { RuleFacts, RuleId } from './types.ts';
 
 const file = readContract('rules/rule-test-vectors.json') as RuleTestVectors;
-const EXPECTED_VECTOR_COUNT = 85; // C-24: v1.3 adds D11-F2 and D14-F5 to v1.2's 74; v1.4 adds 9 (A-3, A-4)
+const EXPECTED_VECTOR_COUNT = 90; // C-24: v1.3 adds D11-F2 and D14-F5 to v1.2's 74; v1.4 adds 9 (A-3, A-4); v1.5 adds 5 (PC-10)
 
 let passed = 0;
 
-describe(`rule vectors (${file.rules_version}, contracts v1.4)`, () => {
+describe(`rule vectors (${file.rules_version}, contracts v1.5)`, () => {
   test(`the contracts copy holds ${EXPECTED_VECTOR_COUNT} vectors, every rule has a PASS-kind and a FAIL-kind vector`, () => {
     assert.equal(file.vectors.length, EXPECTED_VECTOR_COUNT);
     const ids = new Set(file.vectors.map((v) => v.id));

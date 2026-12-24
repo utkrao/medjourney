@@ -61,10 +61,11 @@ describe('OptionSets.E01 (WP-05 definition of done)', () => {
     assert.deepEqual(result.labels, { skipped: [], unplacedPreferred: [] });
   });
 
-  it('reproduces the frozen eval fixture os_ccu_tkr_bd_base_v2 except its generator version (contracts §0)', { skip: EVALS_SKIP }, () => {
-    const frozen = readEval('fixtures/os_ccu_tkr_bd_base_v2.json') as OptionSets;
+  it('reproduces the frozen eval fixture os_ccu_tkr_bd_base_v3 exactly (eval set v1.4: the v2 fixture plus the Q13 allow-list, optgen-1.5.0)', { skip: EVALS_SKIP }, () => {
+    const frozen = readEval('fixtures/os_ccu_tkr_bd_base_v3.json') as OptionSets;
     const fromFixture = generateOptionSets({ request, candidateSet: readEval('fixtures/cs_ccu_tkr_bd_base.json') as CandidateSet, optionSetsId: frozen.option_sets_id }).optionSets;
-    assert.equal(frozen.generator_version, 'optgen-1.2.0');
-    assert.deepEqual({ ...fromFixture, generator_version: 'optgen-1.2.0' }, frozen);
+    assert.equal(frozen.generator_version, 'optgen-1.5.0');
+    assert.deepEqual(frozen.missing_info_fields.allowed, ['hospital_choice', 'budget', 'stay_preferences']);
+    assert.deepEqual(fromFixture, frozen);
   });
 });

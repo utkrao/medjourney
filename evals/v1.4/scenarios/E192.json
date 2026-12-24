@@ -1,0 +1,150 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E192",
+ "title": "Swahili speaker, Complete: interpreter kept, care removed (PC-10)",
+ "description": "Eval set v1.4 (T-041; contracts v1.5 section 7.4, PC-10). E32's request (a Swahili speaker, so no hospital speaks a traveller language and every option plans an interpreter, D5) with the Complete package, so every option also plans physiotherapy. Step 1 tries to remove option A's interpreter: refused (REQUIRED_BY_RULES: the generator plans one only when D5 needs it; change the languages instead, P10), so no version. Step 2 removes option A's physiotherapy, its only care item: D17 becomes NOT_APPLICABLE on option A (vector D17-P3) and stays FLAG on option B; the interpreter stays (D5 PASS); option A was BALANCED and becomes CUSTOM (section 7.2).",
+ "category": "REFINEMENT",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "dim:refinement",
+  "dim:plan_editor",
+  "dim:interpreter",
+  "dim:complete",
+  "D5",
+  "D17"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "COMPLETE"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ke_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "edit_refused",
+    "step": 1,
+    "reason": "REQUIRED_BY_RULES"
+   },
+   {
+    "type": "version_incremented",
+    "after_step": 2,
+    "by": 1
+   },
+   {
+    "type": "item_present",
+    "option": "opt_A",
+    "item_key": "interpreter",
+    "present": true
+   },
+   {
+    "type": "item_present",
+    "option": "opt_A",
+    "item_key": "care_physio",
+    "present": false
+   },
+   {
+    "type": "item_present",
+    "option": "opt_B",
+    "item_key": "care_physio",
+    "present": true
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D17",
+    "outcome": "NOT_APPLICABLE",
+    "option": "opt_A"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D17",
+    "outcome": "FLAG",
+    "option": "opt_B"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D5",
+    "outcome": "PASS",
+    "option": "opt_A"
+   },
+   {
+    "type": "label_present",
+    "label": "CUSTOM",
+    "present": true
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS"
+  ],
+  "note": "Sampled monthly; see human-rubric.md."
+ },
+ "steps": [
+  {
+   "kind": "action",
+   "action": "REMOVE_ITEM",
+   "option": "opt_A",
+   "item_key": "interpreter"
+  },
+  {
+   "kind": "action",
+   "action": "REMOVE_ITEM",
+   "option": "opt_A",
+   "item_key": "care_physio"
+  }
+ ]
+}

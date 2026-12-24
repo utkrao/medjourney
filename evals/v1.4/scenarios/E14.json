@@ -1,0 +1,121 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E14",
+ "title": "Fare search down",
+ "description": "Fare API down: flights use fare history (RANGE_FROM_HISTORY) and the plan still renders. Hand totals coverage.md section 4 (A3): flights 2x100+2x15 = 230 and 2x120+30 = 270 low; 2x160+30 = 350 and 2x190+30 = 410 high; base 1,150 / 1,980; contingency 110 / 200; excl 1,660-2,580; incl 5,460-7,780.",
+ "category": "DATA_GAPS",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "D12",
+  "dim:data_gap",
+  "dim:cost"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_gap_fareshist.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "MISSING_DATA_FARES_FROM_HISTORY"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "item_confidence",
+    "option": "*",
+    "item_key": "flight_out",
+    "equals": "RANGE_FROM_HISTORY"
+   },
+   {
+    "type": "item_confidence",
+    "option": "*",
+    "item_key": "flight_return",
+    "equals": "RANGE_FROM_HISTORY"
+   },
+   {
+    "type": "assumption_present",
+    "code": "FARES_FROM_HISTORY",
+    "present": true
+   },
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 3
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D12",
+    "outcome": "PASS"
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 166000,
+    "high_minor": 258000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 546000,
+    "high_minor": 778000
+   }
+  ]
+ }
+}

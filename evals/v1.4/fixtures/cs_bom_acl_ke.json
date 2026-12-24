@@ -1,0 +1,843 @@
+{
+ "schema_version": "CandidateSet.v1",
+ "candidate_set_id": "cs_bom_acl_ke",
+ "as_of": "2027-07-01",
+ "synthetic": true,
+ "fixture_note": "SYNTHETIC (T-001 eval set v1): invented hospitals, partners, prices, fares and FX. Country and visa rows copy the Sprint-0 templates (VERIFY). Knee ligament reconstruction (ORTHO_ACL) at BOM: two verified hospitals (T01, T03).",
+ "request_hash": "sha256:332fd13cb5000000",
+ "retrieved_at": "2027-07-01T04:30:00Z",
+ "countries": [
+  {
+   "id": "country_KE",
+   "source_ref": "PRD-1 §4.1 (indianvisaonline) via countries.csv",
+   "verified_at": "2026-11-07",
+   "confidence": "PROVIDER_INDICATIVE",
+   "valid_until": null,
+   "status": "VERIFY",
+   "iso2": "KE",
+   "name_en": "Kenya",
+   "wave": "W1",
+   "wave4_no_flight_packages": false,
+   "default_hubs": [
+    "BOM"
+   ],
+   "languages": [
+    "en",
+    "sw"
+   ],
+   "currency": "KES"
+  }
+ ],
+ "hub": {
+  "id": "hub_BOM",
+  "source_ref": "Sprint-0/planner-data-templates/hubs.csv",
+  "verified_at": "2026-12-23",
+  "confidence": "PROVIDER_INDICATIVE",
+  "code": "BOM",
+  "city": "Mumbai",
+  "airports": [
+   "BOM"
+  ],
+  "languages": [
+   "en",
+   "hi",
+   "mr",
+   "sw"
+  ],
+  "status": "ACTIVE"
+ },
+ "treatment": {
+  "id": "trt_ORTHO_ACL",
+  "source_ref": "doc_SYN_treatments_catalogue_v1",
+  "verified_at": "2027-05-01",
+  "confidence": "PROVIDER_INDICATIVE",
+  "code": "ORTHO_ACL",
+  "specialty": "ORTHO",
+  "name_en": "Knee ligament (ACL) reconstruction",
+  "planner_supported": true,
+  "is_surgical": true
+ },
+ "hospitals": [
+  {
+   "id": "hosp_bom_T01",
+   "source_ref": "doc_SYN_verification_hosp_bom_T01",
+   "verified_at": "2027-05-06",
+   "confidence": "PROVIDER_INDICATIVE",
+   "verified_by": "staff_SYN_04",
+   "hub_code": "BOM",
+   "display_name": "Test Hospital Mumbai T01 (synthetic)",
+   "accreditations": [
+    {
+     "body": "JCI",
+     "status": "ACCREDITED",
+     "source_url": "https://example.invalid/synthetic/jci/hosp_bom_T01",
+     "checked_at": "2027-05-06"
+    },
+    {
+     "body": "NABH",
+     "status": "ACCREDITED",
+     "source_url": "https://example.invalid/synthetic/nabh/hosp_bom_T01",
+     "checked_at": "2027-05-06"
+    }
+   ],
+   "mha_portal_registered_at": "2027-02-10",
+   "languages": [
+    "en",
+    "hi",
+    "mr"
+   ],
+   "services": [
+    "PICKUP",
+    "ATTENDANT_STAY",
+    "INTL_DESK"
+   ],
+   "procedure_codes": [
+    "ORTHO_TKR_UNI",
+    "ORTHO_THR",
+    "ORTHO_ACL"
+   ],
+   "price_basis": "PACKAGE_RANGE",
+   "verification_status": "VERIFIED",
+   "publishable": true,
+   "next_review_at": "2027-11-06"
+  },
+  {
+   "id": "hosp_bom_T03",
+   "source_ref": "doc_SYN_verification_hosp_bom_T03",
+   "verified_at": "2027-05-13",
+   "confidence": "PROVIDER_INDICATIVE",
+   "verified_by": "staff_SYN_04",
+   "hub_code": "BOM",
+   "display_name": "Test Hospital Mumbai T03 (synthetic)",
+   "accreditations": [
+    {
+     "body": "NABH",
+     "status": "ACCREDITED",
+     "source_url": "https://example.invalid/synthetic/nabh/hosp_bom_T03",
+     "checked_at": "2027-05-13"
+    }
+   ],
+   "mha_portal_registered_at": "2027-04-01",
+   "languages": [
+    "en",
+    "hi",
+    "mr"
+   ],
+   "services": [
+    "ATTENDANT_STAY"
+   ],
+   "procedure_codes": [
+    "ORTHO_TKR_UNI",
+    "ORTHO_ACL"
+   ],
+   "price_basis": "PACKAGE_RANGE",
+   "verification_status": "VERIFIED",
+   "publishable": true,
+   "next_review_at": "2027-11-13"
+  }
+ ],
+ "procedure_protocols": [
+  {
+   "id": "prot_hosp_bom_T01_ORTHO_ACL",
+   "source_ref": "doc_SYN_prot_hosp_bom_T01_ortho_acl (email 2027-05-06)",
+   "verified_at": "2027-05-06",
+   "confidence": "PROVIDER_INDICATIVE",
+   "valid_until": "2027-11-06",
+   "hospital_id": "hosp_bom_T01",
+   "procedure_code": "ORTHO_ACL",
+   "preop_days_low": 1,
+   "preop_days_high": 1,
+   "inpatient_nights_low": 1,
+   "inpatient_nights_high": 2,
+   "stay_before_travel_days_low": 7,
+   "stay_before_travel_days_high": 10,
+   "followup_schedule": [
+    {
+     "at": "+2w",
+     "type": "TELECONSULT"
+    },
+    {
+     "at": "+6w",
+     "type": "TELECONSULT"
+    },
+    {
+     "at": "+12w",
+     "type": "TELECONSULT"
+    }
+   ],
+   "first_appointment_lead_days": 12,
+   "supplied_by_name": "Synthetic Desk Lead T01",
+   "supplied_by_role": "International desk head",
+   "source_document": "doc_SYN_prot_hosp_bom_T01_ortho_acl"
+  },
+  {
+   "id": "prot_hosp_bom_T03_ORTHO_ACL",
+   "source_ref": "doc_SYN_prot_hosp_bom_T03_ortho_acl (email 2027-05-13)",
+   "verified_at": "2027-05-13",
+   "confidence": "PROVIDER_INDICATIVE",
+   "valid_until": "2027-11-13",
+   "hospital_id": "hosp_bom_T03",
+   "procedure_code": "ORTHO_ACL",
+   "preop_days_low": 1,
+   "preop_days_high": 2,
+   "inpatient_nights_low": 2,
+   "inpatient_nights_high": 3,
+   "stay_before_travel_days_low": 8,
+   "stay_before_travel_days_high": 12,
+   "followup_schedule": [
+    {
+     "at": "+2w",
+     "type": "TELECONSULT"
+    },
+    {
+     "at": "+6w",
+     "type": "TELECONSULT"
+    },
+    {
+     "at": "+12w",
+     "type": "TELECONSULT"
+    }
+   ],
+   "first_appointment_lead_days": 18,
+   "supplied_by_name": "Synthetic Desk Lead T03",
+   "supplied_by_role": "International desk head",
+   "source_document": "doc_SYN_prot_hosp_bom_T03_ortho_acl"
+  }
+ ],
+ "hospital_packages": [
+  {
+   "id": "pkg_hosp_bom_T01_ortho_acl_2027q3",
+   "source_ref": "doc_SYN_pkg_hosp_bom_T01_ortho_acl (email 2027-05-06)",
+   "verified_at": "2027-05-06",
+   "confidence": "PROVIDER_INDICATIVE",
+   "verified_by": "staff_SYN_04",
+   "status": "ACTIVE",
+   "hospital_id": "hosp_bom_T01",
+   "procedure_code": "ORTHO_ACL",
+   "option_code": "ARTHROSCOPIC_STANDARD",
+   "low_minor": 260000,
+   "high_minor": 380000,
+   "currency": "USD",
+   "inclusions": [
+    "Surgeon, anaesthesia and theatre fees",
+    "Standard implant",
+    "Inpatient room with an attendant bed"
+   ],
+   "exclusions": [
+    "Extra inpatient nights",
+    "Implant upgrade"
+   ],
+   "valid_until": "2027-10-31",
+   "supplied_by_name": "Synthetic Desk Lead T01",
+   "supplied_by_role": "International desk head",
+   "source_document": "doc_SYN_pkg_hosp_bom_T01_ortho_acl"
+  },
+  {
+   "id": "pkg_hosp_bom_T03_ortho_acl_2027q3",
+   "source_ref": "doc_SYN_pkg_hosp_bom_T03_ortho_acl (email 2027-05-13)",
+   "verified_at": "2027-05-13",
+   "confidence": "PROVIDER_INDICATIVE",
+   "verified_by": "staff_SYN_04",
+   "status": "ACTIVE",
+   "hospital_id": "hosp_bom_T03",
+   "procedure_code": "ORTHO_ACL",
+   "option_code": "ARTHROSCOPIC_STANDARD",
+   "low_minor": 210000,
+   "high_minor": 320000,
+   "currency": "USD",
+   "inclusions": [
+    "Surgeon, anaesthesia and theatre fees",
+    "Standard implant",
+    "Inpatient room with an attendant bed"
+   ],
+   "exclusions": [
+    "Extra inpatient nights",
+    "Implant upgrade"
+   ],
+   "valid_until": "2027-10-31",
+   "supplied_by_name": "Synthetic Desk Lead T03",
+   "supplied_by_role": "International desk head",
+   "source_document": "doc_SYN_pkg_hosp_bom_T03_ortho_acl"
+  }
+ ],
+ "stays": [
+  {
+   "id": "stay_bom_T01",
+   "source_ref": "doc_SYN_partner_stay_bom_T01",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Stay Mumbai T01 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_bom_T01",
+     "km": 0.6
+    },
+    {
+     "hospital_id": "hosp_bom_T03",
+     "km": 7.0
+    }
+   ],
+   "accessibility": {
+    "step_free": true,
+    "accessible_room": true,
+    "lift": true
+   },
+   "features": {
+    "kitchen": false,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "en",
+    "hi"
+   ],
+   "rate_card_ids": [
+    "rc_stay_bom_T01_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "stay_bom_T02",
+   "source_ref": "doc_SYN_partner_stay_bom_T02",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Stay Mumbai T02 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_bom_T01",
+     "km": 4.0
+    },
+    {
+     "hospital_id": "hosp_bom_T03",
+     "km": 5.0
+    }
+   ],
+   "accessibility": {
+    "step_free": true,
+    "accessible_room": true,
+    "lift": true
+   },
+   "features": {
+    "kitchen": true,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "en",
+    "hi",
+    "sw"
+   ],
+   "rate_card_ids": [
+    "rc_stay_bom_T02_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "stay_bom_T03",
+   "source_ref": "doc_SYN_partner_stay_bom_T03",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Stay Mumbai T03 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_bom_T01",
+     "km": 6.5
+    },
+    {
+     "hospital_id": "hosp_bom_T03",
+     "km": 1.0
+    }
+   ],
+   "accessibility": {
+    "step_free": false,
+    "accessible_room": false,
+    "lift": false
+   },
+   "features": {
+    "kitchen": true,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "en",
+    "mr"
+   ],
+   "rate_card_ids": [
+    "rc_stay_bom_T03_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "stay_bom_T04",
+   "source_ref": "doc_SYN_partner_stay_bom_T04",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Stay Mumbai T04 (synthetic)",
+   "distances": [
+    {
+     "hospital_id": "hosp_bom_T01",
+     "km": 1.0
+    },
+    {
+     "hospital_id": "hosp_bom_T03",
+     "km": 6.8
+    }
+   ],
+   "accessibility": {
+    "step_free": true,
+    "accessible_room": false,
+    "lift": true
+   },
+   "features": {
+    "kitchen": true,
+    "vegetarian_friendly": true,
+    "halal_friendly": true
+   },
+   "languages": [
+    "en"
+   ],
+   "rate_card_ids": [
+    "rc_stay_bom_T04_dbl"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "transfer_operators": [
+  {
+   "id": "cab_bom_T01",
+   "source_ref": "doc_SYN_partner_cab_bom_T01",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Cabs Mumbai T01 (synthetic)",
+   "wheelchair_vehicle": false,
+   "licence_ref": "SYN-LIC-CAB_BOM_T01",
+   "rate_card_ids": [
+    "rc_cab_bom_T01_airport",
+    "rc_cab_bom_T01_daily"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "cab_bom_T02",
+   "source_ref": "doc_SYN_partner_cab_bom_T02",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Access Cabs Mumbai T02 (synthetic)",
+   "wheelchair_vehicle": true,
+   "licence_ref": "SYN-LIC-CAB_BOM_T02",
+   "rate_card_ids": [
+    "rc_cab_bom_T02_airport",
+    "rc_cab_bom_T02_daily"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "interpreters": [
+  {
+   "id": "int_bom_T01",
+   "source_ref": "doc_SYN_partner_int_bom_T01",
+   "verified_at": "2027-04-26",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Interpreter Mumbai T01 (synthetic)",
+   "languages": [
+    "sw",
+    "en"
+   ],
+   "rate_card_ids": [
+    "rc_int_bom_T01_hour"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "int_bom_T02",
+   "source_ref": "doc_SYN_partner_int_bom_T02",
+   "verified_at": "2027-04-26",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Interpreter Mumbai T02 (synthetic)",
+   "languages": [
+    "sw",
+    "so"
+   ],
+   "rate_card_ids": [
+    "rc_int_bom_T02_hour"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "int_bom_T03",
+   "source_ref": "doc_SYN_partner_int_bom_T03",
+   "verified_at": "2027-04-26",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Interpreter Mumbai T03 (synthetic)",
+   "languages": [
+    "ar",
+    "en"
+   ],
+   "rate_card_ids": [
+    "rc_int_bom_T03_hour"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "care_providers": [
+  {
+   "id": "care_bom_T01",
+   "source_ref": "doc_SYN_partner_care_bom_T01",
+   "verified_at": "2027-04-30",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Home Care Mumbai T01 (synthetic)",
+   "services": [
+    "PHYSIO_HOME_SESSION"
+   ],
+   "licence_ref": "SYN-LIC-CARE_BOM_T01",
+   "rate_card_ids": [
+    "rc_care_bom_T01_physio"
+   ],
+   "verification_status": "VERIFIED"
+  },
+  {
+   "id": "care_bom_T02",
+   "source_ref": "doc_SYN_partner_care_bom_T02",
+   "verified_at": "2027-04-30",
+   "confidence": "PARTNER_RATE_CARD",
+   "hub_code": "BOM",
+   "display_name": "Test Nursing Mumbai T02 (synthetic)",
+   "services": [
+    "NURSING_VISIT"
+   ],
+   "licence_ref": "SYN-LIC-CARE_BOM_T02",
+   "rate_card_ids": [
+    "rc_care_bom_T02_nursing"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "travel_agents": [
+  {
+   "id": "agent_T01",
+   "source_ref": "doc_SYN_partner_agent_T01",
+   "verified_at": "2027-04-01",
+   "confidence": "PARTNER_RATE_CARD",
+   "display_name": "Test IATA Agent T01 (synthetic)",
+   "iata_accredited": true,
+   "rate_card_ids": [
+    "rc_agent_T01_booking"
+   ],
+   "verification_status": "VERIFIED"
+  }
+ ],
+ "rate_cards": [
+  {
+   "id": "rc_stay_bom_T01_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_bom_T01_2027",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_bom_T01",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 5000,
+   "high_minor": 7000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_stay_bom_T02_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_bom_T02_2027",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_bom_T02",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 4500,
+   "high_minor": 6000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_stay_bom_T03_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_bom_T03_2027",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_bom_T03",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 3500,
+   "high_minor": 5000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_stay_bom_T04_dbl",
+   "source_ref": "doc_SYN_ratecard_stay_bom_T04_2027",
+   "verified_at": "2027-04-24",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "stay_bom_T04",
+   "service": "ROOM_DOUBLE_NIGHT",
+   "unit": "NIGHT",
+   "low_minor": 5500,
+   "high_minor": 7500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_bom_T01_airport",
+   "source_ref": "doc_SYN_ratecard_cab_bom_T01_2027",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_bom_T01",
+   "service": "AIRPORT_TRANSFER",
+   "unit": "TRIP",
+   "low_minor": 2000,
+   "high_minor": 3000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_bom_T01_daily",
+   "source_ref": "doc_SYN_ratecard_cab_bom_T01_2027",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_bom_T01",
+   "service": "DAILY_CAB",
+   "unit": "DAY",
+   "low_minor": 1500,
+   "high_minor": 2200,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_bom_T02_airport",
+   "source_ref": "doc_SYN_ratecard_cab_bom_T02_2027",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_bom_T02",
+   "service": "AIRPORT_TRANSFER",
+   "unit": "TRIP",
+   "low_minor": 3000,
+   "high_minor": 4500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_cab_bom_T02_daily",
+   "source_ref": "doc_SYN_ratecard_cab_bom_T02_2027",
+   "verified_at": "2027-04-18",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "cab_bom_T02",
+   "service": "DAILY_CAB",
+   "unit": "DAY",
+   "low_minor": 2500,
+   "high_minor": 3500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_int_bom_T01_hour",
+   "source_ref": "doc_SYN_ratecard_int_bom_T01_2027",
+   "verified_at": "2027-04-26",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "int_bom_T01",
+   "service": "INTERPRETER_HOUR",
+   "unit": "HOUR",
+   "low_minor": 800,
+   "high_minor": 1200,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_int_bom_T02_hour",
+   "source_ref": "doc_SYN_ratecard_int_bom_T02_2027",
+   "verified_at": "2027-04-26",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "int_bom_T02",
+   "service": "INTERPRETER_HOUR",
+   "unit": "HOUR",
+   "low_minor": 1000,
+   "high_minor": 1400,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_int_bom_T03_hour",
+   "source_ref": "doc_SYN_ratecard_int_bom_T03_2027",
+   "verified_at": "2027-04-26",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "int_bom_T03",
+   "service": "INTERPRETER_HOUR",
+   "unit": "HOUR",
+   "low_minor": 900,
+   "high_minor": 1300,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_care_bom_T01_physio",
+   "source_ref": "doc_SYN_ratecard_care_bom_T01_2027",
+   "verified_at": "2027-04-30",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "care_bom_T01",
+   "service": "PHYSIO_HOME_SESSION",
+   "unit": "SESSION",
+   "low_minor": 2000,
+   "high_minor": 3000,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_care_bom_T02_nursing",
+   "source_ref": "doc_SYN_ratecard_care_bom_T02_2027",
+   "verified_at": "2027-04-30",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "care_bom_T02",
+   "service": "NURSING_VISIT",
+   "unit": "VISIT",
+   "low_minor": 2500,
+   "high_minor": 3500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  },
+  {
+   "id": "rc_agent_T01_booking",
+   "source_ref": "doc_SYN_ratecard_agent_T01_2027",
+   "verified_at": "2027-04-01",
+   "confidence": "PARTNER_RATE_CARD",
+   "partner_id": "agent_T01",
+   "service": "FLIGHT_BOOKING_FEE",
+   "unit": "TICKET",
+   "low_minor": 1500,
+   "high_minor": 1500,
+   "currency": "USD",
+   "valid_from": "2027-04-01",
+   "valid_until": "2027-12-31"
+  }
+ ],
+ "visa_rule": {
+  "id": "visa_ke_v1",
+  "source_ref": "https://indianvisaonline.gov.in/evisa/tvoa.html (via visa_rules.csv)",
+  "verified_at": "2026-11-07",
+  "confidence": "PROVIDER_INDICATIVE",
+  "status": "VERIFY",
+  "nationality_iso2": "KE",
+  "route": "E_MEDICAL",
+  "apply_min_days": 4,
+  "apply_max_days": 120,
+  "processing_buffer_days": 7,
+  "attendant_limit": 2,
+  "attendant_scheme_note": null,
+  "validity_note": "Portal says 1 year multiple entry; portal FAQ says 60 days - keep configurable (visa_rules.csv says 'As above', i.e. as visa_bd_v1)",
+  "extension_note": "e-Visa described as non-extendable; hospital extension letter via MHA portal + e-FRRO - counsel B7 (visa_rules.csv says 'As above', i.e. as visa_bd_v1)",
+  "in_person_location": null
+ },
+ "visa_fees": [],
+ "flight_estimates": [
+  {
+   "id": "fare_NBO_BOM_out_SYN",
+   "source_ref": "fare_api:SYN-OFFER-NBOBOM",
+   "verified_at": "2027-07-01",
+   "confidence": "PROVIDER_INDICATIVE",
+   "origin_iata": "NBO",
+   "dest_iata": "BOM",
+   "leg": "OUTBOUND",
+   "window_start": "2027-07-01",
+   "window_end": "2027-09-30",
+   "pax": 2,
+   "cabin": "ECONOMY",
+   "fare_type": "STANDARD",
+   "nonstop": true,
+   "low_minor": 28000,
+   "high_minor": 42000,
+   "currency": "USD",
+   "unit": "PER_TRAVELLER_PER_LEG",
+   "source": "FARE_API",
+   "fetched_at": "2027-07-01T04:29:11Z",
+   "ttl_seconds": 21600,
+   "offer_ref": "SYN-OFFER-NBOBOM"
+  },
+  {
+   "id": "fare_BOM_NBO_ret_SYN",
+   "source_ref": "fare_api:SYN-OFFER-BOMNBO",
+   "verified_at": "2027-07-01",
+   "confidence": "PROVIDER_INDICATIVE",
+   "origin_iata": "BOM",
+   "dest_iata": "NBO",
+   "leg": "RETURN",
+   "window_start": "2027-07-01",
+   "window_end": "2027-12-31",
+   "pax": 2,
+   "cabin": "ECONOMY",
+   "fare_type": "FLEXIBLE",
+   "nonstop": true,
+   "low_minor": 33000,
+   "high_minor": 48000,
+   "currency": "USD",
+   "unit": "PER_TRAVELLER_PER_LEG",
+   "source": "FARE_API",
+   "fetched_at": "2027-07-01T04:29:12Z",
+   "ttl_seconds": 21600,
+   "offer_ref": "SYN-OFFER-BOMNBO"
+  }
+ ],
+ "fx_rates": [
+  {
+   "id": "fx_USD_KES_SYN",
+   "source_ref": "SYNTHETIC rate for fixtures only",
+   "verified_at": "2027-07-01",
+   "confidence": "PROVIDER_INDICATIVE",
+   "base": "USD",
+   "quote": "KES",
+   "rate": "130.00000000",
+   "as_of": "2027-07-01"
+  }
+ ],
+ "package_prices": [
+  {
+   "id": "pkgfee_ESSENTIAL_A",
+   "source_ref": "Sprint-0/planner-data-templates/package_prices.csv (price-test arm A) [E]",
+   "verified_at": "2026-12-23",
+   "confidence": "PROVIDER_QUOTED",
+   "tier": "ESSENTIAL",
+   "variant": "A",
+   "fee_minor": 40000,
+   "currency": "USD",
+   "effective_from": "2027-06-07",
+   "effective_to": null,
+   "active": true
+  },
+  {
+   "id": "pkgfee_COMPLETE_A",
+   "source_ref": "Sprint-0/planner-data-templates/package_prices.csv (price-test arm A) [E]",
+   "verified_at": "2026-12-23",
+   "confidence": "PROVIDER_QUOTED",
+   "tier": "COMPLETE",
+   "variant": "A",
+   "fee_minor": 70000,
+   "currency": "USD",
+   "effective_from": "2027-06-07",
+   "effective_to": null,
+   "active": true
+  }
+ ]
+}

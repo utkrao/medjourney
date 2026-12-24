@@ -123,6 +123,8 @@ export function projectP2(optionSets: OptionSets): ModelViewP2 {
     // The weaker source wins when options differ: any planning buffer is disclosed.
     duration_source: sets.some((o) => o.duration_source === 'PLANNING_BUFFER') ? 'PLANNING_BUFFER' : 'PROTOCOL',
     warning_codes: unique(optionSets.warnings.map((w) => w.code)),
+    // v1.5 (Q13): the only missing-information fields the model may name (V14).
+    missing_info_fields: [...optionSets.missing_info_fields.allowed],
     option_sets: sets.map((o) => ({
       option_set_id: o.option_set_id,
       label_code: o.label_code,

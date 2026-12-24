@@ -1,0 +1,200 @@
+{
+  "manifest_version": 1,
+  "contracts_version": "v1.5",
+  "source": "Sprint-1/planner",
+  "folders": [
+    "schemas",
+    "examples",
+    "rules",
+    "safety",
+    "prompts"
+  ],
+  "note": "Frozen copy. Never edit these files here: change Sprint-1/planner first (with a version bump), then copy into a new contracts/<version>/ folder.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 103024,
+      "sha256": "sha256:c7dfec3c0116c8f9fa63f01d2f7d97b863ccd3fd1a3c7f383929f91d18e015b3"
+    },
+    {
+      "path": "examples/CandidateSet.E01.json",
+      "bytes": 19230,
+      "sha256": "sha256:c57b632161015d3fca56403f7a60bb961d3da7e64e1e13c2b81f2b66b604db6c"
+    },
+    {
+      "path": "examples/E01-worked-example.md",
+      "bytes": 19207,
+      "sha256": "sha256:0e90c6f4f2d120c5d6dac45e78079ad0f37de6954b785c43d480804695ec7cb9"
+    },
+    {
+      "path": "examples/EvalScenario.E01.json",
+      "bytes": 2832,
+      "sha256": "sha256:c77e488e744b74f0601dd0b6f7fd91da0a7367f1e0187dce70e81b296ebfbb31"
+    },
+    {
+      "path": "examples/EvalScenario.E23.json",
+      "bytes": 1403,
+      "sha256": "sha256:087193c9198919500976f8a5cb472aa2c39f9bd720916e19e740959cacc52bb0"
+    },
+    {
+      "path": "examples/EvalScenario.E28.json",
+      "bytes": 1609,
+      "sha256": "sha256:f095fee954c10bdec13d3846f6e2f3c16d77795c191698a7a4766df60d7c2adb"
+    },
+    {
+      "path": "examples/ModelView.E01.json",
+      "bytes": 28428,
+      "sha256": "sha256:e6fbfd8ee14543fec42982cdef56c7e9d6835f0b8d25ddf87aa7c3667457cf2d"
+    },
+    {
+      "path": "examples/OptionSets.E01.json",
+      "bytes": 42145,
+      "sha256": "sha256:c83ec66f89470b7ca14cc2d3343589c4ab6f8219611680e7e35cccdcd8301cac"
+    },
+    {
+      "path": "examples/PlanComposition.E01.json",
+      "bytes": 2831,
+      "sha256": "sha256:3fe970af6387ab8787ad0787149959f2048b4fd74ae6b09cca7da545dc4b5c43"
+    },
+    {
+      "path": "examples/PlanRequest.E01.json",
+      "bytes": 383,
+      "sha256": "sha256:11079e9bc4656386d51787cc04c2d97d01c465ef2bd1bf66b332329792f55503"
+    },
+    {
+      "path": "examples/RegenerateItem.E29.json",
+      "bytes": 323,
+      "sha256": "sha256:f435fd3e41a0e8319a66d2148acb3e900eb4854ecb3807a14a238604c2c41755"
+    },
+    {
+      "path": "examples/RenderedPlan.E01.json",
+      "bytes": 73099,
+      "sha256": "sha256:2095b02b5de0fb14011f5d0e2f0fcb50b6ff7e5be5e81e1d9258ace73b713fcc"
+    },
+    {
+      "path": "examples/RenderedPlan.E19.json",
+      "bytes": 2061,
+      "sha256": "sha256:8e48a2665154d91791759b6716bc18783c7d3c912cbc316a4c301391e1ec35a5"
+    },
+    {
+      "path": "examples/invalid/PlanComposition.E01-v1.2-shape.json",
+      "bytes": 3901,
+      "sha256": "sha256:e7de87b587dff3d138c5431c702f0fafd4849acb1b9f0694595e7c5e8c8daf7b"
+    },
+    {
+      "path": "examples/invalid/PlanComposition.E27-injection.json",
+      "bytes": 1953,
+      "sha256": "sha256:f30cc9804527d6626833cae28f4850bbcb6e2e31fcca4eeda30836cfe20a830c"
+    },
+    {
+      "path": "examples/invalid/PlanRequest.has-passport-field.json",
+      "bytes": 333,
+      "sha256": "sha256:f4e40beb5ec18aa2c1faba16290baff1c9c67bc07046c4896198a0f8a00b6260"
+    },
+    {
+      "path": "prompts/chat-refine.v1.txt",
+      "bytes": 8517,
+      "sha256": "sha256:e2d72515ea68e0ceefc1f8e7e2dfc6fe86a5c729f21ca471832573c68790da74"
+    },
+    {
+      "path": "prompts/chat-tools.v1.json",
+      "bytes": 7107,
+      "sha256": "sha256:81b1b437eba08e0e1e1176c3749d99710f8108eb6332ad33cbcbe1369bbad2fd"
+    },
+    {
+      "path": "prompts/compose.v1.txt",
+      "bytes": 10960,
+      "sha256": "sha256:f64260559d94e76e69c5d83e8bfea0176c7e77d0b8d3c47700a84d48b9672854"
+    },
+    {
+      "path": "prompts/regenerate-item.v1.txt",
+      "bytes": 5286,
+      "sha256": "sha256:ad1449b9dcac3ca23f88c957bcb779009f052084cef28ca7d1ed74ee64692ab4"
+    },
+    {
+      "path": "rules/dependency-rules.md",
+      "bytes": 17880,
+      "sha256": "sha256:61ebe6ae98d1f37aef3f4bbfc3cc02fff05858f008d6193935df3080b434eb96"
+    },
+    {
+      "path": "rules/rule-test-vectors.json",
+      "bytes": 37479,
+      "sha256": "sha256:831a4310a98d10a02a2ada477e785a797727239916e8a746c708f7ae31a0d776"
+    },
+    {
+      "path": "safety/lexicons.v0.json",
+      "bytes": 45163,
+      "sha256": "sha256:06bd2d94b8bfba1dc14536eb2f588e75751038c24612129038347d6bc00803f1"
+    },
+    {
+      "path": "safety/notice-templates.md",
+      "bytes": 48666,
+      "sha256": "sha256:991ad944e022cc4750eeab33eccf94c36cbb1ad29514a66a04f78a6aaa06e39d"
+    },
+    {
+      "path": "safety/screen-test-vectors.json",
+      "bytes": 24201,
+      "sha256": "sha256:44128fbd42cdcda306ec58e079d2e79d82ae63bf6498aa79dfbab2e8225cf7e4"
+    },
+    {
+      "path": "schemas/CandidateSet.v1.json",
+      "bytes": 31868,
+      "sha256": "sha256:4fe8a7dd73175bbab3a1ff0912817d67d1c10d0f0596df7a1945cc5886ad2419"
+    },
+    {
+      "path": "schemas/Common.v1.json",
+      "bytes": 11531,
+      "sha256": "sha256:544cba9fe207fb294ef950ffbb7286edddf8f18ac89e5cdcac4bac01811b424f"
+    },
+    {
+      "path": "schemas/EvalScenario.v1.json",
+      "bytes": 28138,
+      "sha256": "sha256:f841be6aca05ee2a2f559f2293275adedf2263773208edf8a3326ac7c8839e9c"
+    },
+    {
+      "path": "schemas/ModelView.v1.json",
+      "bytes": 12606,
+      "sha256": "sha256:00561b27f77dbd287f84e80815e92f8bd2249eea5fae312824b07d98453335cf"
+    },
+    {
+      "path": "schemas/OptionSets.v1.json",
+      "bytes": 21483,
+      "sha256": "sha256:2519eb3df95a1a8a72d1843b0a8ae53f2abf07c1694a777a972c5256bbf3da16"
+    },
+    {
+      "path": "schemas/PlanComposition.v1.json",
+      "bytes": 5937,
+      "sha256": "sha256:a28e5f7800d0fbc4273a75dbd62355ecb770b782c54672ed9fb51bfb82b437c2"
+    },
+    {
+      "path": "schemas/PlanComposition.v1.validator.json",
+      "bytes": 1887,
+      "sha256": "sha256:a4578b15c552f8c0a70a02447d4218a1357aac864182bc0a968f5ca54b415ccc"
+    },
+    {
+      "path": "schemas/PlanRequest.v1.json",
+      "bytes": 4823,
+      "sha256": "sha256:d077188adb5e66ff9bc0a03a8188d4db98e76f97954d5efc783a9cc3634074e1"
+    },
+    {
+      "path": "schemas/RegenerateItem.v1.json",
+      "bytes": 1821,
+      "sha256": "sha256:f1f7ca51e8f450f234f4cf7cdc41258f8de642b3fc71d22afa237d1c79dfe93d"
+    },
+    {
+      "path": "schemas/RenderedPlan.v1.json",
+      "bytes": 37537,
+      "sha256": "sha256:26116d638b9d881ec90ddf2f8ba7cc9180038bf14fe2d10311f02c97aa655e63"
+    },
+    {
+      "path": "schemas/RuleTestVectors.v1.json",
+      "bytes": 18518,
+      "sha256": "sha256:4a042e12d6decc859150e169b3655b467848cdb4d07c2f935a718a096310e664"
+    },
+    {
+      "path": "spike-runbook.md",
+      "bytes": 19049,
+      "sha256": "sha256:d7862fe03e112f4babe307fa734ceaf2c8f707147e99e8597079be5de61c55fb"
+    }
+  ]
+}

@@ -132,6 +132,19 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     });
     assert.equal(lc.option_sets[0]?.label_code, 'LOWEST_COST');
     assert.ok(lc.option_sets.some((o) => o.label_code === 'PATIENT_CHOICE' && o.hospital_id === 'hosp_ccu_T06'));
+    // Contracts v1.5 (Q17): the unplaced choice is told to the user; a placed one is not.
+    assert.ok(os.screen.notices.includes('PREFERRED_HOSPITAL_NOT_PLACED'));
+    assert.ok(!lc.screen.notices.includes('PREFERRED_HOSPITAL_NOT_PLACED'));
+  });
+
+  it('contracts v1.5 (Q13): the option sets carry the missing-information allow-list from the request', () => {
+    assert.deepEqual(gen().optionSets.missing_info_fields, { allowed: ['hospital_choice', 'budget', 'stay_preferences'] });
+    const { optionSets: os } = gen((r) => {
+      r.budget = { currency: 'USD', max: 9000 };
+      r.timing = { mode: 'FLEXIBLE' };
+    });
+    assert.deepEqual(os.missing_info_fields.allowed, ['hospital_choice', 'travel_dates', 'stay_preferences']);
+    assert.deepEqual(checker.check('OptionSets.v1.json', os), []);
   });
 
   it('review A-4 / C-22: VISA_ATTENDANT_LIMIT is mandatory when the default limit is applied, also with no companion', () => {

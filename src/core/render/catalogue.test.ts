@@ -1,4 +1,4 @@
-// The renderer's catalogue strings are verbatim copies of contracts/v1.4/safety/notice-templates.md (C-10).
+// The renderer's catalogue strings are verbatim copies of contracts/v1.5/safety/notice-templates.md (C-10).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ function definingRow(rows: readonly string[], id: string): string | null {
   return found.length === 1 ? (found[0] as string) : null;
 }
 
-describe('catalogue strings equal notice-templates.md (contracts v1.4)', () => {
+describe('catalogue strings equal notice-templates.md (contracts v1.5)', () => {
   test('every table string is a cell of the row that defines its template ID', () => {
     const problems: string[] = [];
     for (const [id, value] of Object.entries(CATALOGUE_TABLES)) {
@@ -72,7 +72,7 @@ describe('catalogue strings equal notice-templates.md (contracts v1.4)', () => {
     assert.deepEqual(problems, []);
   });
 
-  test('the maps cover every code: notices 25 (+2 TURN templates), assumptions 23, missing fields 10, labels 7, item titles 18, warning chips 27', () => {
+  test('the maps cover every code: notices 26 (+2 TURN templates; v1.5 Q17), assumptions 23, missing fields 10, labels 7, item titles 18, warning chips 27', () => {
     for (const code of NOTICE_CODES) assert.ok(CATALOGUE_TABLES[NOTICE_TEMPLATES[code]], code);
     for (const id of Object.values(TURN_NOTICE_TEMPLATES)) assert.ok(CATALOGUE_TABLES[id as string], id);
     for (const code of WARNING_CODES) assert.ok(WARNING_CHIP_TEMPLATES[code].startsWith('chip_'), code);
@@ -81,7 +81,7 @@ describe('catalogue strings equal notice-templates.md (contracts v1.4)', () => {
     for (const field of MISSING_FIELDS) assert.ok(CATALOGUE_TABLES[missingTemplate(field)], field);
     for (const label of LABEL_CODES) assert.ok(CATALOGUE_TABLES[HEADLINE_TEMPLATES[label]], label);
     for (const key of ITEM_KEYS) assert.ok(CATALOGUE_INLINE[titleTemplate(key)], key);
-    assert.deepEqual([NOTICE_CODES.length, ASSUMPTION_CODES.length, MISSING_FIELDS.length, LABEL_CODES.length, ITEM_KEYS.length, WARNING_CODES.length], [25, 23, 10, 7, 18, 27]);
+    assert.deepEqual([NOTICE_CODES.length, ASSUMPTION_CODES.length, MISSING_FIELDS.length, LABEL_CODES.length, ITEM_KEYS.length, WARNING_CODES.length], [26, 23, 10, 7, 18, 27]);
   });
 
   test('the screen notices of WP-06 use the same template IDs', () => {

@@ -364,8 +364,8 @@ function whyTemplate(code: string, slot: Slot): string {
       ACCREDITED_VERIFIED: 'why_accredited_verified.v1',
       LANGUAGE_MATCH: 'why_language_match_hospital.v1',
       NONSTOP_FLIGHTS: 'why_nonstop_flights.v1',
-      EARLIEST_AVAILABLE: 'why_earliest_available.v1',
-      LOWEST_RANGE: 'why_lowest_range_hospital.v1',
+      EARLIEST_AVAILABLE: 'why_earliest_available.v2',
+      LOWEST_RANGE: 'why_lowest_range_hospital.v2',
       IN_BUDGET: 'why_in_budget.v1',
       PATIENT_PREFERENCE: 'why_patient_preference_hospital.v1',
     };

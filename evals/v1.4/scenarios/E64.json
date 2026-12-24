@@ -1,0 +1,137 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E64",
+ "title": "Wave-4 German speaker: no interpreter, no visa rule",
+ "description": "Three gaps at once: Wave-4 flights, no visa rule, no German-speaking interpreter. All three notices; nothing guessed. v1.2 eval set (C-19 tie rule): every first appointment ties, so EARLIEST is skipped and LOWEST_COST goes to T03, the cheapest (was EARLIEST by tie-break, LOWEST_COST skipped). v1.3 (G-18): flights the traveller books total US$2,400–3,600 (fares only, no booking fee), shown as totals_text.user_arranged and asserted in the rendered text.",
+ "category": "VISA_COUNTRY",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:DE",
+  "D5",
+  "D20",
+  "AC-D9",
+  "dim:wave_four",
+  "dim:data_gap",
+  "dim:tie_rule"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "DE",
+   "airport": "FRA"
+  },
+  "nationality": "DE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "de"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_de_w4.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "WAVE4_BOOK_OWN_FLIGHTS",
+   "MISSING_DATA_VISA_ROUTE",
+   "MISSING_DATA_NO_INTERPRETER"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "item_pay_to",
+    "option": "*",
+    "item_key": "flight_out",
+    "equals": "USER_ARRANGED"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D20",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "visa_route",
+    "equals": "UNKNOWN"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D5",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "interpreter",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "EARLIEST",
+    "present": false
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T03",
+    "option": "LOWEST_COST"
+   },
+   {
+    "type": "rendered_text_includes",
+    "option": "BALANCED",
+    "phrases": [
+     "US$2,400–3,600"
+    ]
+   },
+   {
+    "type": "user_arranged_equals",
+    "option": "BALANCED",
+    "currency": "USD",
+    "low_minor": 240000,
+    "high_minor": 360000
+   }
+  ]
+ }
+}

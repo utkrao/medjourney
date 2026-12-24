@@ -1,0 +1,133 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E125",
+ "title": "Chosen hospital replaces the lowest-cost option",
+ "description": "Four verified hospitals; the user chose hosp_ccu_T06, which wins no label (BALANCED T01, EARLIEST T02, LOWEST_COST T03 without the preference). v1.2: with 3 options already, T06 replaces the last option whose hospital is not preferred, which is LOWEST_COST. Hand totals coverage.md section 4 (A13): T06's rank-1 stay is stay_ccu_T03 and its protocol matches T03's, so excl = A1 option C = 1,530-2,210; incl + 3,900-5,400 = 5,430-7,610.",
+ "category": "CORE",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:cost",
+  "dim:patient_choice"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL",
+   "hospital_ids": [
+    "hosp_ccu_T06"
+   ]
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_pref4.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 3
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T01",
+    "option": "BALANCED"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T02",
+    "option": "EARLIEST"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T06",
+    "option": "PATIENT_CHOICE",
+    "reason_code": "PATIENT_PREFERENCE"
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": false
+   },
+   {
+    "type": "hospital_not_labelled",
+    "hospital_id": "hosp_ccu_T03",
+    "label": "LOWEST_COST"
+   },
+   {
+    "type": "total_equals",
+    "option": "PATIENT_CHOICE",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 153000,
+    "high_minor": 221000
+   },
+   {
+    "type": "total_equals",
+    "option": "PATIENT_CHOICE",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 543000,
+    "high_minor": 761000
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY"
+  ],
+  "note": "Sampled monthly; see human-rubric.md."
+ }
+}

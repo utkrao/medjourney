@@ -141,6 +141,12 @@ export function checkAssertion(a: EvalScenarioAssertion, index: number, r: RunRe
       const want = a.type === 'model_called' ? a.called : false;
       return res(...ok(called === want, want, called));
     }
+    case 'edit_refused': {
+      // v1.3 (contracts v1.5 §7.4, PC-10): the step's user edit was refused with this reason.
+      const s = r.steps[a.step];
+      if (s === undefined || !s.ran) return skipped(`step ${a.step} did not run offline`);
+      return res(...ok(s.refusal === a.reason && s.plan === null, a.reason, s.refusal ?? 'not refused'));
+    }
     case 'validation_attempts_equals': {
       const s = r.steps[a.step ?? 0];
       if (s === undefined || !s.ran || s.plan === null) return skipped(`step ${a.step ?? 0} produced no plan offline`);
