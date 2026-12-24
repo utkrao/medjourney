@@ -10,7 +10,7 @@ import { validateComposition } from '../core/validator/validator.ts';
 import { createPlannerLlm, isFallbackAnswer, normaliseResponse } from './client.ts';
 import { createRecordingTransport, createReplayTransport } from './replay.ts';
 import { endTurn, fallbackAnswer, maxTokens, refusal, toolCall } from './test-support/recordings.ts';
-import { DEFAULT_ROUTES, type LlmResult, type TransportRequest } from './types.ts';
+import { DEFAULT_ROUTES, LlmTransportError, type LlmResult, type TransportRequest } from './types.ts';
 
 const compositionE01 = readContract('examples/PlanComposition.E01.json');
 const VIEW = { schema_version: 'ModelView.v1', compose: { note: 'a projection; the replay never reads it' } };
@@ -130,6 +130,19 @@ describe('normaliseResponse', () => {
     assert.deepEqual([r.refusal, r.usage.output_tokens, r.response_id], [{ category: null, explanation: null }, 0, null]);
     const odd = normaliseResponse({ model: 'claude-opus-5-5', content: [{ type: 'text', text: 'a' }, { type: 'text', text: 1 } as never, { type: 'tool_use' } as never], stop_reason: 'end_turn', usage: { output_tokens: -3 } }, request);
     assert.deepEqual([odd.output, odd.usage.output_tokens, odd.tool_calls], ['a', 0, []]);
+  });
+
+  test('review W-1: a null block, a non-list usage.iterations or a string stop_details is a shape error too', () => {
+    assert.throws(() => normaliseResponse({ model: 'm', stop_reason: 'end_turn', content: [null] } as never, request), TypeError);
+    assert.throws(() => normaliseResponse({ model: 'm', stop_reason: 'end_turn', content: [], usage: { iterations: 'x' } } as never, request), TypeError);
+    assert.throws(() => normaliseResponse({ model: 'm', stop_reason: 'end_turn', content: [], stop_details: 'x' } as never, request), TypeError);
+  });
+
+  test('review W-1: through the client a malformed response is an LlmTransportError that names the shape, not the payload', async () => {
+    const payload = endTurn(compositionE01) as unknown as Record<string, unknown>;
+    const { model: _m, ...noModel } = payload;
+    const llm = createPlannerLlm(createReplayTransport([{ route: 'compose', response: noModel as never }]));
+    await assert.rejects(llm.compose({ view: VIEW, language: 'en', attempt: 1, retry_message: null }), (e: unknown) => e instanceof LlmTransportError && /^compose: malformed provider response/.test(e.message) && !e.message.includes('opt_A'));
   });
 });
 
