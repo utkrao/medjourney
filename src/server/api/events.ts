@@ -28,14 +28,23 @@ export const STAGE_LABELS: Readonly<Record<PipelineStage, ProgressLabel>> = Obje
 });
 
 /**
- * Turns pipeline stages into progress payloads (API §5.1): each label at most once per run, in order, at the first
- * stage that shows it. `checking_hospitals` names the hub city in its done text, so it is sent only when the hub is
- * known (a hold-list country has none: its run shows the notice without a progress label).
+ * Turns pipeline stages into progress payloads (API §5.1): each label at most once per run, in order.
+ *
+ * Review J-7 (T-039): a screen can stop the run at `screening` (a hold by residence or by nationality, a stretcher, more
+ * than five travellers), and then no hospital is checked. So `checking_hospitals` ("Checked verified hospitals in
+ * [HUB_CITY]") is sent only once the run passes the screen and retrieval starts. It names the label's first stage,
+ * `screening`, as the API examples do. A run a screen stops sends its notice with no progress at all. The label also
+ * needs the hub city for its done text, so it is skipped when no hub is known.
  */
 export function createProgressTracker(): { next(stage: PipelineStage, hub: HubCode | null): ProgressData | null } {
   let reached = -1;
+  let screened = false;
   return {
     next(stage, hub) {
+      if (stage === 'screening') {
+        screened = true; // held: nothing is claimed until the screen has passed
+        return null;
+      }
       const label = STAGE_LABELS[stage];
       const index = PROGRESS_LABELS.indexOf(label);
       if (index <= reached) return null;
@@ -43,7 +52,7 @@ export function createProgressTracker(): { next(stage: PipelineStage, hub: HubCo
       const city = hub === null ? undefined : HUB_CITIES[hub];
       if (t.done_text.includes('[HUB_CITY]') && city === undefined) return null;
       reached = index;
-      return { stage, label_key: label, template_id: t.template_id, text: t.text, done_text: t.done_text.replace('[HUB_CITY]', city ?? ''), hub };
+      return { stage: label === 'checking_hospitals' && screened ? 'screening' : stage, label_key: label, template_id: t.template_id, text: t.text, done_text: t.done_text.replace('[HUB_CITY]', city ?? ''), hub };
     },
   };
 }

@@ -164,14 +164,23 @@ describe('P1 success: fallbacks, the kill switch and screens', () => {
     assert.equal((await h.store.listTraces('pln_SYN_1')).length, 1);
   });
 
-  test('screen stops in catalogue priority order (stretcher, more than five travellers), after the first progress label', async () => {
+  test('screen stops in catalogue priority order (stretcher, more than five travellers), with no progress (J-7: no hospital was checked)', async () => {
     const req = clone(requestE01);
     req.travellers.mobility = ['STRETCHER_NEEDED'];
     req.travellers.attendants = 5;
     const h = apiHarness();
     const events = await checkedEvents(await h.create(bodyE01({ request: req })));
-    assert.deepEqual(kinds(events), ['progress', 'notice:STRETCHER_NEEDED', 'notice:TOO_MANY_TRAVELLERS', 'done']);
-    assert.equal((events[0]?.data as { done_text: string }).done_text, 'Checked verified hospitals in Kolkata');
+    assert.deepEqual(kinds(events), ['notice:STRETCHER_NEEDED', 'notice:TOO_MANY_TRAVELLERS', 'done']);
+  });
+
+  test('review J-7: a hold by nationality (E59 KE/SD, E61 AE/IR) sends no "Checked verified hospitals" progress: notice and done only', { skip: EVALS_SKIP }, async () => {
+    for (const [id, fixture] of [['E59', 'cc_hold_ke_sd'], ['E61', 'cc_hold_ae_ir']] as const) {
+      const s = readEval(`scenarios/${id}.json`) as { request: PlanRequest };
+      const h = apiHarness({ countryConfig: readEval(`fixtures/${fixture}.json`) as CandidateSet });
+      const events = await checkedEvents(await h.create(bodyE01({ request: s.request })));
+      assert.deepEqual(kinds(events), ['notice:HOLD_COUNTRY', 'done'], id);
+      assert.equal(JSON.stringify(events).includes('Checked verified hospitals'), false, id);
+    }
   });
 
   test('notices are sent in catalogue priority order while the stored version keeps its own code order (T-032b Y-5)', async () => {

@@ -6,6 +6,10 @@
 
 `src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run). The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. P5 to P14 are part 2.
 
+## Progress events (API §5.1; review J-7)
+
+Each label goes out at most once per run, in order. `checking_hospitals` ("Checked verified hospitals in [HUB_CITY]") goes out only once the run has passed the screen and retrieval starts. It names its first stage, `screening`, as the API examples do. A run a screen stops sends its notice with no progress at all: a hold-list country by residence or by nationality, a stretcher, more than five travellers. No step is ever shown as done when it didn't happen.
+
 ## Generation slots (`planner.max_concurrent_generations`, API §2.7)
 
 - A P1 takes its slot in the same synchronous step as the cap check, before anything is awaited, so simultaneous requests can't all get past the cap (review J-1). Above the cap: 503 with `Retry-After`, and the 503 doesn't use up a daily plan.

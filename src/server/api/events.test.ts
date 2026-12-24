@@ -67,16 +67,18 @@ describe('notice payloads (PLAN scope, API §4 P1, §5)', () => {
 });
 
 describe('progress payloads (API §5.1)', () => {
-  test('each label once, in order, at the first stage that shows it; [HUB_CITY] filled', () => {
+  test('each label once, in order; checking_hospitals waits until retrieval starts (J-7) and names its first stage; [HUB_CITY] filled', () => {
     const t = createProgressTracker();
     const out = (['screening', 'retrieving', 'scheduling', 'generating_options', 'composing', 'validating', 'composing', 'costing', 'rendering'] as const).map((s) => t.next(s, 'BOM'));
-    assert.deepEqual(out.map((d) => d?.label_key ?? null), ['checking_hospitals', null, 'visa_timing', 'pricing', 'composing', null, null, null, null]);
-    assert.equal(out[0]?.done_text, 'Checked verified hospitals in Mumbai');
+    assert.deepEqual(out.map((d) => d?.label_key ?? null), [null, 'checking_hospitals', 'visa_timing', 'pricing', 'composing', null, null, null, null]);
+    assert.deepEqual([out[1]?.stage, out[1]?.done_text], ['screening', 'Checked verified hospitals in Mumbai']);
     for (const d of out) if (d !== null) assert.deepEqual(apiChecker.check('PlanEvent.v1.json', envelope('progress', d)), [], d.label_key);
     assert.equal(STAGE_LABELS.rendering, 'composing');
   });
 
-  test('with no hub (or a hub with no city) the hub label is not sent; the later labels still are', () => {
+  test('review J-7: a run stopped at the screen gets no progress, even with a hub; with no hub (or no city) the hub label is skipped', () => {
+    const stopped = createProgressTracker();
+    assert.equal(stopped.next('screening', 'BOM'), null, 'a hold by nationality (E59: residence KE) has a hub but checks no hospital');
     const t = createProgressTracker();
     assert.equal(t.next('screening', null), null);
     assert.equal(t.next('retrieving', 'DEL'), null);
