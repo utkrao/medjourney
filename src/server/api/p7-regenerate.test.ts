@@ -12,6 +12,10 @@ import type { Recording } from '../../llm/replay.ts';
 import { runPlanPipeline } from '../planner/pipeline.ts';
 import { harness as pipelineHarness, referenceComposition } from '../planner/test-support/harness.ts';
 import { t05m5Blocks } from './regenerate.ts';
+import { resolvedReplyProblems } from './chat.ts';
+import { createMemoryStore } from './memory-store.ts';
+import type { PlanStore } from './store.ts';
+import { K1_BRACKETS } from '../../core/validator/text-checks.ts';
 import { apiChecker, readApiContract, streamProblems } from './test-support/api-contracts.ts';
 import { clientPlan } from './views.ts';
 import { configWith } from './test-support/config.ts';
@@ -293,5 +297,36 @@ describe('review X-2 (T-045): planner.chat.max_slots_per_change holds across eve
     assert.equal(h.transport.calls.filter((c) => c.route === 'regenerate').length, 1, 'one regenerate call');
     const results = (h.transport.calls.filter((c) => c.route === 'chat')[1]?.input as { tool_rounds: { results: { content: { changed: boolean; reason: string } }[] }[] }).tool_rounds[0]?.results.map((r) => [r.content.changed, r.content.reason]);
     assert.deepEqual(results, [[true, 'CHANGED'], [false, 'SLOT_LIMIT'], [false, 'SLOT_LIMIT']]);
+  });
+});
+
+describe('review X-3 (T-045): the resolved chat reply is checked with the 30-character bracket set', () => {
+  test('every character of K1_BRACKETS in a resolved reply is a V4 retry, exactly where PlanEvent.v1 refuses the message', () => {
+    for (const ch of [...K1_BRACKETS]) {
+      assert.deepEqual(resolvedReplyProblems(`Your stay is Test Stay ${ch}T01 (synthetic).`).map((f) => `${f.check}:${f.code}`), ['V4:BARE_BRACKET'], `U+${ch.codePointAt(0)?.toString(16)}`);
+    }
+    assert.deepEqual(resolvedReplyProblems('Your stay is Test Stay T01 (synthetic).'), []);
+    assert.deepEqual(resolvedReplyProblems('a'.repeat(601)).map((f) => f.code), ['TOO_LONG']);
+  });
+
+  test('a stored record whose name holds 【 never reaches a message event: the reply that names it is retried, then the TURN fallback; every event valid', async () => {
+    // The compose projection refuses such a name (ProjectionError), so it can only sit in a version's working set if it
+    // entered before the record guard (X-5): the store double returns the version with that name.
+    const inner = createMemoryStore();
+    const store: PlanStore = {
+      ...inner,
+      async getVersion(itineraryId, n) {
+        const v = await inner.getVersion(itineraryId, n);
+        const stay = v?.working_set?.candidateSet.stays.find((x) => x.id === 'stay_ccu_T01');
+        if (stay !== undefined) stay.display_name = 'Test Stay 【T01】 (synthetic)';
+        return v;
+      },
+    };
+    const naming = { route: 'chat' as const, response: endTurn('Your recovery stay is {{provider:stay_ccu_T01}}.') };
+    const { h, cookie } = await planned([naming, naming], { store });
+    const list = await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'Which stay has a kitchen?' }, { cookie }));
+    assert.equal(list.some((e) => e.type === 'message' && (e.data as { role: string }).role === 'ASSISTANT'), false, 'no reply carries the bracket');
+    assert.deepEqual([done(list).no_change_reason, done(list).model_called, kinds(list).includes('notice:COORDINATOR_FALLBACK')], ['FALLBACK', true, true]);
+    assert.equal(h.transport.calls.filter((c) => c.route === 'chat').length, 2, 'one retry with block R');
   });
 });

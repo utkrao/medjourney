@@ -61,8 +61,16 @@ const K1_CLASS = new RegExp(`[${K1_BRACKETS.replace(/[\\[\]]/g, '\\$&')}]`);
  * pass text with well-formed placeholders already stripped.
  */
 export function hasBareBracket(stripped: string): boolean {
-  const rest = stripped.replace(REDACTION_TOKENS, ' ');
-  return K1_CLASS.test(rest) || /[[\]{}]/.test(rest.normalize('NFKC'));
+  return hasK1Bracket(stripped.replace(REDACTION_TOKENS, ' '));
+}
+
+/**
+ * Any character of K1_BRACKETS, or one whose NFKC form is an ASCII bracket, with no exemption (contracts v1.5.2 §5.2
+ * rule 4: a model text shown to the user holds none of them after its placeholders are resolved, record values
+ * included). API P5 checks the resolved chat reply with it (review X-3).
+ */
+export function hasK1Bracket(text: string): boolean {
+  return K1_CLASS.test(text) || /[[\]{}]/.test(text.normalize('NFKC'));
 }
 
 /** V4 on one model text. `ownLetter` is the option letter for an explanation of a known option, else null. */

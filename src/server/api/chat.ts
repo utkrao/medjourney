@@ -28,7 +28,7 @@ import { placeholderResolver } from '../../core/render/render.ts';
 import { screenMessage, type ScreenResult } from '../../core/safety/screen.ts';
 import { failure, type Failure } from '../../core/validator/codes.ts';
 import { buildRetryMessage } from '../../core/validator/retry.ts';
-import { checkModelText, checkPlaceholders } from '../../core/validator/text-checks.ts';
+import { checkModelText, checkPlaceholders, hasK1Bracket } from '../../core/validator/text-checks.ts';
 import { LlmTransportError, type LlmResult, type ToolCall } from '../../llm/types.ts';
 import type { HandlerContext } from './context.ts';
 import { versionField } from './edits.ts';
@@ -47,7 +47,6 @@ export const REPLY_MAX = 600; // PlanEvent message (ASSISTANT)
 /** At most this many model calls in one turn: the first call, tool rounds and the reply retry share it (ai_traces attempts ≤ 3). */
 export const MAX_MODEL_CALLS = 3;
 const MESSAGES_PAGE = 100; // §3
-const NO_BRACKET = /^[^[\]{}]*$/;
 /** chat-tools.v1.2 show_notice codes. */
 const SHOW_NOTICE_CODES: readonly NoticeCode[] = ['CLINICAL_QUESTION', 'EMERGENCY', 'GUARANTEE_REQUEST', 'TOURISM_NOT_AVAILABLE', 'OTHER_PERSON_DATA_REQUEST', 'HEALTH_DETAIL_REMINDER', 'OUT_OF_SCOPE'];
 const FORMS = { SHIFT_DATES: 'OPEN_DATES_FORM', CHANGE_TRAVELLERS: 'OPEN_TRAVELLERS_FORM', CHANGE_PACKAGE: 'OPEN_PACKAGE_FORM' } as const;
@@ -350,7 +349,7 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
         } catch {
           found.push(failure('V4', 'UNKNOWN_PLACEHOLDER', ''));
         }
-        if (found.length === 0 && (codePoints(shown) > REPLY_MAX || !NO_BRACKET.test(shown))) found.push(codePoints(shown) > REPLY_MAX ? failure('V10', 'TOO_LONG', '') : failure('V4', 'BARE_BRACKET', ''));
+        if (found.length === 0) found.push(...resolvedReplyProblems(shown));
       }
       if (found.length === 0) return { kind: 'reply', unresolved: reply, shown, reason: changeReason };
       failures.push(...found.map((f) => ({ ...f, attempt })));
@@ -385,6 +384,16 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   const version = created?.n ?? t.base;
   const row: PlanMessageRecord = { id: hc.newId('pmsg'), plan_session_id: t.session.id, run_id: run.run_id, turn_n: turnN, role: 'ASSISTANT', text_redacted: null, redaction_counts: null, screen_result: null, text: outcome.unresolved, text_shown: outcome.shown, notice_code: null, notice_template_id: null, model_called: true, based_on_version_n: version, created_at: at() };
   return end([row], [{ type: 'message', data: { message_id: row.id, turn_n: turnN, role: 'ASSISTANT', text_source: 'MODEL_VALIDATED', text: outcome.shown, redaction_counts: null, version } }], doneFor(outcome.reason), trace);
+}
+
+/**
+ * The resolved reply against PlanEvent's `message` rule (API §4 P5 reply checks): at most 600 characters and none of the
+ * 30 bracket characters, nor an NFKC form of one (review X-3; contracts v1.5.2 §5.2 rule 4). A resolved record value
+ * (a name) can bring one in, so the check runs after placeholders are resolved; a failure is a retry, never an event.
+ */
+export function resolvedReplyProblems(shown: string): Failure[] {
+  if (codePoints(shown) > REPLY_MAX) return [failure('V10', 'TOO_LONG', '')];
+  return hasK1Bracket(shown) ? [failure('V4', 'BARE_BRACKET', '')] : [];
 }
 
 const CHAT_SLOT_ORDER = ['STAY_RECOVERY', 'STAY_PRE', 'TRANSFER', 'INTERPRETER', 'CARE_PHYSIO'] as const;
