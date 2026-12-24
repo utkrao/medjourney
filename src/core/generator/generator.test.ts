@@ -115,6 +115,34 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     assert.ok(os.screen.notices.includes('MISSING_DATA_HOSPITAL_PRICE'));
   });
 
+  it('review G-3: a preferred hospital never replaces the priority option; with no other non-preferred option it is not placed (T-025 probe P3)', () => {
+    // E01 plus a fourth verified hospital T06 that wins no label, preferred together with T02 and T03.
+    const { optionSets: os, labels: audit } = gen((r, cs) => {
+      const t03 = cs.hospitals.find((h) => h.id === 'hosp_ccu_T03') as CandidateSet['hospitals'][number];
+      cs.hospitals.push({ ...structuredClone(t03), id: 'hosp_ccu_T06', display_name: 'Test Hospital T06 (synthetic)', accreditations: [] });
+      r.preferences = { ...r.preferences, hospital_ids: ['hosp_ccu_T02', 'hosp_ccu_T03', 'hosp_ccu_T06'] };
+    });
+    assert.deepEqual(labels(os), ['BALANCED:hosp_ccu_T01', 'EARLIEST:hosp_ccu_T02', 'LOWEST_COST:hosp_ccu_T03']);
+    assert.deepEqual(audit.unplacedPreferred, ['hosp_ccu_T06']);
+    // With priority LOWEST_COST the priority option is T03 (preferred); T06 replaces the last non-preferred option after it.
+    const { optionSets: lc } = gen((r, cs) => {
+      const t03 = cs.hospitals.find((h) => h.id === 'hosp_ccu_T03') as CandidateSet['hospitals'][number];
+      cs.hospitals.push({ ...structuredClone(t03), id: 'hosp_ccu_T06', display_name: 'Test Hospital T06 (synthetic)', accreditations: [] });
+      r.preferences = { ...r.preferences, priority: 'LOWEST_COST', hospital_ids: ['hosp_ccu_T06'] };
+    });
+    assert.equal(lc.option_sets[0]?.label_code, 'LOWEST_COST');
+    assert.ok(lc.option_sets.some((o) => o.label_code === 'PATIENT_CHOICE' && o.hospital_id === 'hosp_ccu_T06'));
+  });
+
+  it('review A-4 / C-22: VISA_ATTENDANT_LIMIT is mandatory when the default limit is applied, also with no companion', () => {
+    const { optionSets: os } = gen((r, cs) => {
+      r.travellers.attendants = 0;
+      Object.assign(cs.visa_rule as object, { route: 'PAPER_MEDICAL', attendant_limit: null });
+    });
+    assert.equal(os.travellers.attendants_planned, 0);
+    assert.ok(os.assumption_codes.mandatory.includes('VISA_ATTENDANT_LIMIT'));
+  });
+
   it('review G-1: an expired package is not the hospital package: not cited, no STALE_DATA flag, MISSING_DATA_HOSPITAL_PRICE', () => {
     const pkgId = 'pkg_hosp_ccu_T01_tkr_2027q3';
     for (const edit of [
@@ -152,6 +180,11 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     assert.deepEqual(full.options.map((o) => o.hospitalId), ['hosp_ccu_A3', 'hosp_ccu_A1']);
     assert.deepEqual(full.unplacedPreferred, ['hosp_ccu_A4']);
     const none = assignLabels({ metrics: metrics.map((x) => ({ ...x, inclMidpoint: null })), scores, priority: 'LOWEST_COST', preferred: [] });
+    // Review G-3 (contracts v1.4 §6.1): the priority option is never replaced. A2 and A3 preferred hold
+    // EARLIEST/LOWEST_COST-like slots; the only non-preferred option is the priority option, so A4 is not placed.
+    const kept = assignLabels({ metrics, scores, priority: 'BALANCED', preferred: ['hosp_ccu_A3', 'hosp_ccu_A4'], maxOptions: 2 });
+    assert.deepEqual(kept.options.map((o) => `${o.label}:${o.hospitalId}`), ['BALANCED:hosp_ccu_A1', 'LOWEST_COST:hosp_ccu_A3']);
+    assert.deepEqual(kept.unplacedPreferred, ['hosp_ccu_A4']);
     assert.deepEqual(none.skipped, [{ label: 'LOWEST_COST', reason: 'NO_KNOWN_VALUE' }, { label: 'EARLIEST', reason: 'BEST_TAKEN' }]);
   });
 });

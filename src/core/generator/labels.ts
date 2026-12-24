@@ -62,7 +62,7 @@ export type LabelResult = {
   options: LabelledHospital[];
   /** Superlative labels skipped, with the reason (C-06, C-19). */
   skipped: { label: LabelCode; reason: 'FULL_TIE' | 'BEST_TAKEN' | 'NO_KNOWN_VALUE' }[];
-  /** Preferred hospitals that could not be placed (all 3 options already preferred). */
+  /** Preferred hospitals that could not be placed: every option other than the priority option already holds a preferred hospital (contracts v1.4 §6.1, G-3). */
   unplacedPreferred: HospitalId[];
 };
 
@@ -128,7 +128,10 @@ export function assignLabels(input: {
     if (options.length < maxOptions) {
       options.push({ label: 'PATIENT_CHOICE', hospitalId: id });
     } else {
-      const at = options.map((o) => isPreferred(o.hospitalId)).lastIndexOf(false);
+      // Contracts v1.4 §6.1 (review G-3; C-21's intent): never replace the option carrying the
+      // user's priority label; replace the last non-preferred option after it, else leave the
+      // preferred hospital unplaced.
+      const at = options.map((o) => !isPreferred(o.hospitalId) && o.label !== priority).lastIndexOf(true);
       if (at < 0) {
         unplacedPreferred.push(id);
         continue;
