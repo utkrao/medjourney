@@ -177,9 +177,10 @@ describe('access (API Â§2.4): one answer for every plan that is not the callerâ€
     for (const path of ['/api/v1/plans/pln_E01_example', '/api/v1/plans/pln_E01_example/versions/1', '/api/v1/plans/pln_E01_example/versions']) assert.deepEqual(await errorCode(await h.get(path, { cookie })), [410, 'PLAN_EXPIRED'], path);
   });
 
-  test('part-2 routes, wrong methods and unknown paths are 404 PLAN_NOT_FOUND; an unexpected fault is 500 with an alert, never a stack', async () => {
+  test('routes not built yet (P7, P9, P13, P14), wrong methods and unknown paths are 404 PLAN_NOT_FOUND; an unexpected fault is 500 with an alert, never a stack', async () => {
     const { h, cookie } = await plannedE01();
-    for (const [method, path] of [['POST', '/api/v1/plans/pln_E01_example/messages'], ['DELETE', '/api/v1/plans/pln_E01_example'], ['GET', '/api/v1/plans'], ['PUT', '/api/v1/plans/pln_E01_example/items/it_A_visa/lock'], ['GET', '/api/v2/plans'], ['GET', '/api/v1/plans/pln_E01_example/runs/run_E01_create']] as const) {
+    // P5, P6 and P8 are built in T-042a (chat.ts, edits.ts); their wrong methods stay 404.
+    for (const [method, path] of [['POST', '/api/v1/plans/pln_E01_example/edits'], ['POST', '/api/v1/plans/pln_E01_example/items/it_A_transfer/regenerate'], ['POST', '/api/v1/plans/pln_E01_example/claim'], ['DELETE', '/api/v1/plans/pln_E01_example'], ['GET', '/api/v1/plans'], ['DELETE', '/api/v1/plans/pln_E01_example/messages'], ['GET', '/api/v1/plans/pln_E01_example/items/it_A_visa/lock'], ['GET', '/api/v2/plans'], ['GET', '/api/v1/plans/pln_E01_example/runs/run_E01_create']] as const) {
       assert.deepEqual(await errorCode(await h.api.handle(new Request(`https://app.medjourney.invalid${path}`, { method, headers: { cookie } }))), [404, 'PLAN_NOT_FOUND'], `${method} ${path}`);
     }
     const broken = apiHarness({ store: { ...h.store, getSession: async () => { throw new Error('synthetic outage with /secret/path'); } } });

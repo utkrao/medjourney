@@ -33,7 +33,7 @@ export function clientPlan(plan: RenderedPlan): RenderedPlan {
 }
 
 /** Outcomes a patient can't edit (API §2.6 PLAN_READ_ONLY NOT_EDITABLE_OUTCOME). */
-const NOT_EDITABLE: readonly RenderedPlan['outcome'][] = ['NOTICE_ONLY', 'COORDINATOR_FALLBACK'];
+export const NOT_EDITABLE: readonly RenderedPlan['outcome'][] = ['NOTICE_ONLY', 'COORDINATOR_FALLBACK'];
 
 /**
  * The `plan_session` block (API §3) for the session's current version. Part 1 has no journeys (P12) and no accounts

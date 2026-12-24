@@ -30,7 +30,9 @@ import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord } from 
 import { composeTraceRow } from './traces.ts';
 import type { PlanEvent } from './types.ts';
 import { planSessionView, planView, versionListItem } from './views.ts';
-
+import type { HandlerContext } from './context.ts';
+import { lockItem } from './edits.ts';
+import { chatHistoryList, chatTurn } from './chat.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg';
@@ -77,6 +79,9 @@ type Route =
   | { id: 'P2'; plan: string }
   | { id: 'P3'; plan: string; n: string }
   | { id: 'P4'; plan: string }
+  | { id: 'P5'; plan: string }
+  | { id: 'P6'; plan: string }
+  | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
   | { id: 'P16'; plan: string; run: string };
 
@@ -88,6 +93,8 @@ function match(method: string, path: string): Route | null {
   if (plan === undefined || plan === '') return null;
   if (parts.length === 1) return method === 'GET' ? { id: 'P2', plan } : null;
   if (parts.length === 2 && a === 'versions') return method === 'GET' ? { id: 'P4', plan } : null;
+  if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
+  if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
   if (parts.length === 3 && a === 'versions' && b !== undefined) return method === 'GET' ? { id: 'P3', plan, n: b } : null;
   if (parts.length === 4 && a === 'runs' && b !== undefined && c === 'events') return method === 'GET' ? { id: 'P15', plan, run: b } : null;
   if (parts.length === 4 && a === 'runs' && b !== undefined && c === 'cancel') return method === 'POST' ? { id: 'P16', plan, run: b } : null;
@@ -533,6 +540,26 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     return jsonResponse(202, response, ctx);
   }
 
+  // ---------------------------------------------------------------- part 2 (chat.ts, edits.ts)
+
+  const hc: HandlerContext = {
+    deps,
+    config,
+    runs,
+    newId,
+    nowIso,
+    alert,
+    ownedSession,
+    writeChecks,
+    sseResponse,
+    track(work) {
+      pending.add(work);
+      void work.finally(() => pending.delete(work));
+    },
+    killSwitchOn,
+    viewOf,
+  };
+
   // ---------------------------------------------------------------- dispatch
 
   return {
@@ -554,6 +581,12 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await getVersion(route, device, ctx);
           case 'P4':
             return await listVersions(route, url, device, ctx);
+          case 'P5':
+            return await chatTurn(hc, request, url, route, device, ctx);
+          case 'P6':
+            return await chatHistoryList(hc, route, url, device, ctx);
+          case 'P8':
+            return await lockItem(hc, request, url, route, device, ctx);
           case 'P15':
             return await resume(request, route, device, ctx);
           case 'P16':
