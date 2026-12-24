@@ -39,6 +39,7 @@ import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanMessageRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { DoneData, NoChangeReason, PlanEvent } from './types.ts';
 import { NOT_EDITABLE } from './views.ts';
+import { endCancelled, RunCancelled, untilCancelled } from './cancel.ts';
 
 const DAY_MS = 86_400_000;
 const KEY_TTL_MS = DAY_MS; // §2.5
@@ -205,7 +206,7 @@ async function emergencyTurn(hc: HandlerContext, t: Turn, ctx: ResponseContext):
   return hc.sseResponse(stream, ctx, t.session.id, runId);
 }
 
-type ChatOutcome = { kind: 'reply'; unresolved: string; shown: string; reason: NoChangeReason } | { kind: 'notice'; code: NoticeCode } | { kind: 'fallback'; reason: string } | { kind: 'change_ended'; reason: NoChangeReason; code: NoticeCode };
+type ChatOutcome = { kind: 'reply'; unresolved: string; shown: string; reason: NoChangeReason } | { kind: 'notice'; code: NoticeCode } | { kind: 'fallback'; reason: string } | { kind: 'change_ended'; reason: NoChangeReason; code: NoticeCode } | { kind: 'cancelled' };
 
 /** The body of a non-emergency turn, after the run is claimed. */
 async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: VersionRecord, turnN: number): Promise<void> {
@@ -268,11 +269,26 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   let textDropped = false;
   const started = hc.deps.now();
 
-  const outcome = await (async (): Promise<ChatOutcome> => {
+  // Review R-1 (P16) and R-4 (P13): a cancel ends the turn CANCELLED with nothing more stored; the calls' trace (a late
+  // one included) is written once the run has ended.
+  const cancelEnd = async (e: RunCancelled): Promise<void> => {
+    e.after.push(async () => {
+      if (calls.length === 0 && transportError === null) return;
+      const tr = chatTraceRow(hc, { run, t, calls, failures, toolNames, outcome: { kind: 'cancelled' }, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started });
+      await hc.deps.store.insertTrace({ ...tr, flags: { ...tr.flags, cancelled: true } });
+    });
+    await endCancelled(hc, run, e, calls.length > 0);
+  };
+  let outcome: ChatOutcome;
+  try {
+    outcome = await (async (): Promise<ChatOutcome> => {
     for (let attempt = 1; calls.length < MAX_MODEL_CALLS; ) {
       let r: LlmResult;
       try {
-        r = await hc.deps.pipeline.llm.chat({ view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted, tool_rounds: rounds, language: t.session.language, attempt, retry_message: retry });
+        // Review R-1: a cancel ends the turn at once; the call's answer is discarded and traced when it returns (J-1(b)).
+        r = await untilCancelled(run, hc.deps.pipeline.llm.chat({ view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted, tool_rounds: rounds, language: t.session.language, attempt, retry_message: retry }), async (late) => {
+          if (late !== null) calls.push(late);
+        });
       } catch (e) {
         if (!(e instanceof LlmTransportError)) throw e;
         transportError = e.code;
@@ -317,7 +333,13 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
               continue;
             }
             regenerates++;
-            const out = await regenerateSlot(hc, run, { session: t.session, current: base, target: chosen.target, via: 'CHAT', requestId: t.requestId, presentation: 'CHAT_REPLY' });
+            let out: Awaited<ReturnType<typeof regenerateSlot>>;
+            try {
+              out = await regenerateSlot(hc, run, { session: t.session, current: base, target: chosen.target, via: 'CHAT', requestId: t.requestId, presentation: 'CHAT_REPLY' });
+            } catch (e) {
+              if (e instanceof RunCancelled) run.emit('tool_status', { tool: 'request_plan_change', state: 'FAILED', option_id: step.option_id, slot: step.slot });
+              throw e;
+            }
             if (out.kind !== 'CHANGED') {
               run.emit('tool_status', { tool: 'request_plan_change', state: out.kind === 'NO_ALTERNATIVE' ? 'FINISHED' : 'FAILED', option_id: step.option_id, slot: step.slot });
               // The regenerate's notice ended the reply (§2.8). In a chat turn the chat model was called already, so a
@@ -362,6 +384,11 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     }
     return { kind: 'fallback', reason: 'TOO_MANY_CALLS' };
   })();
+  } catch (e) {
+    if (e instanceof RunCancelled) return cancelEnd(e);
+    throw e;
+  }
+  if (run.cancelRequested()) return cancelEnd(new RunCancelled()); // review R-1: no reply or notice after the cancel point
 
   const modelCalled = calls.length > 0;
   const trace = modelCalled || transportError !== null ? chatTraceRow(hc, { run, t, calls, failures, toolNames, outcome, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started }) : null;

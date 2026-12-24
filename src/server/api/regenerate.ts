@@ -37,6 +37,7 @@ import { ApiError, canonicalJson, isoAt, parseObject, readBody, sha256Text, unkn
 import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { DoneData, PlanEvent } from './types.ts';
+import { checkpoint, endCancelled, RunCancelled, untilCancelled } from './cancel.ts';
 
 const HOUR_MS = 3_600_000;
 const KEY_TTL_MS = 86_400_000;
@@ -71,14 +72,39 @@ export type RegenerateOutcome =
  * The regenerate core (P7 and a P5 change). Emits its events into `run` (the caller emits `done`). Throws ApiError for a
  * re-rank refusal only when `preChecked` is false (P5 maps those to a tool result before calling).
  */
-export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { session: PlanSessionRecord; current: VersionRecord; target: RegenerateTarget; via: 'UI' | 'CHAT'; requestId: string; presentation: 'BANNER' | 'CHAT_REPLY' }): Promise<RegenerateOutcome> {
+type SlotInput = { session: PlanSessionRecord; current: VersionRecord; target: RegenerateTarget; via: 'UI' | 'CHAT'; requestId: string; presentation: 'BANNER' | 'CHAT_REPLY' };
+/** What a regenerate has done so far, for the cancel path (review R-1): its calls, failures and an open tool_status. */
+type SlotProgress = { calls: LlmResult[]; failures: (Failure & { attempt: number })[]; open: boolean; inputs: unknown; started: number };
+
+export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: SlotInput): Promise<RegenerateOutcome> {
+  const cx: SlotProgress = { calls: [], failures: [], open: false, inputs: null, started: hc.deps.now() };
+  try {
+    return await regenerateSlotRun(hc, run, p, cx);
+  } catch (e) {
+    if (!(e instanceof RunCancelled)) throw e;
+    // Review R-1 (P16): the run stops here; the open tool_status closes FAILED and nothing more is stored. The calls'
+    // trace (a late one included) is written once the run has ended.
+    if (cx.open) run.emit('tool_status', { tool: 'regenerate_item', state: 'FAILED', option_id: p.target.optionId, slot: p.target.slot });
+    if (cx.calls.length > 0) e.modelCalled = true;
+    e.after.push(async () => {
+      const tr = regenerateTraceRow(hc, { session: p.session, run, target: p.target, calls: cx.calls, failures: cx.failures, outcome: 'CANCELLED', transportError: null, inputs: cx.inputs, latency_ms: hc.deps.now() - cx.started });
+      if (tr !== null) await hc.deps.store.insertTrace({ ...tr, flags: { ...tr.flags, cancelled: true } });
+    });
+    throw e;
+  }
+}
+
+async function regenerateSlotRun(hc: HandlerContext, run: RunHandle, p: SlotInput, cx: SlotProgress): Promise<RegenerateOutcome> {
   const { current, target } = p;
   const ws = current.working_set as WorkingSet;
   const render = hc.config.pipeline.render;
   const where = { request_id: p.requestId, plan_id: p.session.id, run_id: run.run_id };
   const rr = rerankSlot({ candidateSet: ws.candidateSet, optionSets: ws.optionSets, optionSetId: target.optionId, slot: target.slot, changeType: target.changeType, constraints: target.constraints, currentPick: target.currentPick, locked: false, stayPreferences: current.plan.inputs_snapshot.preferences?.stay });
   if (rr.outcome === 'REFUSED') throw refusalError(rr.reason);
-  const status = (state: 'STARTED' | 'FINISHED' | 'FAILED') => run.emit('tool_status', { tool: 'regenerate_item', state, option_id: target.optionId, slot: target.slot });
+  const status = (state: 'STARTED' | 'FINISHED' | 'FAILED') => {
+    cx.open = state === 'STARTED';
+    run.emit('tool_status', { tool: 'regenerate_item', state, option_id: target.optionId, slot: target.slot });
+  };
 
   if (rr.outcome === 'NO_ALTERNATIVE') {
     status('STARTED');
@@ -117,7 +143,8 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { se
     };
     const placeholders = [...new Set([...os.placeholders, ...rr.candidates.flatMap((c) => [`{{provider:${c.candidate_id}}}`, ...stayTokens(c.candidate_id)])])];
     const ctx = { option_set_id: target.optionId, slot: target.slot, candidates: rr.candidates.map((c) => ({ candidate_id: c.candidate_id, eligible_reason_codes: c.eligible_reason_codes })), placeholders, items: current.plan.options[target.optionIndex]?.items.map((it) => ({ item_id: it.item_id, slot: it.slot, locked: it.locked, edited_by: it.edited_by })) ?? [], hospital_id: option.hospital_id };
-    const model = await callRegenerate(hc, { ws, target, rr: rr.candidates, ctx, language: p.session.language });
+    cx.inputs = ctx;
+    const model = await callRegenerate(hc, run, cx, { ws, target, rr: rr.candidates, ctx, language: p.session.language });
     modelCalled = model.calls.length > 0;
     trace = regenerateTraceRow(hc, { session: p.session, run, target, calls: model.calls, failures: model.failures, outcome: model.kind, transportError: model.transportError, inputs: ctx, latency_ms: model.latency_ms });
     if (model.kind !== 'OK') {
@@ -164,6 +191,7 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { se
     ...plan.warnings.flatMap((w, i) => (w.option_id === target.optionId ? [{ type: 'warning' as const, data: warningData(plan, i, diff.warnings_added.some((x) => JSON.stringify(x) === JSON.stringify(w))) }] : [])),
     ...(rr.outcome === 'NEED_UNMET' && rr.notice !== null ? planNoticeData(plan, render).filter((n) => n.code === rr.notice).map((data) => ({ type: 'notice' as const, data })) : []),
   ];
+  checkpoint(run); // review R-1: nothing is stored after a cancel
   const stored = await hc.deps.store.appendRunVersion({ version, trace });
   if (!stored.created) return await failChange(hc, run, { trace: null, code: 'CHANGE_FAILED', presentation: p.presentation, status, where, modelCalled });
   for (const e of events) run.emit(e.type, e.data);
@@ -202,9 +230,8 @@ function refusalError(reason: 'NOT_REGENERABLE' | 'NOT_IN_OPTION' | 'SLOT_LOCKED
 }
 
 /** The regenerate route with ≤ 2 retries (block R). */
-async function callRegenerate(hc: HandlerContext, p: { ws: WorkingSet; target: RegenerateTarget; rr: RerankCandidate[]; ctx: Parameters<typeof validateRegeneration>[0]['context']; language: 'en' | 'bn' }) {
-  const calls: LlmResult[] = [];
-  const failures: (Failure & { attempt: number })[] = [];
+async function callRegenerate(hc: HandlerContext, run: RunHandle, cx: SlotProgress, p: { ws: WorkingSet; target: RegenerateTarget; rr: RerankCandidate[]; ctx: Parameters<typeof validateRegeneration>[0]['context']; language: 'en' | 'bn' }) {
+  const { calls, failures } = cx;
   const started = hc.deps.now();
   const ids = new Set(p.rr.map((c) => c.candidate_id));
   const p1 = projectP1(p.ws.candidateSet, '');
@@ -215,7 +242,10 @@ async function callRegenerate(hc: HandlerContext, p: { ws: WorkingSet; target: R
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let r: LlmResult;
     try {
-      r = await hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry });
+      // Review R-1: a cancel ends the run at once; the call's answer is discarded and traced when it returns (no abort, J-1(b)).
+      r = await untilCancelled(run, hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }), async (late) => {
+        if (late !== null) calls.push(late);
+      });
     } catch (e) {
       if (!(e instanceof LlmTransportError)) throw e;
       transportError = e.code;
@@ -314,7 +344,13 @@ export async function regenerateItem(hc: HandlerContext, request: Request, url: 
   const run = hc.runs.start({ plan_id: session.id, run_id: runId, kind: 'REGENERATE' });
   const stream = run.subscribe(0);
   const work = (async () => {
-    const out = await regenerateSlot(hc, run, { session, current, target, via: 'UI', requestId: ctx.requestId, presentation: 'BANNER' });
+    let out: RegenerateOutcome;
+    try {
+      out = await regenerateSlot(hc, run, { session, current, target, via: 'UI', requestId: ctx.requestId, presentation: 'BANNER' });
+    } catch (e) {
+      if (e instanceof RunCancelled) return endCancelled(hc, run, e, false); // review R-1 (P16), R-4 (P13)
+      throw e;
+    }
     const done: DoneData =
       out.kind === 'CHANGED'
         ? { result: 'VERSION_CREATED', version: out.version.n, parent_version: current.n, outcome: out.version.plan.outcome, option_count: out.version.plan.options.length, review_state: out.version.review_state, no_change_reason: null, model_called: out.modelCalled }
