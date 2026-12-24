@@ -12,11 +12,12 @@ import { apiChecker, readApiContract } from './test-support/api-contracts.ts';
 import { apiHarness, compE01, cookieOf, E01_IDS, gate } from './test-support/harness.ts';
 import { readEvents } from './test-support/sse.ts';
 import type { PlanDiff, PlanView, VersionList } from './types.ts';
+import { MJ_CONTRACT } from './config.ts';
 
 /** A JSON read: 200, the §2.1 headers, valid against PlanView.v1. */
 async function viewOf(res: Response): Promise<PlanView> {
   assert.equal(res.status, 200);
-  assert.deepEqual([res.headers.get('cache-control'), res.headers.get('content-type'), res.headers.get('mj-contract')], ['no-store', 'application/json; charset=utf-8', 'api-v1.1; contracts-v1.4']);
+  assert.deepEqual([res.headers.get('cache-control'), res.headers.get('content-type'), res.headers.get('mj-contract')], ['no-store', 'application/json; charset=utf-8', MJ_CONTRACT]);
   const view = (await res.json()) as PlanView;
   assert.deepEqual(apiChecker.check('PlanView.v1.json', view), []);
   return view;

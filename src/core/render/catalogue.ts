@@ -206,7 +206,7 @@ export function text(templateId: string): string {
   return found;
 }
 
-/** Notice code → template ID (catalogue §1; all 25 codes). KILL_SWITCH and COORDINATOR_FALLBACK: scope PLAN (v1.4, PC-5). */
+/** Notice code → template ID (catalogue §1; all 26 codes since v1.5). KILL_SWITCH and COORDINATOR_FALLBACK: scope PLAN (v1.4, PC-5). */
 export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.freeze({
   EMERGENCY: 'ntc_emergency.v2',
   CLINICAL_QUESTION: 'ntc_clinical_question.v1',

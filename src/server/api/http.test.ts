@@ -2,11 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { MJ_CONTRACT } from './config.ts';
 import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } from './device.ts';
 import { ApiError, BODY_LIMIT_BYTES, canonicalJson, ERROR_CODES, errorResponse, fieldsOf, isJson, isoAt, parseObject, readBody, reasonOf, sha256Text, unknownFields } from './http.ts';
 import { createMemoryFlagStore, createMemoryRateCounter } from './limits.ts';
 
-const ctx = { requestId: '01JFZ8Q4W5T7RS9ABCDEF12345', contract: 'api-v1.1; contracts-v1.4', setCookie: null };
+const ctx = { requestId: '01JFZ8Q4W5T7RS9ABCDEF12345', contract: MJ_CONTRACT, setCookie: null };
 const post = (body: BodyInit | null, headers: Record<string, string> = {}) => new Request('https://app.medjourney.invalid/api/v1/plans', { method: 'POST', body, headers, duplex: 'half' } as RequestInit);
 
 describe('errors (API §2.6)', () => {
@@ -14,7 +15,7 @@ describe('errors (API §2.6)', () => {
     const res = errorResponse(new ApiError('RATE_LIMITED', { limit: 'DAILY_PLANS', limit_value: 3, retry_after_s: 3600 }), ctx);
     assert.equal(res.status, 429);
     assert.deepEqual(await res.json(), { error: { code: 'RATE_LIMITED', retryable: true, request_id: ctx.requestId, limit: 'DAILY_PLANS', limit_value: 3, retry_after_s: 3600 } });
-    assert.deepEqual([res.headers.get('retry-after'), res.headers.get('cache-control'), res.headers.get('mj-contract'), res.headers.get('x-request-id'), res.headers.get('content-type')], ['3600', 'no-store', 'api-v1.1; contracts-v1.4', ctx.requestId, 'application/json; charset=utf-8']);
+    assert.deepEqual([res.headers.get('retry-after'), res.headers.get('cache-control'), res.headers.get('mj-contract'), res.headers.get('x-request-id'), res.headers.get('content-type')], ['3600', 'no-store', MJ_CONTRACT, ctx.requestId, 'application/json; charset=utf-8']);
   });
 
   test('the code table matches §2.6 (status and retry), 28 codes', () => {

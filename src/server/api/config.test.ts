@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { DEFAULT_PIPELINE_CONFIG } from '../planner/pipeline.ts';
-import { ApiStartupError, assertStartable, DEFAULT_API_CONFIG, type ApiConfig } from './config.ts';
+import { API_SPEC, CONTRACTS_VERSION } from '../../../scripts/lib/manifest.ts';
+import { ApiStartupError, assertStartable, DEFAULT_API_CONFIG, MJ_CONTRACT, type ApiConfig } from './config.ts';
 import { configWith, SYNTHETIC_CONFIG } from './test-support/config.ts';
 
 const withRender = (render: Partial<ApiConfig['pipeline']['render']>): ApiConfig => configWith({ render });
@@ -72,8 +73,14 @@ describe('assertStartable', () => {
   test('the contract defaults (API §2.7)', () => {
     assert.deepEqual(
       [DEFAULT_API_CONFIG.anon_plans_per_device_per_day, DEFAULT_API_CONFIG.chat_turns_per_plan_per_day, DEFAULT_API_CONFIG.max_concurrent_generations, DEFAULT_API_CONFIG.run_buffer_ttl_s, DEFAULT_API_CONFIG.sse_heartbeat_s, DEFAULT_API_CONFIG.anon_session_days, DEFAULT_API_CONFIG.kill_switch, DEFAULT_API_CONFIG.contract],
-      [3, 30, 50, 600, 15, 30, false, 'api-v1.1; contracts-v1.4'],
+      [3, 30, 50, 600, 15, 30, false, MJ_CONTRACT],
     );
     assert.ok(Object.isFrozen(DEFAULT_API_CONFIG));
+  });
+
+  test('T-042a cross-review X-1: MJ-Contract names the planner contracts the app adopted and the frozen API contract (no docs-only patch)', () => {
+    const [api, contracts] = MJ_CONTRACT.split('; ');
+    assert.equal(contracts, `contracts-${CONTRACTS_VERSION}`);
+    assert.ok(API_SPEC.version.startsWith(api as string), `${API_SPEC.version} vs ${api}`);
   });
 });

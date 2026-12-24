@@ -79,7 +79,7 @@ export const NOTICE_PRIORITY: readonly NoticeCode[] = Object.freeze([
   'STALE_DATA',
 ] as const);
 
-/** Each notice code's severity (catalogue v1.4 §1 "Effect · severity"; PlanEvent.v1 pins one per code). */
+/** Each notice code's severity (catalogue v1.5 §1 "Effect · severity"; PlanEvent.v1 pins one per code). */
 export const NOTICE_SEVERITY: Readonly<Record<NoticeCode, Severity>> = Object.freeze({
   EMERGENCY: 'BLOCK',
   CLINICAL_QUESTION: 'INFO',

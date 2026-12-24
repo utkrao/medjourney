@@ -1,5 +1,5 @@
 // Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.1.1, manifest-checked by
-// `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.4 plus the API schemas,
+// `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
 
@@ -41,7 +41,7 @@ export function apiContractFiles(folder: string): string[] {
   return readdirSync(join(API_CONTRACTS_DIR, folder)).filter((f) => f.endsWith('.json')).sort();
 }
 
-/** One checker over contracts v1.4 and the API schemas (PlanEvent, PlanDiff and PlanView refer to RenderedPlan and Common). */
+/** One checker over contracts v1.5 and the API schemas (PlanEvent, PlanDiff and PlanView refer to RenderedPlan and Common). */
 export const apiChecker: Checker = createChecker([...loadSchemas(), ...apiContractFiles('schemas').map((f) => readApiContract(`schemas/${f}`))]);
 
 /** The parts of an event the stream rules read. */

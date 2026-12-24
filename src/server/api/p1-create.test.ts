@@ -19,6 +19,7 @@ import { harness as pipelineHarness, referenceComposition } from '../planner/tes
 import { isoAt } from './http.ts';
 import { createMemoryStore } from './memory-store.ts';
 import { apiChecker, readApiContract, streamProblems } from './test-support/api-contracts.ts';
+import { MJ_CONTRACT } from './config.ts';
 import { configWith } from './test-support/config.ts';
 import { apiHarness, bodyE01, compE01, cookieOf, csE01, E01_IDS, gate, requestE01, T0 } from './test-support/harness.ts';
 import { readEvents } from './test-support/sse.ts';
@@ -60,7 +61,7 @@ describe('P1 success: E01 end to end through the API', () => {
     const res = await h.create();
     assert.deepEqual(
       ['content-type', 'cache-control', 'x-accel-buffering', 'mj-plan-id', 'mj-run-id', 'mj-contract'].map((k) => res.headers.get(k)),
-      ['text/event-stream; charset=utf-8', 'no-store', 'no', 'pln_E01_example', 'run_E01_create', 'api-v1.1; contracts-v1.4'],
+      ['text/event-stream; charset=utf-8', 'no-store', 'no', 'pln_E01_example', 'run_E01_create', MJ_CONTRACT],
     );
     assert.match(res.headers.get('set-cookie') ?? '', /^mj_device=[A-Za-z0-9_-]{43}; HttpOnly; Secure; SameSite=Lax; Path=\/api; Max-Age=2592000$/);
     const events = await checkedEvents(res);

@@ -3,7 +3,7 @@
 //
 //   node src/server/api/node-adapter.ts --emergency-number 0000-0000 [--port 8787]
 //
-// Local runs are offline demos: the in-memory store, the replay transport answering with contracts v1.4's E01
+// Local runs are offline demos: the in-memory store, the replay transport answering with contracts v1.5's E01
 // composition, and E01's candidate set for retrieval (so an E01-like request plans; others end in a coordinator
 // hand-off or a notice). Nothing is persistent. It listens on 127.0.0.1 only, allows that origin only, and takes a
 // fixed local bot-check token. The device-hash key is made at random per process (nothing is read from a file).
@@ -92,7 +92,7 @@ export const LOCAL_BOT_TOKEN = 'local-bot-check';
 
 /** A recorded compose answer (synthetic, no tokens counted) that local runs replay for every plan. */
 function replayOf(composition: unknown): Recording {
-  return { route: 'compose', times: 10_000, note: 'local runs: contracts v1.4 PlanComposition.E01', response: { id: 'msg_SYN_local', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(composition) }], stop_reason: 'end_turn', stop_details: null, usage: { input_tokens: 0, output_tokens: 0 } } };
+  return { route: 'compose', times: 10_000, note: 'local runs: contracts v1.5 PlanComposition.E01', response: { id: 'msg_SYN_local', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(composition) }], stop_reason: 'end_turn', stop_details: null, usage: { input_tokens: 0, output_tokens: 0 } } };
 }
 
 /** A local, offline planner server (not listening yet). Throws if the API must not start (H-3: an emergency number is required). */
