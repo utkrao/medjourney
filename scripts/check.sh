@@ -69,7 +69,7 @@ else
 fi
 step "import boundary and purity (src/core)" node scripts/check-imports.ts
 step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
-step "contract manifest (contracts/v1.5.1 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
+step "contract manifest (contracts/v1.5.2 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
 # WP-16 (T-038): the API contract copy whose schemas the planner API's tests check every event and view against.
 step "API contract manifest (contracts/api-v1.2.1 vs MANIFEST.json, and Sprint-2/api when found)" node scripts/check-manifest.ts --api
 step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic flags, real hospital names)" node scripts/check-synthetic.ts

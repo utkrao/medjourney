@@ -1,4 +1,4 @@
-// RegenerateItem.v1 types: contracts v1.5.1, contracts/v1.5.1/schemas/RegenerateItem.v1.json (ADR-013).
+// RegenerateItem.v1 types: contracts v1.5.2, contracts/v1.5.2/schemas/RegenerateItem.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).

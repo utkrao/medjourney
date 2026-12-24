@@ -4,6 +4,7 @@
 // - the rule vectors file validates and holds 90 vectors (C-24: 76; contracts v1.4 adds 9; v1.5 adds 5);
 // - contracts v1.5 (T-041): K-1's pattern, Q13's OptionSets field, PC-10's scenario actions, Q17's notice code;
 //   v1.5.1 (T-047): K-1's look-alikes (L-3), the two new edit_refused reasons (L-2);
+//   v1.5.2 (T-045): every record string the renderer shows holds none of the 30 brackets (X-5);
 // - mutation tests per major schema: drop a required field, add an extra key,
 //   break an enum, and a few schema-specific rules.
 
@@ -29,10 +30,10 @@ function edit(doc: Json, pointer: string, op: 'delete' | 'set', value?: unknown)
   return out;
 }
 
-describe('contracts v1.5.1 examples', () => {
+describe('contracts v1.5.2 examples', () => {
   const examples = contractFiles('examples');
 
-  test('the copy has the 11 v1.5.1 schemas and 11 JSON examples', () => {
+  test('the copy has the 11 v1.5.2 schemas and 11 JSON examples', () => {
     assert.equal(checker.ids.length, 11);
     assert.deepEqual(examples, [
       'CandidateSet.E01.json', 'EvalScenario.E01.json', 'EvalScenario.E23.json', 'EvalScenario.E28.json', 'ModelView.E01.json', 'OptionSets.E01.json',
@@ -114,6 +115,22 @@ describe('contracts v1.5 (T-041): the new schema rules', () => {
       assert.deepEqual(checker.check('EvalScenario.v1.json', doc), [], reason);
     }
   });
+  test('v1.5.2 (X-5): a bracket (ASCII or one of the 26 look-alikes) in a record string the renderer shows fails CandidateSet.v1; round brackets pass', () => {
+    const cs = readContract('examples/CandidateSet.E01.json') as Record<string, unknown>;
+    const fields = ['/hospitals/0/display_name', '/stays/0/display_name', '/transfer_operators/0/display_name', '/care_providers/0/display_name', '/travel_agents/0/display_name', '/hub/city', '/visa_rule/in_person_location'];
+    for (const pointer of fields) {
+      for (const name of ['Test Stay [T01] (synthetic)', 'Test Stay {T01} (synthetic)', 'Test Stay 【T01】 (synthetic)', 'Test Stay ［T01］ (synthetic)']) {
+        assert.ok(brief(checker.check('CandidateSet.v1.json', edit(cs, pointer, 'set', name))).some((e) => e.startsWith(pointer)), `${pointer}: ${name}`);
+      }
+      assert.deepEqual(checker.check('CandidateSet.v1.json', edit(cs, pointer, 'set', 'Test Stay T01 (synthetic) （annex）')), [], `${pointer}: round brackets are text`);
+    }
+    assert.deepEqual(checker.check('CandidateSet.v1.json', edit(cs, '/visa_rule/in_person_location', 'set', null)), [], 'in_person_location may still be null');
+    // E01 has no interpreter: the interpreter record carries the same pattern as the others.
+    const schema = readContract('schemas/CandidateSet.v1.json') as { $defs: Record<string, { properties: Record<string, { pattern?: string }> }> };
+    const pattern = schema.$defs['stay']?.properties['display_name']?.pattern;
+    assert.ok(pattern !== undefined && pattern.includes('【') && pattern.includes('[') && pattern.includes('{'), 'the 30-character set');
+    for (const def of ['hospital', 'stay', 'transfer_operator', 'interpreter', 'care_provider', 'travel_agent']) assert.equal(schema.$defs[def]?.properties['display_name']?.pattern, pattern, def);
+  });
   test('Q17: notice_code holds PREFERRED_HOSPITAL_NOT_PLACED, appended (26 codes)', () => {
     const common = readContract('schemas/Common.v1.json') as { $defs: { notice_code: { enum: string[] } } };
     assert.equal(common.$defs.notice_code.enum.length, 26);
@@ -121,7 +138,7 @@ describe('contracts v1.5 (T-041): the new schema rules', () => {
   });
 });
 
-describe('contracts v1.5.1 invalid examples: each fails, for its stated reason', () => {
+describe('contracts v1.5.2 invalid examples: each fails, for its stated reason', () => {
   test('the folder holds exactly the three invalid files', () => {
     assert.deepEqual(contractFiles('examples/invalid'), [
       'PlanComposition.E01-v1.2-shape.json',

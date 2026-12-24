@@ -60,7 +60,7 @@ describe('manifest', () => {
     const variant = (patch: Record<string, unknown>) => JSON.stringify({ ...good, ...patch });
     assert.throws(() => parseManifest('[]'), /not a JSON object/);
     assert.throws(() => parseManifest(variant({ manifest_version: 2 })), /manifest_version/);
-    assert.throws(() => parseManifest(variant({ contracts_version: 'v1.3' })), /expected v1\.5\.1/);
+    assert.throws(() => parseManifest(variant({ contracts_version: 'v1.3' })), /expected v1\.5\.2/);
     assert.throws(() => parseManifest(variant({ files: {} })), /files must be an array/);
     assert.throws(() => parseManifest(variant({ files: [{ path: 'schemas/A.json', bytes: 1 }] })), /needs path/);
     assert.throws(() => parseManifest(variant({ files: [{ path: 'schemas/A.json', bytes: 1, sha256: 'abc' }] })), /sha256:<64 hex>/);

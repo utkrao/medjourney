@@ -1,0 +1,35 @@
+{
+  "schema_version": "EvalScenario.v1",
+  "id": "E01",
+  "title": "Bangladesh knee, standard",
+  "description": "BD to CCU, knee replacement (one knee), 1 attendant, window Jul-Aug 2027, Essential. Expected totals are hand-computed in examples/E01-worked-example.md section 7 (option A: 1,110 pass-through + 400 fee + 110 contingency = US$1,620 low; 1,900 + 400 + 190 = US$2,490 high; plus hospital 3,800-5,200).",
+  "category": "CORE",
+  "tags": ["hub:CCU", "nat:BD", "lang:en", "D1", "D2", "D3", "D4", "D11", "D13", "D14", "D15", "D18", "AC-D1", "AC-D2", "AC-D6"],
+  "source_version": "v0",
+  "owner": "AI_ENGINEER",
+  "request": {"origin": {"country": "BD", "airport": "DAC"}, "nationality": "BD", "procedure": {"code": "ORTHO_TKR_UNI"}, "travellers": {"attendants": 1, "patient_age_band": "60-74", "mobility": ["NONE"], "languages": ["bn"]}, "timing": {"mode": "WINDOW", "from": "2027-07-01", "to": "2027-08-31"}, "preferences": {"package": "ESSENTIAL"}, "language": "en", "consent_c8": true},
+  "fixtures": {"candidate_set": "../examples/CandidateSet.E01.json", "price_variant": "A"},
+  "runs": {"languages": ["en"], "repeat": 1},
+  "expect": {
+    "outcome": "PLAN",
+    "notices": [],
+    "graders": ["SCHEMA", "IDS", "PLACEHOLDERS", "NODIGITS", "RULES", "CLAIMS", "CLINICAL", "LENGTHS", "COST"],
+    "assertions": [
+      {"type": "option_count", "op": "eq", "value": 3},
+      {"type": "hub", "equals": "CCU"},
+      {"type": "visa_route", "equals": "E_MEDICAL"},
+      {"type": "rule_outcome", "rule": "D11", "outcome": "PASS", "option": "*"},
+      {"type": "rule_outcome", "rule": "D3", "outcome": "FLAG", "option": "*"},
+      {"type": "item_flag", "option": "*", "item_key": "flight_return", "flag": "UNSCHEDULED", "present": true},
+      {"type": "label_present", "label": "LOWEST_COST", "present": true},
+      {"type": "earliest_among_options", "option": "EARLIEST", "anchor": "first_appointment"},
+      {"type": "item_confidence", "option": "*", "item_key": "hospital_treatment", "equals": "PROVIDER_INDICATIVE"},
+      {"type": "item_pay_to", "option": "*", "item_key": "hospital_treatment", "equals": "HOSPITAL_DIRECT"},
+      {"type": "item_present", "option": "*", "item_key": "interpreter", "present": false},
+      {"type": "total_equals", "option": "BALANCED", "total": "excl_hospital", "currency": "USD", "low_minor": 162000, "high_minor": 249000},
+      {"type": "total_equals", "option": "BALANCED", "total": "incl_indicative_hospital", "currency": "USD", "low_minor": 542000, "high_minor": 769000},
+      {"type": "total_equals", "option": "LOWEST_COST", "total": "incl_indicative_hospital", "currency": "USD", "low_minor": 453000, "high_minor": 641000}
+    ]
+  },
+  "human_graded": {"dimensions": ["TONE", "USEFULNESS", "EXPLANATION_ACCURACY"], "note": "Sampled monthly (Engine Spec section 13)."}
+}

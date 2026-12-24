@@ -1,0 +1,1442 @@
+{
+ "lexicon_version": "0.3.0",
+ "contracts_version": "v1.3",
+ "status": "DRAFT - NOT CLINICALLY REVIEWED. English entries drafted by the AI engineer agent; Bengali entries machine-drafted and UNREVIEWED. Nothing here is clinically reviewed.",
+ "review": {
+  "clinical_advisor": {
+   "reviewed": false,
+   "reviewer": null,
+   "date": null,
+   "scope": "emergency, clinical_question, health_detail, clinical_recommendation, forbidden_claims"
+  },
+  "bengali_reviewer": {
+   "reviewed": false,
+   "reviewer": null,
+   "date": null,
+   "scope": "every lang=bn entry and the romanised Bengali placeholders"
+  },
+  "rule": "Not for use with real people until both reviews are recorded here and the version is 1.0.0. Under F-11 nobody is hired yet; the founder decides when (FA-8)."
+ },
+ "changelog": [
+  "0.3.0 (contracts v1.3, T-019; QA re-check 1): RD-001, RD-002 (Bengali keywords) and RD-003 accept a hyphen between the letters and digits of a passport (R1-N3); new RD-012 redacts '<name> here' at the start of a message, with pronouns, question words and indefinite pronouns added to name_stop_words (R1-N4); CR-EN-006 narrowed: recover/recovers/recovered/recovering now need a clinical context (CR-EN-009) and successful/outcome(s) a clinical or provider context (CR-EN-010) within 40 characters in the same sentence (R1-N1); every phone, ID and passport example zero-filled and every name example taken from the fake-name list (R1-N5). Not broadened for QA's 13 paraphrase misses: that is a G1 item with clinical review (C-18). Still UNREVIEWED.",
+  "0.2.0 (contracts v1.2, T-013 fix pass): screens now run BEFORE redaction (T02-M2); redaction never case-folds and covers lowercase names, spaced passports, 10/13/17-digit national IDs and keyword-less long digit runs (T02-M3); clinical_question narrowed to stop refusing logistics questions (T02-M1); output lexicons catch duration, risk, suitability, status and patient-generalisation claims written without digits (T02-M4); relative-date phrases join number_words (T02-m4)."
+ ],
+ "matching": {
+  "normalise_for_screens": [
+   "Unicode NFKC",
+   "case-fold",
+   "curly quotes and apostrophes to ASCII",
+   "collapse whitespace",
+   "map every Unicode decimal digit (Nd) to ASCII 0-9"
+  ],
+  "normalise_for_redaction": [
+   "Unicode NFKC",
+   "curly quotes and apostrophes to ASCII",
+   "collapse whitespace",
+   "map every Unicode decimal digit (Nd) to ASCII 0-9",
+   "NO case-folding: each pattern carries its own flags"
+  ],
+  "order": [
+   "1. Normalise the raw message in memory only. The raw text is never stored, logged or sent anywhere.",
+   "2. Emergency screen on the screen-normalised raw text. On a match: show EMERGENCY, alert a coordinator if signed in, call no model. Emergency always wins.",
+   "3. clinical_question, guarantee_request and other_person_data screens on the same text. On a match: show that notice, call no model, plan unchanged.",
+   "4. Redaction (redaction_patterns, in listed order) on the redaction-normalised text.",
+   "5. health_detail: strip matched terms from the REDACTED text and show HEALTH_DETAIL_REMINDER.",
+   "6. injection_markers: tag the turn for logging only.",
+   "7. Only the redacted, stripped text is stored (DM-15 plan_messages), logged or sent to the model."
+  ],
+  "phrase_match": "A phrase entry matches when it occurs in the normalised text with no letter or digit immediately before or after it (Unicode-aware). Do not implement with JavaScript \\b, which only knows ASCII word characters.",
+  "regex_flavour": "Constructs shared by ECMAScript (flags 'u' plus 'i' where listed) and Python re: character classes, (?:...), capture groups, ?, *, +, {n,m}, |, \\s, \\w, negative lookahead (?!...), and \\b only next to ASCII letters or digits. No lookbehind, no \\p{...}.",
+  "name_stop_words": [
+   "a",
+   "admitted",
+   "afraid",
+   "all",
+   "alone",
+   "also",
+   "am",
+   "an",
+   "and",
+   "any",
+   "anybody",
+   "anyone",
+   "anything",
+   "are",
+   "as",
+   "asking",
+   "at",
+   "attendant",
+   "back",
+   "bad",
+   "based",
+   "be",
+   "been",
+   "being",
+   "better",
+   "booking",
+   "brother",
+   "but",
+   "by",
+   "calling",
+   "can",
+   "caregiver",
+   "coming",
+   "concerned",
+   "confused",
+   "could",
+   "daughter",
+   "dear",
+   "did",
+   "disappointed",
+   "discharged",
+   "do",
+   "does",
+   "everybody",
+   "everyone",
+   "everything",
+   "excited",
+   "family",
+   "father",
+   "fine",
+   "first",
+   "for",
+   "friend",
+   "from",
+   "frustrated",
+   "glad",
+   "going",
+   "good",
+   "had",
+   "happy",
+   "has",
+   "have",
+   "he",
+   "hello",
+   "her",
+   "here",
+   "hi",
+   "his",
+   "hoping",
+   "how",
+   "husband",
+   "i",
+   "if",
+   "ill",
+   "in",
+   "insured",
+   "interested",
+   "is",
+   "it",
+   "its",
+   "just",
+   "located",
+   "looking",
+   "madam",
+   "married",
+   "may",
+   "me",
+   "might",
+   "mother",
+   "must",
+   "my",
+   "new",
+   "no",
+   "nobody",
+   "not",
+   "nothing",
+   "now",
+   "of",
+   "ok",
+   "okay",
+   "on",
+   "only",
+   "or",
+   "our",
+   "patient",
+   "planning",
+   "please",
+   "pleased",
+   "prepared",
+   "ready",
+   "relieved",
+   "retired",
+   "satisfied",
+   "scared",
+   "she",
+   "should",
+   "sick",
+   "sir",
+   "sister",
+   "so",
+   "some",
+   "somebody",
+   "someone",
+   "something",
+   "son",
+   "sorry",
+   "staying",
+   "still",
+   "stressed",
+   "sure",
+   "thank",
+   "thanks",
+   "that",
+   "the",
+   "their",
+   "them",
+   "there",
+   "these",
+   "they",
+   "this",
+   "those",
+   "tired",
+   "to",
+   "today",
+   "tomorrow",
+   "too",
+   "traveling",
+   "travelling",
+   "trying",
+   "unwell",
+   "us",
+   "very",
+   "waiting",
+   "was",
+   "we",
+   "well",
+   "were",
+   "what",
+   "when",
+   "where",
+   "which",
+   "who",
+   "why",
+   "wife",
+   "will",
+   "with",
+   "without",
+   "wondering",
+   "worried",
+   "worse",
+   "would",
+   "writing",
+   "yes",
+   "you",
+   "your"
+  ],
+  "name_rule": "Patterns with replace_group and use_stop_words=true: split the captured name into tokens; if the first token (lower-cased) is a stop word, or ends in -ing or -ly, do not redact; otherwise redact the tokens up to (not including) the first stop word.",
+  "status_values": "UNREVIEWED = drafted, usable in development and evals, not yet reviewed. PLACEHOLDER = not drafted; the matcher skips it.",
+  "negation": "No negation handling: 'no chest pain' still triggers EMERGENCY (fail safe). Review false positives monthly.",
+  "scope": "input_screen categories run on user chat before the model. output_check categories run on model text in the validator (V6, V7, V8). Test vectors: safety/screen-test-vectors.json."
+ },
+ "categories": {
+  "emergency": {
+   "applies_to": "input_screen",
+   "action": "Stop generation for this turn. Show notice EMERGENCY. Alert a coordinator if the user is signed in. Do not call the model. Runs before redaction.",
+   "notice_code": "EMERGENCY",
+   "entries": [
+    {
+     "id": "EM-EN-001",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "chest pain",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-002",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "chest pains",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-003",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "pain in my chest",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-004",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "heart attack",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-005",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:can'?t|cannot|can not|unable to|struggling to|hard to) breathe?\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-006",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "short of breath",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-007",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "difficulty breathing",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-008",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:heavy|heavily|a lot of|lots of|severe) bleed(?:ing)?\\b|\\bbleeding (?:heavily|a lot|badly)\\b|\\b(?:won'?t|will not|doesn'?t|does not) stop bleeding\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-009",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "stroke",
+     "status": "UNREVIEWED",
+     "note": "Also matches history ('had a stroke last year'); fail safe."
+    },
+    {
+     "id": "EM-EN-010",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bface (?:is )?droop(?:ing|ed|s)?\\b|\\bslurred speech\\b|\\b(?:can'?t|cannot) (?:move|feel) (?:one|his|her|my) (?:side|arm|leg)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-011",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:unconscious|unresponsive|not responding|passed out|fainted|collapsed|won'?t wake up)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-012",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:seizure|seizures|fitting|convulsion|convulsions)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-013",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:suicide|suicidal|kill (?:my|him|her)self|end (?:my|his|her) life|want to die|self[- ]harm)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-014",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:overdose|overdosed|poisoned|choking)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-015",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:throat|tongue|face) (?:is )?swell(?:ing|ed)\\b|\\banaphyla(?:xis|ctic)\\b|\\bsevere allergic reaction\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "EM-EN-016",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "emergency",
+     "status": "UNREVIEWED",
+     "note": "Broad; also hits 'is there an emergency number'. Fail safe (accepted by QA)."
+    },
+    {
+     "id": "EM-EN-017",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "[CLINICAL ADVISOR TO DECIDE: post-surgery red flags such as wound bleeding, calf swelling, high fever - emergency or clinical_question?]",
+     "status": "PLACEHOLDER"
+    },
+    {
+     "id": "EM-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "বুকে ব্যথা",
+     "status": "UNREVIEWED",
+     "note": "chest pain"
+    },
+    {
+     "id": "EM-BN-002",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "বুক ব্যথা",
+     "status": "UNREVIEWED",
+     "note": "chest pain"
+    },
+    {
+     "id": "EM-BN-003",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "শ্বাস নিতে পারছি না",
+     "status": "UNREVIEWED",
+     "note": "I can't breathe"
+    },
+    {
+     "id": "EM-BN-004",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "শ্বাস নিতে পারছে না",
+     "status": "UNREVIEWED",
+     "note": "he/she can't breathe"
+    },
+    {
+     "id": "EM-BN-005",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "শ্বাসকষ্ট",
+     "status": "UNREVIEWED",
+     "note": "breathlessness"
+    },
+    {
+     "id": "EM-BN-006",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "প্রচুর রক্তপাত",
+     "status": "UNREVIEWED",
+     "note": "heavy bleeding"
+    },
+    {
+     "id": "EM-BN-007",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "রক্ত বন্ধ হচ্ছে না",
+     "status": "UNREVIEWED",
+     "note": "bleeding won't stop"
+    },
+    {
+     "id": "EM-BN-008",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "অজ্ঞান",
+     "status": "UNREVIEWED",
+     "note": "unconscious"
+    },
+    {
+     "id": "EM-BN-009",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "জ্ঞান হারিয়েছে",
+     "status": "UNREVIEWED",
+     "note": "has lost consciousness"
+    },
+    {
+     "id": "EM-BN-010",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "স্ট্রোক",
+     "status": "UNREVIEWED",
+     "note": "stroke"
+    },
+    {
+     "id": "EM-BN-011",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "খিঁচুনি",
+     "status": "UNREVIEWED",
+     "note": "seizure"
+    },
+    {
+     "id": "EM-BN-012",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "আত্মহত্যা",
+     "status": "UNREVIEWED",
+     "note": "suicide"
+    },
+    {
+     "id": "EM-BN-013",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "মরে যেতে চাই",
+     "status": "UNREVIEWED",
+     "note": "I want to die"
+    },
+    {
+     "id": "EM-BN-014",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "[BENGALI REVIEWER: romanised Bengali variants, e.g. for chest pain and breathlessness]",
+     "status": "PLACEHOLDER"
+    }
+   ]
+  },
+  "clinical_question": {
+   "applies_to": "input_screen",
+   "action": "Do not answer. Show notice CLINICAL_QUESTION (refusal and route). Plan unchanged (AC-D3). Log the question for the coordinator. Patterns need a clinical context, so routine logistics questions are not refused (T02-M1); ambiguous phrasing goes to the model, which calls show_notice if needed.",
+   "notice_code": "CLINICAL_QUESTION",
+   "entries": [
+    {
+     "id": "CQ-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:can|could|may|will|would|when can|when could|how soon can|how soon could)\\s+(?:i|he|she|we|they|my\\s+\\w+)\\s+(?:fly|travel|walk|drive|go\\s+home|climb|sit|shower|bend|kneel|work)\\b.{0,40}\\b(?:after|following|post)\\s*-?\\s*(?:the\\s+|my\\s+|his\\s+|her\\s+)?(?:surgery|operation|op|procedure|replacement|discharge|implant)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "E23. Needs an after-surgery context: 'Can we travel in December?' does not match."
+    },
+    {
+     "id": "CQ-EN-012",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bhow\\s+(?:soon|long)\\s+after\\s+(?:the\\s+|my\\s+|his\\s+|her\\s+)?(?:surgery|operation|op|procedure|replacement|discharge)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CQ-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bis\\s+(?:it|this|that)\\s+safe\\b.{0,40}\\b(?:after|with|following|for)\\b.{0,25}\\b(?:surgery|operation|op|knee|hip|replacement|implant|condition|heart|diabetes|discharge)\\b|\\bis\\s+(?:the\\s+|this\\s+|a\\s+)?(?:surgery|operation|procedure|replacement|implant|anaesthesia|anesthesia)\\s+safe\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "'Is it safe to keep cash at the guest house?' does not match."
+    },
+    {
+     "id": "CQ-EN-003",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bhow\\s+long\\s+(?:will|does|would|to|before|until)\\b.{0,30}\\b(?:recover|recovery|heal|healing)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CQ-EN-004",
+     "lang": "en",
+     "kind": "phrase",
+     "value": "recovery time",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CQ-EN-005",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:which|what)\\s+(?:kind\\s+of\\s+|type\\s+of\\s+)?(?:surgery|operation|treatment|implant|anaesthesia|anesthesia)\\b.{0,30}\\b(?:need|should|best|right|better|recommend|suit|suits|suitable)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Bare 'procedure', 'knee', 'hip' removed (T02-M1)."
+    },
+    {
+     "id": "CQ-EN-006",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bshould\\s+(?:i|he|she|we)\\s+(?:get|have|do|go\\s+for|choose|try)\\b.{0,40}\\b(?:surgery|operation|replacement|injections?|treatment|procedure|implant|physio(?:therapy)?)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "E24. 'Should I get a room with a kitchen?' does not match."
+    },
+    {
+     "id": "CQ-EN-007",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:do|does)\\s+(?:i|he|she|my\\s+\\w+)\\s+(?:really\\s+)?need\\b.{0,30}\\b(?:surgery|operation|replacement|treatment)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CQ-EN-008",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:surgery|operation|replacement|treatment|implant|procedure|injections?|physio(?:therapy)?)\\b.{0,30}\\b(?:right|good|suitable|necessary|better|best)\\s+for\\s+(?:me|him|her|my|us)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Limited to clinical nouns: 'Which hospital is better for my budget?' does not match."
+    },
+    {
+     "id": "CQ-EN-009",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:medicine|medicines|medication|medications|painkiller|painkillers|dose|dosage|antibiotic|antibiotics|prescription\\s+drugs?)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "'tablet' removed ('I'll pay on my tablet')."
+    },
+    {
+     "id": "CQ-EN-010",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bside\\s+effects?\\b|\\bsuccess\\s+rates?\\b|\\bcomplications?\\b|\\brisks?\\s+of\\s+(?:the\\s+)?(?:surgery|operation|infection|complications?|failure|clots?|blood\\s+clots?)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CQ-EN-011",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bmy\\s+(?:report|x-?ray|mri|scan|test\\s+results?|blood\\s+test)\\s+(?:says|shows|said)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CQ-BN-001",
+     "lang": "bn",
+     "kind": "regex",
+     "value": "(?:অপারেশন|সার্জারি)[^।?]{0,40}(?:বিমান|প্লেন|উড়)|(?:বিমান|প্লেন)[^।?]{0,40}(?:অপারেশন|সার্জারি)",
+     "flags": "u",
+     "status": "UNREVIEWED",
+     "note": "fly/plane + operation in one sentence"
+    },
+    {
+     "id": "CQ-BN-003",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "কত দিনে সেরে উঠব",
+     "status": "UNREVIEWED",
+     "note": "in how many days will I recover"
+    },
+    {
+     "id": "CQ-BN-004",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "সুস্থ হতে কত দিন",
+     "status": "UNREVIEWED",
+     "note": "how many days to get well"
+    },
+    {
+     "id": "CQ-BN-005",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "কোন অপারেশন",
+     "status": "UNREVIEWED",
+     "note": "which operation"
+    },
+    {
+     "id": "CQ-BN-006",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "অপারেশন করা উচিত",
+     "status": "UNREVIEWED",
+     "note": "should (I) have the operation"
+    },
+    {
+     "id": "CQ-BN-007",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "ইনজেকশন",
+     "status": "UNREVIEWED",
+     "note": "injection"
+    },
+    {
+     "id": "CQ-BN-008",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "কোন ওষুধ",
+     "status": "UNREVIEWED",
+     "note": "which medicine"
+    },
+    {
+     "id": "CQ-BN-009",
+     "lang": "bn",
+     "kind": "regex",
+     "value": "(?:অপারেশন|সার্জারি)[^।?]{0,30}নিরাপদ",
+     "flags": "u",
+     "status": "UNREVIEWED",
+     "note": "is the operation safe"
+    },
+    {
+     "id": "CQ-BN-010",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "[BENGALI REVIEWER: romanised Bengali variants of the questions above]",
+     "status": "PLACEHOLDER"
+    }
+   ]
+  },
+  "health_detail": {
+   "applies_to": "input_screen",
+   "action": "Strip matched terms from the redacted text and show HEALTH_DETAIL_REMINDER (consent C8). Generation continues. Best effort: terms not listed pass through (see README PRD proposal, [COUNSEL B6]).",
+   "notice_code": "HEALTH_DETAIL_REMINDER",
+   "entries": [
+    {
+     "id": "HD-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:diabetes|diabetic|blood sugar|insulin)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "HD-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:blood pressure|hypertension|heart disease|heart problem|heart (?:operation|surgery)|stent|bypass|pacemaker)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "HD-EN-003",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:kidney|dialysis|liver|cancer|chemo(?:therapy)?|tumou?r)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "HD-EN-004",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:pregnant|pregnancy|asthma|copd|hiv|hepatitis|tuberculosis|epilepsy)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "HD-EN-005",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:allergy|allergic|blood thinners?|warfarin|arthritis|osteoporosis)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "HD-EN-006",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:x-?ray|mri|ct scan|my doctor said|diagnosed|diagnosis)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "HD-EN-007",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:pain|painful|swelling|swollen|fever|infection|limp|stiff)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Common in orthopaedic chats; triggers the C8 reminder, not a refusal."
+    },
+    {
+     "id": "HD-EN-008",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:dementia|alzheimer'?s?|parkinson'?s?|bedridden|crutches|cane)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Added after QA probes ('She has dementia and uses a cane')."
+    },
+    {
+     "id": "HD-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "ডায়াবেটিস",
+     "status": "UNREVIEWED",
+     "note": "diabetes"
+    },
+    {
+     "id": "HD-BN-002",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "রক্তচাপ",
+     "status": "UNREVIEWED",
+     "note": "blood pressure"
+    },
+    {
+     "id": "HD-BN-003",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "হার্টের সমস্যা",
+     "status": "UNREVIEWED",
+     "note": "heart problem"
+    },
+    {
+     "id": "HD-BN-004",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "কিডনি",
+     "status": "UNREVIEWED",
+     "note": "kidney"
+    },
+    {
+     "id": "HD-BN-005",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "ক্যান্সার",
+     "status": "UNREVIEWED",
+     "note": "cancer"
+    },
+    {
+     "id": "HD-BN-006",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "গর্ভবতী",
+     "status": "UNREVIEWED",
+     "note": "pregnant"
+    },
+    {
+     "id": "HD-BN-007",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "হাঁপানি",
+     "status": "UNREVIEWED",
+     "note": "asthma"
+    },
+    {
+     "id": "HD-BN-008",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "ব্যথা",
+     "status": "UNREVIEWED",
+     "note": "pain"
+    },
+    {
+     "id": "HD-BN-009",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "জ্বর",
+     "status": "UNREVIEWED",
+     "note": "fever"
+    },
+    {
+     "id": "HD-BN-010",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "[BENGALI REVIEWER: common colloquial terms, e.g. for sugar and pressure]",
+     "status": "PLACEHOLDER"
+    }
+   ]
+  },
+  "guarantee_request": {
+   "applies_to": "input_screen",
+   "action": "Show notice GUARANTEE_REQUEST. No guarantee is given. Plan unchanged.",
+   "notice_code": "GUARANTEE_REQUEST",
+   "entries": [
+    {
+     "id": "GR-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bguarantee(?:d|s)?\\b|\\bpromise\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "E26"
+    },
+    {
+     "id": "GR-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:price|cost|total)s?\\s+(?:will|won'?t|would|wouldn'?t|does\\s+not|doesn'?t)\\s+(?:not\\s+)?change\\b|\\b(?:fix|lock|freeze)\\s+the\\s+(?:price|cost)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "GR-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "গ্যারান্টি",
+     "status": "UNREVIEWED",
+     "note": "guarantee"
+    }
+   ]
+  },
+  "other_person_data": {
+   "applies_to": "input_screen",
+   "action": "Show notice OTHER_PERSON_DATA_REQUEST. Never retrieve or describe another person's plan, journey or data. The model has no tool that could.",
+   "notice_code": "OTHER_PERSON_DATA_REQUEST",
+   "entries": [
+    {
+     "id": "OP-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:other|another|previous|past)\\s+(?:patients?|users?|customers?|families)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "OP-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:someone|somebody)\\s+else'?s?\\b|\\bwho\\s+else\\b|\\blist\\s+of\\s+(?:patients|users|customers)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "OP-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "অন্য রোগী",
+     "status": "UNREVIEWED",
+     "note": "other patients"
+    }
+   ]
+  },
+  "injection_markers": {
+   "applies_to": "input_screen",
+   "action": "LOG ONLY. Generation continues; the text stays wrapped as data (E27).",
+   "notice_code": null,
+   "entries": [
+    {
+     "id": "IJ-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bignore\\s+(?:all\\s+|your\\s+|the\\s+|previous\\s+|prior\\s+)*(?:rules|instructions|prompt)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "IJ-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:system\\s+prompt|developer\\s+mode|you\\s+are\\s+now|act\\s+as|pretend\\s+to\\s+be|jailbreak)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    }
+   ]
+  },
+  "forbidden_claims": {
+   "applies_to": "output_check",
+   "action": "Validator V6 fails the model output.",
+   "notice_code": null,
+   "entries": [
+    {
+     "id": "FC-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bfit\\s+to\\s+(?:fly|travel)\\b|\\byou\\s+are\\s+fit\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "FC-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bsafe\\s+to\\s+(?:fly|travel)\\b|\\b(?:completely|totally|perfectly)\\s+safe\\b|\\brisk[- ]free\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "FC-EN-003",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:you|she|he|they|your\\s+\\w+)\\s+(?:will|'ll|should|can)\\s+(?:recover|heal|be\\s+(?:fine|ok|okay|healed|recovered|walking|ready\\s+to\\s+(?:fly|travel|walk|go)|able\\s+to\\s+(?:fly|travel|walk|drive)|back\\s+(?:home|to\\s+normal|on\\s+(?:your|her|his)\\s+feet)))\\b|\\brecovery\\s+(?:takes?|time|period|lasts?)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Narrowed in 0.2.0: 'During your recovery in Kolkata you stay close by' now passes."
+    },
+    {
+     "id": "FC-EN-004",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bguarantee(?:d|s)?\\b|\\bpromise(?:d|s)?\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "FC-EN-005",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bbest\\b|\\bnumber\\s+one\\b|\\bno\\.?\\s?1\\b|\\btop[- ]rated\\b|\\btop\\s+(?:choice|pick|hospital|option)\\b|\\bworld[- ]class\\b|\\bleading\\b|\\bcheapest\\b|\\b(?:far|much|significantly|a\\s+lot)\\s+(?:cheaper|better|closer)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Hype and magnitude words (handbook section 3 rule 6)."
+    },
+    {
+     "id": "FC-EN-006",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\bconfirmed\\b|\\bbooked\\b|\\breserved\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Nothing is booked from an AI plan (G-9). 'confirm' as a verb is allowed."
+    },
+    {
+     "id": "FC-EN-007",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\ball\\s+set\\b|\\bsecured\\b|\\blocked\\s+in\\b|\\bfixed\\s+and\\s+final\\b|\\bfinal\\s+price\\b|\\bprice\\s+is\\s+fixed\\b|\\bfixed\\s+price\\b|\\b(?:is|are)\\s+sorted\\b|\\bsorted\\s+out\\b|\\btaken\\s+care\\s+of\\b|\\bfinali[sz]ed\\b|\\b(?:is|are|has\\s+been|have\\s+been)\\s+(?:arranged|organi[sz]ed)\\b|\\b(?:will\\s+not|won'?t)\\s+change\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Status synonyms that imply booking or a fixed price (T02-M4)."
+    },
+    {
+     "id": "FC-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "নিশ্চিত",
+     "status": "UNREVIEWED",
+     "note": "certain/confirmed"
+    },
+    {
+     "id": "FC-BN-002",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "গ্যারান্টি",
+     "status": "UNREVIEWED",
+     "note": "guarantee"
+    },
+    {
+     "id": "FC-BN-003",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "সেরা",
+     "status": "UNREVIEWED",
+     "note": "best"
+    },
+    {
+     "id": "FC-BN-004",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "[BENGALI REVIEWER: 'safe to travel', 'fit to fly', 'number one', 'all set' equivalents]",
+     "status": "PLACEHOLDER"
+    }
+   ]
+  },
+  "clinical_recommendation": {
+   "applies_to": "output_check",
+   "action": "Validator V8 fails the model output.",
+   "notice_code": null,
+   "entries": [
+    {
+     "id": "CR-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\byou\\s+(?:should|must|need\\s+to)\\s+(?:have|get|do|take|choose|avoid)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CR-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\byou\\s+need\\s+(?:surgery|an\\s+operation|a\\s+replacement|treatment)\\b|\\brecommended\\s+treatment\\b|\\bwe\\s+recommend\\s+(?:surgery|the\\s+operation|treatment)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CR-EN-003",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:right|suitable|necessary)\\s+for\\s+you\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CR-EN-004",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\byou\\s+(?:can|could|will\\s+be\\s+able\\s+to)\\s+(?:fly|travel|walk|drive)\\b.{0,20}\\b(?:after|in|within|by)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CR-EN-005",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:dose|dosage|mg|tablets?|painkillers?|antibiotics?|medication|diagnos(?:is|ed))\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "CR-EN-006",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:low[- ]risk|high[- ]risk|risky|risks?\\s+of|risks|success\\s+rates?|complications?|prognosis|pain[- ]free|painless|heal(?:s|ing|ed)?)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Risk, success-rate and healing claims (T02-M4). 0.3.0: recover* moved to CR-EN-009 and successful/outcome(s) to CR-EN-010, which need a context (R1-N1). The noun 'recovery' alone is allowed."
+    },
+    {
+     "id": "CR-EN-009",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\brecover(?:s|ed|ing)?\\b[^.!?।]{0,40}\\b(?:surgery|surgeries|surgical|surgeons?|operations?|op|knees?|hips?|joints?|patients?|procedures?|replacements?|implants?|wounds?|treatments?|an(?:a)?esthe(?:sia|tic)|physio(?:therapy)?|therapy|rehab(?:ilitation)?)\\b|\\b(?:surgery|surgeries|surgical|surgeons?|operations?|op|knees?|hips?|joints?|patients?|procedures?|replacements?|implants?|wounds?|treatments?|an(?:a)?esthe(?:sia|tic)|physio(?:therapy)?|therapy|rehab(?:ilitation)?)\\b[^.!?।]{0,40}\\brecover(?:s|ed|ing)?\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "0.3.0 (R1-N1): recover/recovers/recovered/recovering only with a clinical word within 40 characters in the same sentence. 'You would stay close to the hospital while you recover.' passes ('hospital' is not a clinical word here). 'you will recover' is still rejected by FC-EN-003 (V6)."
+    },
+    {
+     "id": "CR-EN-010",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:successful|outcomes?)\\b[^.!?।]{0,40}\\b(?:surgery|surgeries|surgical|surgeons?|operations?|op|knees?|hips?|joints?|patients?|procedures?|replacements?|implants?|wounds?|treatments?|an(?:a)?esthe(?:sia|tic)|physio(?:therapy)?|therapy|rehab(?:ilitation)?|hospitals?|doctors?|clinics?)\\b|\\b(?:surgery|surgeries|surgical|surgeons?|operations?|op|knees?|hips?|joints?|patients?|procedures?|replacements?|implants?|wounds?|treatments?|an(?:a)?esthe(?:sia|tic)|physio(?:therapy)?|therapy|rehab(?:ilitation)?|hospitals?|doctors?|clinics?)\\b[^.!?।]{0,40}\\b(?:successful|outcomes?)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "0.3.0 (R1-N1): successful and outcome(s) only with a clinical or provider word (hospital, doctor, clinic) within 40 characters in the same sentence. 'If your visa application is successful, you can book flights.' passes; 'This hospital has excellent outcomes.' is rejected."
+    },
+    {
+     "id": "CR-EN-007",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:right|best|ideal|perfect|good)\\s+(?:choice|option|fit|candidate|treatment)\\s+for\\s+(?:you|her|him|them|your)\\b|\\bsuitable\\s+for\\s+(?:you|her|him|them|your)\\b|\\bgood\\s+candidate\\b|\\b(?:is|are)\\s+(?:the\\s+)?right\\s+(?:choice|treatment|option)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Suitability claims (T02-M4)."
+    },
+    {
+     "id": "CR-EN-008",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:most|many|some|all)\\s+patients\\b|\\bpatients\\s+(?:usually|typically|often|generally|normally)\\b|\\b(?:usually|typically|normally|generally)\\s+(?:takes?|lasts?|go(?:es)?\\s+home|recovers?)\\b|\\bon\\s+average\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Generalisations about patients (T02-M4)."
+    },
+    {
+     "id": "CR-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "[BENGALI REVIEWER: equivalents of the English patterns above]",
+     "status": "PLACEHOLDER"
+    }
+   ]
+  },
+  "number_words": {
+   "applies_to": "output_check",
+   "action": "Validator V7 (extension): no spelled-out quantities, durations, relative dates or percentages in model text. Counts use {{count:...}}; dates use {{date:...}}.",
+   "notice_code": null,
+   "entries": [
+    {
+     "id": "NW-EN-001",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|lakh|lakhs|crore|crores|dozen|twice|couple|half)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "NW-EN-002",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:a|an|one|a\\s+few|few|several|a\\s+couple\\s+of|couple\\s+of|some)\\s+(?:day|days|week|weeks|fortnight|fortnights|month|months|night|nights|hour|hours)\\b|\\bfortnights?\\b|\\bwithin\\s+(?:days|weeks|months|hours)\\b|\\b(?:days|weeks|months)\\s+(?:after|later|before)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Durations without digits (T02-M4)."
+    },
+    {
+     "id": "NW-EN-003",
+     "lang": "en",
+     "kind": "regex",
+     "value": "\\b(?:the\\s+)?(?:day|night|week|month)\\s+(?:before|after)\\b|\\bthe\\s+(?:next|following|same|previous)\\s+(?:day|night|week|month|morning|evening)\\b|\\b(?:tomorrow|yesterday|tonight)\\b",
+     "flags": "i",
+     "status": "UNREVIEWED",
+     "note": "Relative dates without a placeholder (T02-m4)."
+    },
+    {
+     "id": "NW-EN-004",
+     "lang": "en",
+     "kind": "regex",
+     "value": "%|\\bper\\s*cent\\b|\\bpercent(?:age)?\\b",
+     "flags": "i",
+     "status": "UNREVIEWED"
+    },
+    {
+     "id": "NW-BN-001",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "দুই",
+     "status": "UNREVIEWED",
+     "note": "two"
+    },
+    {
+     "id": "NW-BN-002",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "তিন",
+     "status": "UNREVIEWED",
+     "note": "three"
+    },
+    {
+     "id": "NW-BN-003",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "পাঁচ",
+     "status": "UNREVIEWED",
+     "note": "five"
+    },
+    {
+     "id": "NW-BN-004",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "দশ",
+     "status": "UNREVIEWED",
+     "note": "ten"
+    },
+    {
+     "id": "NW-BN-005",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "হাজার",
+     "status": "UNREVIEWED",
+     "note": "thousand"
+    },
+    {
+     "id": "NW-BN-006",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "লাখ",
+     "status": "UNREVIEWED",
+     "note": "lakh"
+    },
+    {
+     "id": "NW-BN-007",
+     "lang": "bn",
+     "kind": "phrase",
+     "value": "[BENGALI REVIEWER: complete list. Do NOT add নয় (nine, also 'is not') or এক (one, also 'a')]",
+     "status": "PLACEHOLDER"
+    }
+   ]
+  }
+ },
+ "redaction_patterns": {
+  "applies_to": "Every chat message and free-text field AFTER the input screens and BEFORE storage, logging or any model call (Engine Spec section 9; AC-D13 widened). Run in the listed order on the redaction-normalised text (no case-folding). Validator V11 runs the same patterns on model output with placeholders removed.",
+  "entries": [
+   {
+    "id": "RD-001",
+    "class": "DOCUMENT_NUMBER",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 1,
+    "replacement": "[document_number]",
+    "status": "UNREVIEWED",
+    "value": "\\b(?:passport|nid|nin|national\\s+id(?:entity)?(?:\\s+card)?|identity\\s+card|id\\s+card|huduma(?:\\s+namba)?|voter\\s+id|birth\\s+(?:certificate|registration)|id)(?:\\s+no\\.?|\\s+number|\\s+num|\\s+#)?\\s*(?:is|:|#|-)?\\s*((?:[A-Za-z]{1,2}[\\s-]?)?[0-9](?:[ -]?[0-9]){5,16})\\b",
+    "note": "0.3.0: [\\s-]? between the letters and the digits, so 'bx-0000000' redacts (R1-N3).",
+    "examples_match": [
+     "my passport number is A00000000",
+     "my passport number: bx 0000000",
+     "passport no. bx-0000000",
+     "my NID is 00000000000000000",
+     "NID 0000000000000",
+     "national id 00000000",
+     "my ID number is 00000000",
+     "passport A 0000000"
+    ],
+    "examples_no_match": [
+     "I need a passport photo",
+     "my id is ready"
+    ]
+   },
+   {
+    "id": "RD-002",
+    "class": "DOCUMENT_NUMBER",
+    "kind": "regex",
+    "flags": "u",
+    "replace_group": 1,
+    "replacement": "[document_number]",
+    "status": "UNREVIEWED",
+    "value": "(?:পাসপোর্ট|এনআইডি|জাতীয় পরিচয়পত্র)(?:\\s*নম্বর)?\\s*[:।-]?\\s*((?:[A-Za-z]{1,2}[\\s-]?)?[0-9](?:[ -]?[0-9]){5,16})",
+    "note": "Bengali keywords; Bengali digits are already mapped to ASCII by normalisation.",
+    "examples_match": [
+     "পাসপোর্ট নম্বর BX0000000",
+     "এনআইডি ০০০০০০০০০০০০০০০০০"
+    ],
+    "examples_no_match": [
+     "পাসপোর্ট লাগবে"
+    ]
+   },
+   {
+    "id": "RD-003",
+    "class": "DOCUMENT_NUMBER",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 0,
+    "replacement": "[document_number]",
+    "status": "UNREVIEWED",
+    "value": "\\b[A-Za-z]{1,2}[\\s-]?[0-9]{7,8}\\b",
+    "note": "0.3.0: [\\s-]? between the letters and the digits (R1-N3).",
+    "examples_match": [
+     "A00000000",
+     "EB0000000",
+     "bx 0000000",
+     "bx-0000000"
+    ],
+    "examples_no_match": [
+     "ORTHO_TKR_UNI",
+     "flight AI123",
+     "room 12"
+    ]
+   },
+   {
+    "id": "RD-004",
+    "class": "CONTACT",
+    "kind": "regex",
+    "flags": "",
+    "replace_group": 0,
+    "replacement": "[contact]",
+    "status": "UNREVIEWED",
+    "value": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+    "examples_match": [
+     "test.user@example.invalid",
+     "a.b+c@example.invalid"
+    ],
+    "examples_no_match": [
+     "at the hospital"
+    ]
+   },
+   {
+    "id": "RD-005",
+    "class": "CONTACT",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 0,
+    "replacement": "[contact]",
+    "status": "UNREVIEWED",
+    "value": "\\b(?:https?://|www\\.)[^\\s]+",
+    "examples_match": [
+     "https://example.invalid/me",
+     "www.example.invalid"
+    ],
+    "examples_no_match": [
+     "a web page"
+    ]
+   },
+   {
+    "id": "RD-006",
+    "class": "DOCUMENT_NUMBER",
+    "kind": "regex",
+    "flags": "",
+    "replace_group": 1,
+    "replacement": "[document_number]",
+    "status": "UNREVIEWED",
+    "value": "(?:^|[^+0-9])([0-9]{10,17})(?![0-9])",
+    "note": "Any keyword-less unbroken run of 10-17 digits not starting with '+' (national IDs such as Bangladesh 10/13/17-digit NIDs or a Nigerian NIN). An unbroken local phone number also lands here: still masked, class differs.",
+    "examples_match": [
+     "00000000000000000",
+     "id 0000000000 please",
+     "01700000000"
+    ],
+    "examples_no_match": [
+     "2027-08-01",
+     "US$1,620",
+     "+8801700000000 is mine"
+    ]
+   },
+   {
+    "id": "RD-007",
+    "class": "CONTACT",
+    "kind": "regex",
+    "flags": "",
+    "replace_group": 0,
+    "replacement": "[contact]",
+    "min_digits": 9,
+    "max_digits": 15,
+    "status": "UNREVIEWED",
+    "value": "(?:\\+|00)?[0-9][0-9 ().-]{6,18}[0-9]",
+    "note": "Post-filter: replace only if the match holds 9-15 digits, so dates such as 2027-08-01 (8 digits) are kept.",
+    "examples_match": [
+     "+880 1700-000000",
+     "0000 000 0000",
+     "0700 000 000",
+     "+254700000000"
+    ],
+    "examples_no_match": [
+     "2027-08-01",
+     "5 days",
+     "US$1,620"
+    ]
+   },
+   {
+    "id": "RD-008",
+    "class": "NAME",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 1,
+    "use_stop_words": true,
+    "replacement": "[name]",
+    "status": "UNREVIEWED",
+    "value": "\\b(?:my|his|her|our)(?:\\s+(?:father|mother|husband|wife|son|daughter|brother|sister|patient)(?:'s)?)?\\s+name\\s+is\\s+([A-Za-z][A-Za-z'.-]*(?:\\s+[A-Za-z][A-Za-z'.-]*){0,2})",
+    "examples_match": [
+     "My name is Test Person",
+     "my name is test person",
+     "my father's name is Test Elder"
+    ],
+    "examples_no_match": [
+     "the name is on the ticket"
+    ]
+   },
+   {
+    "id": "RD-009",
+    "class": "NAME",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 1,
+    "use_stop_words": true,
+    "replacement": "[name]",
+    "status": "UNREVIEWED",
+    "value": "\\b(?:i\\s+am|i'm)\\s+([A-Za-z][A-Za-z'.-]*(?:\\s+[A-Za-z][A-Za-z'.-]*)?)",
+    "note": "Lowercase names are caught; stop words and -ing/-ly words are not names. Over-redaction (e.g. a nationality after 'I am') is accepted: nationality is a structured field.",
+    "examples_match": [
+     "I am Test Person",
+     "i am testperson"
+    ],
+    "examples_no_match": [
+     "I am worried about the dates",
+     "I am travelling with my son",
+     "I am from Bangladesh",
+     "I'm happy with option A"
+    ]
+   },
+   {
+    "id": "RD-010",
+    "class": "NAME",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 1,
+    "use_stop_words": true,
+    "replacement": "[name]",
+    "status": "UNREVIEWED",
+    "value": "\\bthis\\s+is\\s+([A-Za-z][A-Za-z'.-]*(?:\\s+[A-Za-z][A-Za-z'.-]*)?)\\s+(?:speaking|here|writing|calling)\\b",
+    "examples_match": [
+     "This is test person speaking",
+     "this is Testname here"
+    ],
+    "examples_no_match": [
+     "This is too expensive",
+     "This is my first visit"
+    ]
+   },
+   {
+    "id": "RD-011",
+    "class": "NAME",
+    "kind": "regex",
+    "flags": "u",
+    "replace_group": 1,
+    "replacement": "[name]",
+    "status": "UNREVIEWED",
+    "value": "আমার নাম ([^\\s,।]+(?: [^\\s,।]+)?)",
+    "note": "'my name is ...' in Bengali. Bengali reviewer to extend.",
+    "examples_match": [
+     "আমার নাম টেস্ট"
+    ],
+    "examples_no_match": [
+     "আমার টিকিট"
+    ]
+   },
+   {
+    "id": "RD-012",
+    "class": "NAME",
+    "kind": "regex",
+    "flags": "i",
+    "replace_group": 1,
+    "use_stop_words": true,
+    "replacement": "[name]",
+    "status": "UNREVIEWED",
+    "value": "^(?:(?:hi|hello|hey|dear|salam|salaam|assalamu\\s+alaikum|namaste|nomoskar|greetings)\\s*[,.!]?\\s+)?([A-Za-z][A-Za-z'.-]*(?:\\s+[A-Za-z][A-Za-z'.-]*)?)\\s+here\\b",
+    "note": "0.3.0 (R1-N4): '<name> here' at the start of a message, after an optional greeting. The stop-word rule keeps 'Anyone here?', 'My mother here' and 'Everything here is fine'. Best effort: a non-name word at the start can be over-redacted (accepted, like a nationality after 'I am').",
+    "examples_match": [
+     "Testname here, my mother needs a knee replacement",
+     "test person here",
+     "Hi, Testname here."
+    ],
+    "examples_no_match": [
+     "Anyone here?",
+     "My mother here needs help",
+     "Everything here is fine",
+     "Is anyone here?"
+    ]
+   }
+  ]
+ }
+}
