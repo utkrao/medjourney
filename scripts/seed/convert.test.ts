@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { convertTable, convertTemplates, newContext, parseCell, serialiseSeed, specFor, TABLE_SPECS } from './convert.ts';
+import { convertTable, convertTemplates, isSourceReference, newContext, parseCell, serialiseSeed, specFor, TABLE_SPECS } from './convert.ts';
 import { findTemplates, readTemplates } from './seed.ts';
 import { repoRoot } from '../lib/repo.ts';
 
@@ -66,8 +66,8 @@ describe('money: major units to integer minor units, never rounded (ADR-007)', (
     assert.deepEqual(out?.errors, []);
     // B-11: the decision of record (P-01) leads the source, and its date is verified_at.
     assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['fee_minor'], r['source_ref'], r['verified_at']]), [
-      ['pkgfee_ESSENTIAL_A', 40000, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)', '2026-12-23'],
-      ['pkgfee_FREE', 0, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv', '2026-12-23'],
+      ['pkgfee_ESSENTIAL_A', 40000, 'ops/DECISIONS.md#P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)', '2026-12-23'],
+      ['pkgfee_FREE', 0, 'ops/DECISIONS.md#P-01; Sprint-0/planner-data-templates/package_prices.csv', '2026-12-23'],
     ]);
   });
 
@@ -75,8 +75,8 @@ describe('money: major units to integer minor units, never rounded (ADR-007)', (
     const out = run({ 'hubs.csv': `${HUBS}DEL,Delhi,Delhi,DEL,hi|en,PLANNED,\n` })['hubs.csv'];
     assert.deepEqual(out?.errors, []);
     assert.deepEqual(out?.file.rows.map((r) => [r['code'], r['source_ref'], r['verified_at']]), [
-      ['CCU', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
-      ['BOM', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['CCU', 'ops/DECISIONS.md#D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['BOM', 'ops/DECISIONS.md#D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
       ['DEL', 'Sprint-0/planner-data-templates/hubs.csv', null],
     ]);
   });
@@ -150,6 +150,15 @@ describe('no source, no row (templates README rule 1)', () => {
       assert.deepEqual(verified(good)?.errors, [], good);
     }
     assert.match(verified('quote.pdf; Priority A')?.errors.join() ?? '', /not a document, URL or email/, 'every joined source must have a source form');
+  });
+
+  test('review H-7 (T-035): a decision of record (ops/DECISIONS.md#<ID>) is a source, and a source may carry one note in brackets', () => {
+    for (const good of ['ops/DECISIONS.md#D2', 'ops/DECISIONS.md#P-01', 'ops/DECISIONS.md#F-12', 'quote.pdf ([E] arm A)', 'ops/DECISIONS.md#P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] Essential A + 300)']) {
+      assert.equal(isSourceReference(good), true, good);
+    }
+    for (const bad of ['ops/DECISIONS.md D2', 'ops/DECISIONS.md', 'ops/DECISIONS.md#', 'ops/DECISIONS.md#d2', 'notes/DECISIONS.md#D2', 'Priority A (see quote.pdf)', 'Priority A', '(quote.pdf)', 'quote.pdf (a) (b)']) {
+      assert.equal(isSourceReference(bad), false, bad);
+    }
   });
 
   test('review D-2: a hospital package or protocol with a verified_at needs a document as source_document; a VERIFY reference row may cite research text', () => {

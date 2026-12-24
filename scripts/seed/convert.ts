@@ -142,15 +142,20 @@ const SOURCE_FORMS: readonly RegExp[] = [
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/, // an email address
   new RegExp(`^\\S.*\\.(?:${DOCUMENT_EXTENSIONS.join('|')})$`, 'i'), // a file name (or relative path) with a document extension
   /^doc_[A-Za-z0-9_]+$/, // a documents record ID
+  /^ops\/DECISIONS\.md#[A-Z]+-?[0-9]+$/, // a recorded decision, e.g. ops/DECISIONS.md#D2 (review H-7: B-11's own records)
 ];
+
+/** One trailing note in brackets after a source, e.g. "package_prices.csv ([E] price-test arm A)" (review H-7). */
+const SOURCE_NOTE = /\s+\([^();|]*\)$/;
 
 /**
  * Review D-2 (T-027): a source must be a document, URL or email (templates README rule 1), not just any text such as
- * "Priority A". Several sources may be joined with ";" or "|"; each one must have a source form. Exported so the
- * WP-19 import builds on the same rule.
+ * "Priority A". Several sources may be joined with ";" or "|"; each one must have a source form, optionally followed by
+ * one note in brackets. Review H-7 (T-035): a decision of record cites ops/DECISIONS.md#<ID>. Exported so the WP-19
+ * import builds on the same rule.
  */
 export function isSourceReference(text: string): boolean {
-  const parts = text.split(/[;|]/).map((p) => p.trim());
+  const parts = text.split(/[;|]/).map((p) => p.trim().replace(SOURCE_NOTE, ''));
   return parts.length > 0 && parts.every((p) => p !== '' && SOURCE_FORMS.some((re) => re.test(p)));
 }
 
@@ -161,8 +166,8 @@ export function isSourceReference(text: string): boolean {
  * Mumbai) and P-01 (package fees and price-test arms), both 2026-12-23. A PLANNED hub cites only its template.
  */
 export const OWN_RECORD_PROVENANCE = Object.freeze({
-  hubs: Object.freeze({ decision: 'ops/DECISIONS.md D2', verified_at: '2026-12-23' }),
-  package_prices: Object.freeze({ decision: 'ops/DECISIONS.md P-01', verified_at: '2026-12-23' }),
+  hubs: Object.freeze({ decision: 'ops/DECISIONS.md#D2', verified_at: '2026-12-23' }),
+  package_prices: Object.freeze({ decision: 'ops/DECISIONS.md#P-01', verified_at: '2026-12-23' }),
 });
 
 export const TABLE_SPECS: readonly TableSpec[] = [

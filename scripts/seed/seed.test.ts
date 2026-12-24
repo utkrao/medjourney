@@ -12,7 +12,7 @@ import { sha256 } from '../lib/manifest.ts';
 import { repoRoot, walkFiles } from '../lib/repo.ts';
 import { compileRules, type Lexicon, scanJson } from '../lib/synthetic.ts';
 import { apply, emptySchema, parseSql } from '../../db/test-support/sql.ts';
-import { convertTemplates, SEED_FORMAT, type SeedFile, serialiseSeed, TABLE_SPECS } from './convert.ts';
+import { convertTemplates, isSourceReference, SEED_FORMAT, type SeedFile, serialiseSeed, TABLE_SPECS } from './convert.ts';
 import { findTemplates, main, readTemplates, SEED_DIR } from './seed.ts';
 
 const seedDir = join(repoRoot, SEED_DIR);
@@ -59,6 +59,16 @@ describe('fixtures/seed', () => {
     for (const row of load('package_prices.json').rows) if (row['active'] === true && (row['source_ref'] == null || row['verified_at'] == null)) missing.push(`fee ${String(row['id'])}`);
     assert.deepEqual(missing, []);
     assert.ok(load('hubs.json').rows.some((r) => r['status'] === 'ACTIVE'), 'the seed has active hubs to check');
+  });
+
+  test("review H-7 (T-035): the seed's own verified rows pass the D-2 source rule (ACTIVE hubs, active package fees, VERIFIED hospitals)", () => {
+    const rows = [
+      ...load('hubs.json').rows.filter((r) => r['status'] === 'ACTIVE').map((r) => [`hub ${String(r['code'])}`, r['source_ref']] as const),
+      ...load('package_prices.json').rows.filter((r) => r['active'] === true).map((r) => [`fee ${String(r['id'])}`, r['source_ref']] as const),
+      ...load('hospitals.json').rows.filter((r) => r['verification_status'] === 'VERIFIED').map((r) => [`hospital ${String(r['id'])}`, r['source_ref']] as const),
+    ];
+    assert.ok(rows.length >= 9, `${rows.length} rows checked (2 hubs and 7 fees at least)`);
+    assert.deepEqual(rows.filter(([, source]) => typeof source !== 'string' || !isSourceReference(source)).map(([what]) => what), []);
   });
 
   test('hospitals are placeholders only: hosp_<hub>_Snn and "Test Hospital Snn (synthetic)", no contacts (D-3: the seed has its own S scope)', () => {
