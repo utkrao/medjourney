@@ -241,32 +241,63 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     const used = await deps.rates.peek(dailyKey, DAY_MS, nowMs);
     if (used.count >= config.anon_plans_per_device_per_day) throw limited(used.retry_after_s);
     if (generations >= config.max_concurrent_generations) throw new ApiError('SERVICE_UNAVAILABLE', { retry_after_s: config.unavailable_retry_after_s });
-    // Counted only now: a 503 never uses up one of the patient's plans for the day.
-    const daily = await deps.rates.take(dailyKey, config.anon_plans_per_device_per_day, DAY_MS, nowMs);
-    if (!daily.allowed) throw limited(daily.retry_after_s);
+    // Review J-1: the slot is taken in the same synchronous step as the check, before any await, so simultaneous
+    // requests can't all pass the cap. Every exit that doesn't hand it to a run gives it back (finally below); a run
+    // gives it back when its pipeline settles. (A hung model call keeps it until WP-13's run budget and abort signal,
+    // a hard gate before the first live call: API §12.)
+    const slot = takeSlot();
+    try {
+      // Counted only now: a 503 never uses up one of the patient's plans for the day.
+      const daily = await deps.rates.take(dailyKey, config.anon_plans_per_device_per_day, DAY_MS, nowMs);
+      if (!daily.allowed) throw limited(daily.retry_after_s);
 
-    const at = isoAt(nowMs);
-    const ids = { plan: newId('pln'), itinerary: newId('iti'), trace: newId('trc'), run: newId('run') };
-    const claim = await deps.store.beginCompose({
-      session: { id: ids.plan, user_id: null, anon_device_hash: device, language: planRequest.language, inputs: planRequest, consent_c8_at: at, chat_turns: 0, price_variant: config.pipeline.price_variant, created_at: at, expires_at: isoAt(nowMs + config.anon_session_days * DAY_MS), claimed_at: null, last_activity_at: at },
-      itinerary: { id: ids.itinerary, plan_session_id: ids.plan, journey_id: null, origin: 'AI_PLANNER', current_version_n: null, created_at: at },
-      consent: { id: newId('cns'), subject_user_id: null, plan_session_id: ids.plan, type: 'C8', text_version_hash: sha256Text(config.c8_text_version), scope: {}, granted_at: at, withdrawn_at: null, recorded_at: at },
-      run: { id: ids.run, plan_session_id: ids.plan, kind: 'COMPOSE', state: 'RUNNING', started_at: at, ended_at: null, last_seq: 0, result: null },
-      idempotency: { scope_hash: device, route, key, request_hash: requestHash, response_status: 200, response_ref: null, run_id: ids.run, created_at: at, expires_at: isoAt(nowMs + KEY_TTL_MS) },
-    });
-    if (!claim.created) {
-      if (claim.existing.request_hash !== requestHash) throw new ApiError('IDEMPOTENCY_KEY_REUSED');
-      return reattach(claim.existing, ctx);
+      const at = isoAt(nowMs);
+      const ids = { plan: newId('pln'), itinerary: newId('iti'), trace: newId('trc'), run: newId('run') };
+      const claim = await deps.store.beginCompose({
+        session: { id: ids.plan, user_id: null, anon_device_hash: device, language: planRequest.language, inputs: planRequest, consent_c8_at: at, chat_turns: 0, price_variant: config.pipeline.price_variant, created_at: at, expires_at: isoAt(nowMs + config.anon_session_days * DAY_MS), claimed_at: null, last_activity_at: at },
+        itinerary: { id: ids.itinerary, plan_session_id: ids.plan, journey_id: null, origin: 'AI_PLANNER', current_version_n: null, created_at: at },
+        consent: { id: newId('cns'), subject_user_id: null, plan_session_id: ids.plan, type: 'C8', text_version_hash: sha256Text(config.c8_text_version), scope: {}, granted_at: at, withdrawn_at: null, recorded_at: at },
+        run: { id: ids.run, plan_session_id: ids.plan, kind: 'COMPOSE', state: 'RUNNING', started_at: at, ended_at: null, last_seq: 0, result: null },
+        idempotency: { scope_hash: device, route, key, request_hash: requestHash, response_status: 200, response_ref: null, run_id: ids.run, created_at: at, expires_at: isoAt(nowMs + KEY_TTL_MS) },
+      });
+      if (!claim.created) {
+        if (claim.existing.request_hash !== requestHash) throw new ApiError('IDEMPOTENCY_KEY_REUSED');
+        return await reattach(claim.existing, ctx);
+      }
+      const run = runs.start({ plan_id: ids.plan, run_id: ids.run, kind: 'COMPOSE' });
+      const stream = run.subscribe(0); // subscribed before the run emits anything
+      const work = composeRun({ run, request: planRequest, ids, startedMs: nowMs, requestId: ctx.requestId, slot }).catch((e: unknown) => {
+        alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: ids.plan, run_id: ids.run });
+        if (!run.ended()) run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
+      });
+      pending.add(work);
+      void work.finally(() => pending.delete(work));
+      return sseResponse(stream, { ...ctx, setCookie: knownToken === null ? deviceCookie(deviceToken, DEVICE_COOKIE_DAYS) : null }, ids.plan, ids.run);
+    } finally {
+      slot.releaseUnlessHanded();
     }
-    const run = runs.start({ plan_id: ids.plan, run_id: ids.run, kind: 'COMPOSE' });
-    const stream = run.subscribe(0); // subscribed before the run emits anything
-    const work = composeRun({ run, request: planRequest, ids, startedMs: nowMs, requestId: ctx.requestId }).catch((e: unknown) => {
-      alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: ids.plan, run_id: ids.run });
-      if (!run.ended()) run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
-    });
-    pending.add(work);
-    void work.finally(() => pending.delete(work));
-    return sseResponse(stream, { ...ctx, setCookie: knownToken === null ? deviceCookie(deviceToken, DEVICE_COOKIE_DAYS) : null }, ids.plan, ids.run);
+  }
+
+  /** One generation slot (§2.7 planner.max_concurrent_generations): taken at once; released once, by the request or by the run it is handed to. */
+  function takeSlot(): { handOver(): () => void; releaseUnlessHanded(): void } {
+    generations++;
+    let held = true;
+    let handed = false;
+    const release = () => {
+      if (held) {
+        held = false;
+        generations--;
+      }
+    };
+    return {
+      handOver() {
+        handed = true;
+        return release;
+      },
+      releaseUnlessHanded() {
+        if (!handed) release();
+      },
+    };
   }
 
   /**
@@ -275,7 +306,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
    * options and warnings; then `done`. A cancel (P16) ends the stream at once with `done` CANCELLED and stores no
    * version; the trace follows if a model call had started.
    */
-  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string }): Promise<void> {
+  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot> }): Promise<void> {
     const { run, ids } = p;
     const progress = createProgressTracker();
     let modelCalled = false;
@@ -294,12 +325,11 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       newId: (kind) => (kind === 'plan' ? ids.plan : kind === 'itinerary' ? ids.itinerary : kind === 'trace' ? ids.trace : newId('os')),
       control,
     };
-    generations++;
+    // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles.
+    const releaseSlot = p.slot.handOver();
     const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline)
       .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, error }))
-      .finally(() => {
-        generations--;
-      });
+      .finally(releaseSlot);
     const first = await Promise.race([settled, run.cancelled.then(() => 'cancel' as const)]);
 
     if (first === 'cancel' || (!first.ok && first.error instanceof PipelineCancelledError)) {

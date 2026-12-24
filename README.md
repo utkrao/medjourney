@@ -46,7 +46,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 ```
 app/
 ├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
-├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md
+├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md, planner-api.md (WP-16)
 ├─ contracts/v1.4/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
 ├─ contracts/api-v1.1.1/ frozen copy of Sprint-2/api (PlanEvent, PlanDiff, PlanView schemas, examples) + manifest (T-038)
 ├─ src/

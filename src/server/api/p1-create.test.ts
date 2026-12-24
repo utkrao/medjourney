@@ -355,6 +355,37 @@ describe('P1 documented errors (API §2.6, §4 P1)', () => {
   });
 });
 
+describe('review J-1: the generation cap holds under simultaneous requests', () => {
+  test('cap 1, three simultaneous P1s from three devices: one stream, two 503s; the slot is free again once the run settles', async () => {
+    const held = gate();
+    const h = apiHarness({ config: configWith({ max_concurrent_generations: 1 }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 2 }], llm: (inner) => ({ ...inner, compose: async (r) => { await held.wait; return inner.compose(r); } }) });
+    const responses = await Promise.all([h.create(), h.create(), h.create()]);
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 503, 503]);
+    held.open();
+    await checkedEvents(responses.find((r) => r.status === 200) as Response);
+    await h.api.idle();
+    const after = await h.create();
+    assert.equal(after.status, 200);
+    await checkedEvents(after);
+  });
+
+  test('a request that takes the slot and then stops (a 429 from the daily count) gives it back', async () => {
+    const held = gate();
+    const h = apiHarness({ config: configWith({ max_concurrent_generations: 3, anon_plans_per_device_per_day: 1 }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 3 }], llm: (inner) => ({ ...inner, compose: async (r) => { await held.wait; return inner.compose(r); } }) });
+    const first = await h.create(); // slot 1, held at the model call
+    // Two simultaneous requests from one device with no plan yet: both pass the peek and take a slot (2, 3);
+    // one counts the device's only plan, the other gets 429 and must give its slot back.
+    const device = { cookie: `mj_device=${'A'.repeat(43)}` };
+    const pair = await Promise.all([h.create(bodyE01(), device), h.create(bodyE01(), device)]);
+    assert.deepEqual(pair.map((r) => r.status).sort(), [200, 429]);
+    // Two runs hold slots now; a new device gets the third only if the 429 gave its slot back.
+    const other = await h.create();
+    assert.equal(other.status, 200);
+    held.open();
+    await Promise.all([checkedEvents(first), checkedEvents(pair.find((r) => r.status === 200) as Response), checkedEvents(other)]);
+  });
+});
+
 describe('P1 idempotency (API §2.5)', () => {
   test('the same key and body re-attach to the same run from seq 1; another body with that key is 422 IDEMPOTENCY_KEY_REUSED', async () => {
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });
