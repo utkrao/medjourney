@@ -36,6 +36,31 @@
 - Reviewed by: <CEO>, <date>
 ```
 
+## Proposed first set: awaiting the founder's go-ahead (Sprint 3, 24 Dec 2026)
+
+**Nothing below is installed.** The founder sees this list (via the main session) before any install (F-25, F-26). Versions, licences and install-script flags were read from `registry.npmjs.org` on 24 Dec 2026 with `npm view`, and the whole tree was resolved with `npm install --package-lock-only --ignore-scripts` in a scratch folder outside the repository (registry metadata only; no package code downloaded or run).
+
+| Package | Exact version | Licence | Used by | Why we need it | Install scripts |
+|---|---|---|---|---|---|
+| `typescript` | 6.0.3 | Apache-2.0 | WP-12 (dev) | `tsc --noEmit` strict over all of Phase A; nothing type-checks the code today. **Not 7.1.2 (latest):** `typescript-eslint` 8.77.0 supports TypeScript `>=4.8.4 <6.1.0` only, and 7.x ships per-platform native binaries | None |
+| `@types/node` | 26.6.12 | MIT | WP-12 (dev) | Types for the Node 26 built-ins the code uses | None |
+| `eslint` | 10.17.0 | MIT | WP-12 (dev) | Lint, including the `src/core` import boundary as a lint rule | None |
+| `@eslint/js` | 10.0.1 | MIT | WP-12 (dev) | ESLint's recommended rule set (flat config) | None |
+| `typescript-eslint` | 8.77.0 | MIT | WP-12 (dev) | TypeScript-aware lint rules | None |
+| `prettier` | 3.10.3 | MIT | WP-12 (dev) | One formatting style, so agent diffs stay small | None |
+| `ajv` | 8.20.0 | MIT | WP-12 (dev) | JSON Schema 2020-12 oracle in tests: must agree with the WP-02 checker on every example (ADR-013) | None |
+| `ajv-formats` | 3.0.1 | MIT | WP-12 (dev) | `date`, `date-time` and other formats for ajv | None |
+| `license-checker-rseidelsohn` | 5.0.1 | BSD-3-Clause | WP-12 (dev) | Licence report; the gate fails on GPL or AGPL | None |
+| `pg` | 8.23.1 | MIT | WP-14 (runtime) | Postgres driver (ADR-002, ADR-012). Pure JavaScript; the optional native binding `pg-native` is **not** installed | None |
+| `@types/pg` | 8.23.1 | MIT | WP-14 (dev) | Types for `pg` | None |
+| `@electric-sql/pglite` | 0.6.4 | Apache-2.0 | WP-14 (runtime, tests and local) | Real Postgres in WebAssembly, so the 49-table schema runs up and down in tests with no Docker or server (ADR-012) | None |
+
+**Whole tree (resolved, not installed):** 256 packages (15 of them runtime: `pg`, its 13 small helpers, `@electric-sql/pglite`). Licences: MIT 133, ISC 67, Apache-2.0 23, BlueOak-1.0.0 20, BSD-2-Clause 7, BSD-3-Clause 3, CC0-1.0 1, CC-BY-3.0 1, (MIT AND CC-BY-3.0) 1. **No GPL, AGPL or LGPL. No package in the tree declares an install script.** The CC-BY-3.0 items are data files (SPDX licence lists) used by the licence checker.
+
+**Left out on purpose:** `secretlint` (the WP-01 secret scan already blocks key-shaped strings; revisit at CI time); `@anthropic-ai/sdk` (WP-13, not approved); everything for the website (Next.js, React, Tailwind, Storybook, axe, Playwright): a separate batch for WP-15, together with the browser-download host question.
+
+**How installs will run once approved (WP-12):** `npm install --save-exact --ignore-scripts <pkg>@<version>`, one package per commit with its entry below; `package-lock.json` committed; `npm ci` afterwards; `npm audit` (no high or critical) and `npm audit signatures` after each install. The npm cache is set per command (`npm_config_cache="$TMPDIR/npm-cache"`), because the default cache under the home folder is not writable in the sandbox; no home-folder path goes into `.npmrc`.
+
 ## Entries
 
 None yet.
