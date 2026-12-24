@@ -6,7 +6,9 @@
 // - contracts/v1.4/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
 //   files README.md and spike-runbook.md (T-032a; review R-5: the README defines the
 //   validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
-// - evals/v1.3/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.3, T-032a; WP-09).
+// - evals/v1.3/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.3, T-032a; WP-09);
+// - contracts/api-v1.1/: Sprint-2/api/{schemas,examples} plus api-contract-v1.md (API contract
+//   v1.1, T-032b, with T-035's nits H-4 and H-6; T-038 freezes it for WP-16's contract tests).
 // A copy is never edited in place: a spec change goes to Sprint-1/planner/ first, with a
 // version bump, and is copied into a new <dir>/<version>/ folder. Every function takes the
 // spec last and defaults to the contracts copy, so WP-02 callers are unchanged.
@@ -34,7 +36,7 @@ export type CopySpec = {
   /** Files at the source root that are copied too (R-5). Nothing else belongs in the copy. */
   rootFiles: readonly string[];
   /** The manifest key that records the version. */
-  versionKey: 'contracts_version' | 'evalset_version';
+  versionKey: 'contracts_version' | 'evalset_version' | 'api_contract_version';
   version: string;
   note: string;
 };
@@ -63,6 +65,23 @@ export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
   note: 'Frozen copy of eval set v1.3. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
 });
 
+/**
+ * API contract v1.1 (T-032b; nits H-4 and H-6 applied in T-038): the PlanEvent, PlanDiff and PlanView schemas, their
+ * examples and the contract text. WP-16 checks every event and response against these schemas (API §9). From WP-16 on,
+ * a schema change bumps the schema file's version (C-32) and is copied into a new contracts/api-<version>/ folder.
+ */
+export const API_CONTRACT_VERSION = 'api-v1.1';
+export const API_SPEC: Readonly<CopySpec> = Object.freeze({
+  label: 'API contract manifest',
+  dir: `contracts/${API_CONTRACT_VERSION}`,
+  source: 'Sprint-2/api',
+  folders: Object.freeze(['schemas', 'examples']),
+  rootFiles: Object.freeze(['api-contract-v1.md']),
+  versionKey: 'api_contract_version',
+  version: API_CONTRACT_VERSION,
+  note: 'Frozen copy of API contract v1.1. Never edit these files here: change Sprint-2/api first (a schema change bumps its file version, C-32), then copy into a new contracts/api-<version>/ folder.',
+});
+
 /** OS clutter that is never part of a contract and never counts as drift. */
 const IGNORED_NAMES: ReadonlySet<string> = new Set(['.DS_Store', 'Thumbs.db']);
 
@@ -74,6 +93,8 @@ export type Manifest = {
   contracts_version?: string;
   /** Set on the eval-set copy (EVALS_SPEC.versionKey). */
   evalset_version?: string;
+  /** Set on the API contract copy (API_SPEC.versionKey). */
+  api_contract_version?: string;
   source: string;
   folders: string[];
   note: string;

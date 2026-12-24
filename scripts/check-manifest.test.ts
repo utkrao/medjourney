@@ -7,7 +7,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test, type TestContext } from 'node:test';
-import { check, copy, findSourceRoot, readContractFiles } from './check-manifest.ts';
+import { check, copy, findSourceRoot, main, readContractFiles, specFor } from './check-manifest.ts';
+import { API_SPEC, CONTRACTS_SPEC, EVALS_SPEC } from './lib/manifest.ts';
 
 const base = mkdtempSync(join(tmpdir(), 'mj-manifest-'));
 after(() => rmSync(base, { recursive: true, force: true }));
@@ -112,4 +113,23 @@ test('a missing or malformed manifest blocks', (t) => {
   writeFileSync(join(app, 'contracts/v1.4/MANIFEST.json'), '{"manifest_version":2}');
   assert.equal(check(app), 1);
   assert.ok(out.some((l) => l.includes('manifest_version must be 1')));
+});
+
+test('--api copies and checks the API contract (Sprint-2/api: schemas, examples, api-contract-v1.md) on its own manifest (T-038)', (t) => {
+  const out = capture(t);
+  const { root, app } = makeTree('api');
+  const api = join(root, 'Sprint-2', 'api');
+  for (const [rel, text] of Object.entries({ 'schemas/PlanEvent.v1.json': '{"$id":"PlanEvent.v1.json"}\n', 'examples/PlanEvent.E01.json': '[]\n', 'api-contract-v1.md': '# api\n', 'check.py': 'not frozen\n' })) {
+    mkdirSync(join(api, rel, '..'), { recursive: true });
+    writeFileSync(join(api, rel), text);
+  }
+  assert.deepEqual([specFor([]), specFor(['--evals']), specFor(['--api', '--copy']), specFor(['--api', '--evals'])], [CONTRACTS_SPEC, EVALS_SPEC, API_SPEC, null]);
+  assert.equal(main(['--api', '--copy'], app), 0);
+  assert.deepEqual([...readContractFiles(join(app, 'contracts/api-v1.1'), API_SPEC).keys()].sort(), ['api-contract-v1.md', 'examples/PlanEvent.E01.json', 'schemas/PlanEvent.v1.json']);
+  assert.equal(main(['--api'], app), 0);
+  assert.ok(out.some((l) => l.includes('API contract manifest: contracts/api-v1.1 matches MANIFEST.json and Sprint-2/api')), out.join('\n'));
+  writeFileSync(join(api, 'api-contract-v1.md'), '# api, edited\n');
+  assert.equal(main(['--api'], app), 1, 'a changed contract text is drift');
+  assert.equal(main(['--api', '--evals'], app), 2);
+  assert.equal(main(['--api', '--copy'], app), 1, 'a frozen copy is never refreshed');
 });

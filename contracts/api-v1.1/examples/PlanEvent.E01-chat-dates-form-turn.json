@@ -1,0 +1,100 @@
+[
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "message",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E01_chat_t2",
+  "run_kind": "CHAT",
+  "seq": 1,
+  "at": "2027-07-01T05:10:00Z",
+  "data": {
+   "message_id": "pmsg_E01_t2_user",
+   "turn_n": 2,
+   "role": "USER",
+   "text_source": "USER_REDACTED",
+   "text": "Can we go a month later?",
+   "redaction_counts": {},
+   "version": 1
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "tool_status",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E01_chat_t2",
+  "run_kind": "CHAT",
+  "seq": 2,
+  "at": "2027-07-01T05:10:03Z",
+  "data": {
+   "tool": "request_plan_change",
+   "state": "STARTED",
+   "option_id": null,
+   "slot": null
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "action_required",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E01_chat_t2",
+  "run_kind": "CHAT",
+  "seq": 3,
+  "at": "2027-07-01T05:10:03Z",
+  "data": {
+   "action": "OPEN_DATES_FORM",
+   "option_id": null
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "tool_status",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E01_chat_t2",
+  "run_kind": "CHAT",
+  "seq": 4,
+  "at": "2027-07-01T05:10:03Z",
+  "data": {
+   "tool": "request_plan_change",
+   "state": "FINISHED",
+   "option_id": null,
+   "slot": null
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "message",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E01_chat_t2",
+  "run_kind": "CHAT",
+  "seq": 5,
+  "at": "2027-07-01T05:10:05Z",
+  "data": {
+   "message_id": "pmsg_E01_t2_assistant",
+   "turn_n": 2,
+   "role": "ASSISTANT",
+   "text_source": "MODEL_VALIDATED",
+   "text": "I have opened the dates form for you. Pick your new dates there, and your plan will update with them.",
+   "redaction_counts": null,
+   "version": 1
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "done",
+  "plan_id": "pln_E01_example",
+  "run_id": "run_E01_chat_t2",
+  "run_kind": "CHAT",
+  "seq": 6,
+  "at": "2027-07-01T05:10:05Z",
+  "data": {
+   "result": "NO_CHANGE",
+   "version": 1,
+   "parent_version": null,
+   "outcome": null,
+   "option_count": null,
+   "review_state": null,
+   "no_change_reason": "FORM_REQUESTED",
+   "model_called": true
+  }
+ }
+]

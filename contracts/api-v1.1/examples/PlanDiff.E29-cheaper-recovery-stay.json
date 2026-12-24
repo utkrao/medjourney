@@ -1,0 +1,239 @@
+{
+ "schema_version": "PlanDiff.v1",
+ "plan_id": "pln_E01_example",
+ "from_version": 1,
+ "to_version": 2,
+ "created_at": "2027-07-01T04:52:40Z",
+ "created_by": "USER",
+ "rule_context": "USER_EDIT",
+ "cause": {
+  "action": "REGENERATE_ITEM",
+  "via": "CHAT",
+  "option_id": "opt_A",
+  "item_id": "it_A_stay_recovery",
+  "slot": "STAY_RECOVERY",
+  "change_type": "CHEAPER",
+  "constraints": [
+   "LOWER_COST"
+  ]
+ },
+ "undoable": true,
+ "changes": [
+  {
+   "option_id": "opt_A",
+   "item_id": null,
+   "milestone_id": null,
+   "field": "label_code",
+   "before": "BALANCED",
+   "after": "CUSTOM",
+   "before_text": "Balanced",
+   "after_text": "Changed by you",
+   "moved_by": null
+  },
+  {
+   "option_id": "opt_A",
+   "item_id": "it_A_stay_recovery",
+   "milestone_id": null,
+   "field": "provider_ref",
+   "before": "stay_ccu_T01",
+   "after": "stay_ccu_T02",
+   "before_text": "Test Stay T01 (synthetic)",
+   "after_text": "Test Stay T02 (synthetic)",
+   "moved_by": null
+  },
+  {
+   "option_id": "opt_A",
+   "item_id": "it_A_stay_recovery",
+   "milestone_id": null,
+   "field": "cost",
+   "before": {
+    "currency": "USD",
+    "low_minor": 49000,
+    "high_minor": 90000,
+    "raw_low_minor": 49500,
+    "raw_high_minor": 90000,
+    "confidence": "PARTNER_RATE_CARD",
+    "basis": "11-15 nights x 1 room x ROOM_DOUBLE_NIGHT US$45–60",
+    "fx_rate_id": null,
+    "margin_minor": null,
+    "source_ref": "doc_SYN_ratecard_stay_ccu_T01_2027",
+    "valid_until": "2027-12-31",
+    "inclusions": [],
+    "exclusions": []
+   },
+   "after": {
+    "currency": "USD",
+    "low_minor": 44000,
+    "high_minor": 83000,
+    "raw_low_minor": 44000,
+    "raw_high_minor": 82500,
+    "confidence": "PARTNER_RATE_CARD",
+    "basis": "11-15 nights x 1 room x ROOM_DOUBLE_NIGHT US$40–55",
+    "fx_rate_id": null,
+    "margin_minor": null,
+    "source_ref": "doc_SYN_ratecard_stay_ccu_T02_2027",
+    "valid_until": "2027-12-31",
+    "inclusions": [],
+    "exclusions": []
+   },
+   "before_text": "US$490–900",
+   "after_text": "US$440–830",
+   "moved_by": null
+  },
+  {
+   "option_id": "opt_A",
+   "item_id": "it_A_stay_recovery",
+   "milestone_id": null,
+   "field": "reason_codes",
+   "before": [
+    "NEAR_HOSPITAL",
+    "ACCESSIBLE"
+   ],
+   "after": [
+    "LOWEST_RANGE",
+    "ACCESSIBLE"
+   ],
+   "before_text": null,
+   "after_text": null,
+   "moved_by": null
+  },
+  {
+   "option_id": "opt_A",
+   "item_id": "it_A_contingency",
+   "milestone_id": null,
+   "field": "cost",
+   "before": {
+    "currency": "USD",
+    "low_minor": 11000,
+    "high_minor": 19000,
+    "raw_low_minor": 11100,
+    "raw_high_minor": 19000,
+    "confidence": "PLATFORM_ESTIMATE",
+    "basis": "10% x included lines except hospital and package fee (US$1,110-1,900)",
+    "fx_rate_id": null,
+    "margin_minor": null,
+    "source_ref": "config:contingency_pct",
+    "valid_until": null,
+    "inclusions": [],
+    "exclusions": []
+   },
+   "after": {
+    "currency": "USD",
+    "low_minor": 10000,
+    "high_minor": 19000,
+    "raw_low_minor": 10600,
+    "raw_high_minor": 18300,
+    "confidence": "PLATFORM_ESTIMATE",
+    "basis": "10% x included lines except hospital and package fee (US$1,060-1,830)",
+    "fx_rate_id": null,
+    "margin_minor": null,
+    "source_ref": "config:contingency_pct",
+    "valid_until": null,
+    "inclusions": [],
+    "exclusions": []
+   },
+   "before_text": "US$110–190",
+   "after_text": "US$100–190",
+   "moved_by": null
+  }
+ ],
+ "totals": [
+  {
+   "option_id": "opt_A",
+   "before": {
+    "currency": "USD",
+    "excl_hospital": {
+     "low_minor": 162000,
+     "high_minor": 249000
+    },
+    "incl_indicative_hospital": {
+     "low_minor": 542000,
+     "high_minor": 769000
+    },
+    "excluded_item_ids": [],
+    "pay_to_hospital_direct": {
+     "low_minor": 380000,
+     "high_minor": 520000
+    },
+    "confidence": "PARTNER_RATE_CARD",
+    "local_display": {
+     "currency": "BDT",
+     "fx_rate_id": "fx_USD_BDT_SYN",
+     "excl_hospital": {
+      "low_minor": 19440000,
+      "high_minor": 29880000
+     },
+     "incl_indicative_hospital": {
+      "low_minor": 65040000,
+      "high_minor": 92280000
+     },
+     "pay_to_hospital_direct": {
+      "low_minor": 45600000,
+      "high_minor": 62400000
+     }
+    },
+    "user_arranged": null,
+    "computed_at": "2027-07-01T04:30:21Z",
+    "engine_version": "cost-1.2.0"
+   },
+   "after": {
+    "currency": "USD",
+    "excl_hospital": {
+     "low_minor": 156000,
+     "high_minor": 242000
+    },
+    "incl_indicative_hospital": {
+     "low_minor": 536000,
+     "high_minor": 762000
+    },
+    "excluded_item_ids": [],
+    "pay_to_hospital_direct": {
+     "low_minor": 380000,
+     "high_minor": 520000
+    },
+    "confidence": "PARTNER_RATE_CARD",
+    "local_display": {
+     "currency": "BDT",
+     "fx_rate_id": "fx_USD_BDT_SYN",
+     "excl_hospital": {
+      "low_minor": 18720000,
+      "high_minor": 29040000
+     },
+     "incl_indicative_hospital": {
+      "low_minor": 64320000,
+      "high_minor": 91440000
+     },
+     "pay_to_hospital_direct": {
+      "low_minor": 45600000,
+      "high_minor": 62400000
+     }
+    },
+    "user_arranged": null,
+    "computed_at": "2027-07-01T04:52:40Z",
+    "engine_version": "cost-1.2.0"
+   },
+   "before_text": {
+    "excl_hospital": "US$1,620–2,490",
+    "incl_indicative_hospital": "US$5,420–7,690",
+    "pay_to_hospital_direct": "US$3,800–5,200",
+    "local_excl_hospital": "৳1,94,400–2,98,800",
+    "local_incl_indicative_hospital": "৳6,50,400–9,22,800",
+    "local_pay_to_hospital_direct": "৳4,56,000–6,24,000",
+    "user_arranged": null,
+    "local_user_arranged": null
+   },
+   "after_text": {
+    "excl_hospital": "US$1,560–2,420",
+    "incl_indicative_hospital": "US$5,360–7,620",
+    "pay_to_hospital_direct": "US$3,800–5,200",
+    "local_excl_hospital": "৳1,87,200–2,90,400",
+    "local_incl_indicative_hospital": "৳6,43,200–9,14,400",
+    "local_pay_to_hospital_direct": "৳4,56,000–6,24,000",
+    "user_arranged": null,
+    "local_user_arranged": null
+   }
+  }
+ ],
+ "warnings_added": [],
+ "warnings_removed": []
+}

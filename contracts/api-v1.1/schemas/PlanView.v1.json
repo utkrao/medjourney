@@ -1,0 +1,383 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "PlanView.v1.json",
+ "$comment": "api-v1.1 (T-032b, 24 Dec 2026) on planner contracts v1.4. Refs resolve by $id against Sprint-1/planner/schemas (contracts v1.4) plus Sprint-2/api/schemas. Keywords: only those already used in Sprint-1/planner/schemas (no oneOf, no not, no else). File names stay *.v1.json: nothing consumes them yet (WP-16 not built), as contracts deviation 32; from the first WP-16 commit on, every change bumps the file version. Contract: Sprint-2/api/api-contract-v1.md (v1.1 changelog at the top).",
+ "title": "PlanView.v1 - the JSON view of a plan (P2, P3 and the responses of P8, P9, P11, P14; T05-M2)",
+ "description": "What every JSON read of a plan returns: the session state, the version in the client projection (api-contract-v1.md section 2.9) and its diff. The projection is enforced here as on events and diffs (T05-M2): no hidden model explanation (C-20), the stored unresolved clarifying questions are not sent (the client shows rendered.clarifying_questions, which carry no [ ] { }), and explanation_shown must be false. Showing the explanation later needs a QA re-check (C-18) and new PlanView, PlanEvent and PlanDiff versions.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "plan_session",
+  "plan",
+  "diff_from_parent"
+ ],
+ "properties": {
+  "plan_session": {
+   "$ref": "#/$defs/plan_session"
+  },
+  "plan": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/client_plan"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "null only when no version exists yet (a P1 run cancelled before version 1)."
+  },
+  "diff_from_parent": {
+   "anyOf": [
+    {
+     "$ref": "PlanDiff.v1.json"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "The version's PlanDiff.v1, or null for version 1."
+  }
+ },
+ "$defs": {
+  "client_plan": {
+   "description": "RenderedPlan.v1 (contracts v1.4) in the client projection (section 2.9).",
+   "allOf": [
+    {
+     "$ref": "RenderedPlan.v1.json"
+    },
+    {
+     "properties": {
+      "generated_by": {
+       "properties": {
+        "explanation_shown": {
+         "const": false
+        }
+       }
+      },
+      "options": {
+       "items": {
+        "$ref": "PlanDiff.v1.json#/$defs/client_option"
+       }
+      },
+      "clarifying_questions": {
+       "maxItems": 0,
+       "description": "The stored, unresolved model questions never leave the server; rendered.clarifying_questions holds what the user sees."
+      },
+      "rendered": {
+       "properties": {
+        "options": {
+         "items": {
+          "properties": {
+           "explanation": {
+            "type": "null"
+           }
+          }
+         }
+        },
+        "clarifying_questions": {
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\[\\]{}]*$"
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "plan_session": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "plan_id",
+    "state",
+    "language",
+    "created_at",
+    "expires_at",
+    "current_version",
+    "read_only",
+    "read_only_reason",
+    "journey_id",
+    "active_run_id",
+    "undo",
+    "chat"
+   ],
+   "properties": {
+    "plan_id": {
+     "type": "string",
+     "pattern": "^pln_[A-Za-z0-9_]+$"
+    },
+    "state": {
+     "enum": [
+      "ANONYMOUS",
+      "CLAIMED"
+     ]
+    },
+    "language": {
+     "$ref": "Common.v1.json#/$defs/language"
+    },
+    "created_at": {
+     "$ref": "Common.v1.json#/$defs/date_time"
+    },
+    "expires_at": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date_time"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Anonymous: created_at + planner.anon.session_days. Claimed: null (message expiry follows the session, B-8)."
+    },
+    "current_version": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "read_only": {
+     "type": "boolean"
+    },
+    "read_only_reason": {
+     "anyOf": [
+      {
+       "enum": [
+        "JOURNEY_REQUESTED",
+        "NOT_EDITABLE_OUTCOME"
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "journey_id": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^jrn_[A-Za-z0-9_]+$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "active_run_id": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^run_[A-Za-z0-9_]+$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "undo": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "available",
+      "restores_version"
+     ],
+     "properties": {
+      "available": {
+       "type": "boolean"
+      },
+      "restores_version": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "available": {
+          "const": true
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "restores_version": {
+          "type": "integer"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "available": {
+          "const": false
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "restores_version": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "chat": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "enabled",
+      "disabled_reason",
+      "turns_today",
+      "turns_limit"
+     ],
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "disabled_reason": {
+       "anyOf": [
+        {
+         "enum": [
+          "C8_MISSING",
+          "READ_ONLY",
+          "LIMIT_REACHED"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "turns_today": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "turns_limit": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "enabled": {
+          "const": true
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "disabled_reason": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "enabled": {
+          "const": false
+         }
+        }
+       },
+       "then": {
+        "properties": {
+         "disabled_reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "state": {
+        "const": "ANONYMOUS"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "expires_at": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "state": {
+        "const": "CLAIMED"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "expires_at": {
+        "type": "null"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "read_only": {
+        "const": true
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "read_only_reason": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "read_only": {
+        "const": false
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "read_only_reason": {
+        "type": "null"
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

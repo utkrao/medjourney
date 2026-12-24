@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  API_SPEC,
   buildManifest,
   compareCopyToManifest,
   compareCopyToSource,
@@ -27,6 +28,15 @@ describe('manifest', () => {
     for (const ok of ['schemas/A.json', 'examples/invalid/B.json', 'rules/x.md', 'safety/l.json', 'prompts/p.txt', 'README.md', 'spike-runbook.md']) assert.equal(isContractPath(ok), true, ok);
     for (const no of ['MANIFEST.json', 'NOTES.md', 'evals/E01.json', 'schemas', 'schemas/.DS_Store', 'examples/Thumbs.db', '.gitkeep', 'docs/README.md']) assert.equal(isContractPath(no), false, no);
     assert.equal(isContractPath('README.md', EVALS_SPEC), false, 'the eval-set copy freezes no root file');
+  });
+
+  test('the API contract copy (T-038): schemas, examples and api-contract-v1.md only, with its own version key', () => {
+    for (const ok of ['schemas/PlanEvent.v1.json', 'examples/PlanView.E124-fallback-version.json', 'api-contract-v1.md']) assert.equal(isContractPath(ok, API_SPEC), true, ok);
+    for (const no of ['README.md', 'rules/x.md', 'MANIFEST.json', 'schemas/.DS_Store', 'check_t032b.py']) assert.equal(isContractPath(no, API_SPEC), false, no);
+    const m = buildManifest(files({ 'schemas/P.v1.json': '{}', 'api-contract-v1.md': '# api\n', 'notes.md': 'x' }), API_SPEC);
+    assert.deepEqual([m.api_contract_version, m.contracts_version, m.source, m.files.map((f) => f.path)], ['api-v1.1', undefined, 'Sprint-2/api', ['api-contract-v1.md', 'schemas/P.v1.json']]);
+    assert.deepEqual(parseManifest(serialiseManifest(m), API_SPEC), m);
+    assert.throws(() => parseManifest(serialiseManifest(m)), /contracts_version is undefined/, 'a contracts check refuses the API manifest');
   });
 
   test('buildManifest lists contract files sorted, with sizes and hashes', () => {
