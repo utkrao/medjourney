@@ -32,7 +32,7 @@ import { composeTraceRow } from './traces.ts';
 import type { PlanEvent } from './types.ts';
 import { planSessionView, planView, versionListItem } from './views.ts';
 import type { HandlerContext } from './context.ts';
-import { lockItem } from './edits.ts';
+import { editItem, lockItem } from './edits.ts';
 import { regenerateItem } from './regenerate.ts';
 import { chatHistoryList, chatTurn } from './chat.ts';
 
@@ -84,6 +84,7 @@ type Route =
   | { id: 'P5'; plan: string }
   | { id: 'P6'; plan: string }
   | { id: 'P7'; plan: string; item: string }
+  | { id: 'P9'; plan: string }
   | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
   | { id: 'P16'; plan: string; run: string };
@@ -96,6 +97,7 @@ function match(method: string, path: string): Route | null {
   if (plan === undefined || plan === '') return null;
   if (parts.length === 1) return method === 'GET' ? { id: 'P2', plan } : null;
   if (parts.length === 2 && a === 'versions') return method === 'GET' ? { id: 'P4', plan } : null;
+  if (parts.length === 2 && a === 'edits') return method === 'POST' ? { id: 'P9', plan } : null;
   if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'regenerate') return method === 'POST' ? { id: 'P7', plan, item: b } : null;
@@ -593,6 +595,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await regenerateItem(hc, request, url, route, device, ctx);
           case 'P8':
             return await lockItem(hc, request, url, route, device, ctx);
+          case 'P9':
+            return await editItem(hc, request, url, route, device, ctx);
           case 'P15':
             return await resume(request, route, device, ctx);
           case 'P16':

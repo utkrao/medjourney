@@ -122,3 +122,22 @@ function multisetMinus<T>(a: readonly T[], b: readonly T[]): T[] {
   }
   return out;
 }
+
+/**
+ * Carries what a re-render from option sets can't know from its parent: locks (P8) and earlier user edits (`edited_by`
+ * USER), item by item, then the markers of this change. Without it a regenerate or an edit would unlock items.
+ */
+export function carryUserMarks(parent: RenderedPlan, child: RenderedPlan, marks: ReadonlyMap<string, Item['edited_by']>): void {
+  for (const o of child.options) {
+    const before = parent.options.find((x) => x.option_id === o.option_id);
+    for (const it of o.items) {
+      const b = before?.items.find((x) => x.item_id === it.item_id);
+      if (b !== undefined) {
+        it.locked = b.locked;
+        if (b.edited_by === 'USER') it.edited_by = 'USER';
+      }
+      const m = marks.get(it.item_id);
+      if (m !== undefined) it.edited_by = m;
+    }
+  }
+}

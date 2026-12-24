@@ -11,8 +11,10 @@
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import type { HandlerContext } from './context.ts';
 import { ApiError, canonicalJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, unknownFields, type FieldError, type ResponseContext } from './http.ts';
-import type { IdempotencyRecord, VersionRecord } from './store.ts';
-import { planDiff } from './diff.ts';
+import type { IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
+import { carryUserMarks, planDiff, type MovedBy } from './diff.ts';
+import type { WorkingSet } from '../planner/pipeline.ts';
+import { addItem, costAndRules, moveItemDate, picksOf, removeItem, type EditRefusal } from '../planner/user-edit.ts';
 import { NOT_EDITABLE, planSessionView, planView } from './views.ts';
 
 const ITEM_ID = /^it_[A-Z]_[a-z0-9_]+$/;
@@ -115,4 +117,155 @@ export async function lockItem(hc: HandlerContext, request: Request, url: URL, r
     throw new ApiError('VERSION_CONFLICT', commit.current_version === null ? {} : { current_version: commit.current_version });
   }
   return jsonResponse(200, response, ctx);
+}
+
+// ---------------------------------------------------------------------------------------------------------- P9
+//
+//   POST /api/v1/plans/{plan_id}/edits   {"base_version", "edit": {kind, item_id, ...}}  →  PlanView (new version)
+//
+// API v1.2 §4 P9: MOVE_ITEM_DATE, REMOVE_ITEM and ADD_ITEM on the version's working set, through the one user-edit
+// engine the eval harness also runs (src/server/planner/user-edit.ts), so P9 and evals/lib/edit.ts can't drift.
+// The API's own checks come first (§4 P9: movable keys, IN_THE_PAST); the engine's refusals map to §2.6; a rule BLOCK
+// in USER_EDIT on any option refuses every kind (409 EDIT_BLOCKED, X-5); locks and earlier user edits are carried
+// over; the diff comes from the one diff engine.
+
+const MOVABLE_KEYS: readonly string[] = ['flight_out', 'ground_travel_out', 'stay_pre', 'stay_recovery', 'transfer', 'interpreter'];
+const NOT_MOVABLE: Readonly<Record<string, string>> = {
+  hospital_consult: 'HOSPITAL_DECIDES',
+  hospital_treatment: 'HOSPITAL_DECIDES',
+  followup: 'HOSPITAL_DECIDES',
+  flight_return: 'SET_BY_CLEARANCE',
+  ground_travel_return: 'SET_BY_CLEARANCE',
+  visa: 'SET_BY_RULES',
+  care_physio: 'CARE_FROM_DISCHARGE_PLAN',
+  care_nursing: 'CARE_FROM_DISCHARGE_PLAN',
+  package_fee: 'NO_DATES',
+  contingency: 'NO_DATES',
+  equipment: 'NO_DATES',
+  stay_attendant_inpatient: 'HOSPITAL_DECIDES',
+};
+
+type Edit = { kind: 'MOVE_ITEM_DATE' | 'REMOVE_ITEM' | 'ADD_ITEM'; item_id: string; date_field?: 'start' | 'end'; new_date?: string; offset_days?: number; candidate_id?: string | null };
+
+/** The closed `edit` member (API §4 P9): paths and reasons only. */
+function checkEdit(edit: unknown, fields: FieldError[]): Edit | null {
+  if (edit === undefined) {
+    fields.push({ path: '/edit', reason: 'REQUIRED' });
+    return null;
+  }
+  if (edit === null || typeof edit !== 'object' || Array.isArray(edit)) {
+    fields.push({ path: '/edit', reason: 'TYPE' });
+    return null;
+  }
+  const e = edit as Record<string, unknown>;
+  const kind = e['kind'];
+  const allowed = kind === 'MOVE_ITEM_DATE' ? ['kind', 'item_id', 'date_field', 'new_date', 'offset_days'] : kind === 'ADD_ITEM' ? ['kind', 'item_id', 'candidate_id'] : ['kind', 'item_id'];
+  fields.push(...unknownFields(e, allowed, '/edit'));
+  if (kind !== 'MOVE_ITEM_DATE' && kind !== 'REMOVE_ITEM' && kind !== 'ADD_ITEM') fields.push({ path: '/edit/kind', reason: kind === undefined ? 'REQUIRED' : 'ENUM' });
+  if (typeof e['item_id'] !== 'string') fields.push({ path: '/edit/item_id', reason: e['item_id'] === undefined ? 'REQUIRED' : 'TYPE' });
+  else if (!ITEM_ID.test(e['item_id'])) fields.push({ path: '/edit/item_id', reason: 'PATTERN' });
+  if (kind === 'MOVE_ITEM_DATE') {
+    if (e['date_field'] !== 'start' && e['date_field'] !== 'end') fields.push({ path: '/edit/date_field', reason: e['date_field'] === undefined ? 'REQUIRED' : 'ENUM' });
+    const hasDate = e['new_date'] !== undefined;
+    const hasOffset = e['offset_days'] !== undefined;
+    if (hasDate === hasOffset) fields.push({ path: '/edit', reason: 'CONSTRAINT' }); // exactly one of new_date or offset_days
+    if (hasDate && (typeof e['new_date'] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e['new_date']) || Number.isNaN(Date.parse(`${e['new_date']}T00:00:00Z`)))) fields.push({ path: '/edit/new_date', reason: 'FORMAT' });
+    if (hasOffset && (typeof e['offset_days'] !== 'number' || !Number.isSafeInteger(e['offset_days']))) fields.push({ path: '/edit/offset_days', reason: 'TYPE' });
+    else if (hasOffset && ((e['offset_days'] as number) < -60 || (e['offset_days'] as number) > 60)) fields.push({ path: '/edit/offset_days', reason: 'RANGE' });
+  }
+  if (kind === 'ADD_ITEM' && e['candidate_id'] !== undefined && e['candidate_id'] !== null && (typeof e['candidate_id'] !== 'string' || !/^[a-z]+_[A-Za-z0-9_]+$/.test(e['candidate_id']))) fields.push({ path: '/edit/candidate_id', reason: 'PATTERN' });
+  return e as Edit;
+}
+
+/** The latest version the AI composed (the compose run ADD_ITEM puts items back from; contracts §7.4). */
+async function originVersion(hc: HandlerContext, itineraryId: string, from: number): Promise<VersionRecord | null> {
+  for (let n = from; n >= 1; n--) {
+    const v = await hc.deps.store.getVersion(itineraryId, n);
+    if (v !== null && v.created_by === 'AI' && v.working_set != null) return v;
+  }
+  return null;
+}
+
+/** P9. */
+export async function editItem(hc: HandlerContext, request: Request, url: URL, route: { plan: string }, device: string | null, ctx: ResponseContext): Promise<Response> {
+  const key = hc.writeChecks(request);
+  const body = parseObject(await readBody(request));
+  const fields: FieldError[] = unknownFields(body, ['base_version', 'edit']);
+  const base = versionField(body, 'base_version', fields);
+  const edit = checkEdit(body['edit'], fields);
+  if (fields.length > 0 || edit === null) throw new ApiError('VALIDATION_FAILED', { fields });
+  const session = await hc.ownedSession(route.plan, device);
+  const scope = device as string;
+  const keyRoute = `POST ${url.pathname}`;
+  const requestHash = sha256Text(canonicalJson(body));
+  const existing = await hc.deps.store.getIdempotencyKey(scope, keyRoute, key, hc.nowIso());
+  if (existing !== null) return replayJson(existing, requestHash, ctx);
+
+  const { itinerary, current, sessionView } = await editableCurrent(hc, { session, base, device: scope });
+  const ws = current.working_set;
+  if (ws == null || itinerary === null) throw new ApiError('PLAN_READ_ONLY', { reason: 'NOT_EDITABLE_OUTCOME' });
+  const letter = edit.item_id.slice(3, 4);
+  const optionId = `opt_${letter}`;
+  const optionIndex = current.plan.options.findIndex((o) => o.option_id === optionId);
+  const item = current.plan.options[optionIndex]?.items.find((it) => it.item_id === edit.item_id);
+  const clock = hc.nowIso();
+  const common = { plan: current.plan, os: ws.optionSets, comp: ws.composition, cs: ws.candidateSet, request: session.inputs, config: hc.config.pipeline, clock };
+
+  let result: ReturnType<typeof moveItemDate>;
+  if (edit.kind === 'ADD_ITEM') {
+    if (optionIndex < 0) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'NOT_IN_OPTION' });
+    const origin = await originVersion(hc, itinerary.id, current.n);
+    const originItem = origin?.working_set?.optionSets.option_sets.find((o) => o.option_set_id === optionId)?.items.find((it) => it.item_id === edit.item_id);
+    if (origin === null || originItem === undefined) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'NOT_IN_OPTION' });
+    result = addItem({ ...common, step: { kind: 'action', action: 'ADD_ITEM', option: optionId, item_key: originItem.item_key, item_id: edit.item_id, ...(edit.candidate_id == null ? {} : { candidate_id: edit.candidate_id }) }, origin: { os: (origin.working_set as WorkingSet).optionSets, plan: origin.plan } });
+  } else {
+    if (item === undefined) throw new ApiError('ITEM_NOT_FOUND');
+    if (edit.kind === 'MOVE_ITEM_DATE') {
+      if (item.locked) throw new ApiError('ITEM_LOCKED');
+      if (!MOVABLE_KEYS.includes(item.item_key)) throw new ApiError('EDIT_NOT_ALLOWED', { reason: NOT_MOVABLE[item.item_key] ?? 'FIELD_NOT_CHANGEABLE' });
+      result = moveItemDate({ ...common, step: { kind: 'action', action: 'MOVE_ITEM_DATE', option: optionId, item_key: item.item_key as never, item_id: edit.item_id, date_field: edit.date_field, ...(edit.new_date !== undefined ? { new_date: edit.new_date } : { offset_days: edit.offset_days }) } as Parameters<typeof moveItemDate>[0]['step'] });
+    } else {
+      result = removeItem({ ...common, step: { kind: 'action', action: 'REMOVE_ITEM', option: optionId, item_key: item.item_key, item_id: edit.item_id } });
+    }
+  }
+  if (result.refusal !== null) throw refusalOf(result.refusal);
+  // X-5: a rule BLOCK in USER_EDIT on any option refuses every kind (the engine checks it for REMOVE and ADD only).
+  const check = costAndRules({ os: result.optionSets, cs: ws.candidateSet, request: session.inputs, picks: picksOf(result.optionSets, result.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
+  if (check.runs.some((r) => r.blocked.length > 0)) throw new ApiError('EDIT_BLOCKED');
+  const plan = result.plan;
+  // §4 P9: no resulting date before today (the clock's date in the plan's time zone is the hub's; ISO dates compare as strings).
+  const today = clock.slice(0, 10);
+  if (edit.kind === 'MOVE_ITEM_DATE' && plan.options[optionIndex]?.items.some((it) => result.moved_item_ids.includes(it.item_id) && it.dates.start !== null && it.dates.start < today)) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'IN_THE_PAST' });
+  carryUserMarks(current.plan, plan, new Map(result.moved_item_ids.map((id) => [id, 'USER' as const])));
+  Object.assign(plan, { ai_trace_id: null, validation: { passed: true, attempts: 0, checks_run: [], failures: [] } });
+  const moved = new Map<string, MovedBy>(result.moved_item_ids.map((id) => [id, id === edit.item_id ? 'DIRECT' : 'ANCHOR']));
+  const cause =
+    edit.kind === 'MOVE_ITEM_DATE'
+      ? { action: 'MOVE_ITEM_DATE', via: 'UI', option_id: optionId, item_id: edit.item_id, date_field: edit.date_field, new_date: edit.new_date ?? null, offset_days: edit.offset_days ?? null }
+      : edit.kind === 'REMOVE_ITEM'
+        ? { action: 'REMOVE_ITEM', via: 'UI', option_id: optionId, item_id: edit.item_id }
+        : { action: 'ADD_ITEM', via: 'UI', option_id: optionId, item_id: edit.item_id, candidate_id: edit.candidate_id ?? null };
+  const diff = planDiff({ parent: current.plan, child: plan, cause, created_at: clock, undoable: true, moved });
+  const version: VersionRecord = { id: hc.newId('ver'), itinerary_id: itinerary.id, n: current.n + 1, parent_n: current.n, created_by: 'USER', diff, ai_trace_id: null, review_state: plan.review_state, plan, working_set: { candidateSet: ws.candidateSet, optionSets: result.optionSets, composition: result.composition, costs: result.costs ?? ws.costs }, created_at: clock };
+  return commitAndView(hc, { session, version, sessionView, scope, keyRoute, key, requestHash, ctx });
+}
+
+/** The engine's refusals as §2.6 errors (API §4 P9). */
+function refusalOf(r: EditRefusal): ApiError {
+  if (r === 'ITEM_NOT_IN_VERSION') return new ApiError('ITEM_NOT_FOUND');
+  if (r === 'ITEM_LOCKED') return new ApiError('ITEM_LOCKED');
+  if (r === 'EDIT_BLOCKED') return new ApiError('EDIT_BLOCKED');
+  return new ApiError('EDIT_NOT_ALLOWED', { reason: r });
+}
+
+/** A user version and its JSON key in one transaction; the response is the new PlanView (§3). */
+export async function commitAndView(hc: HandlerContext, p: { session: PlanSessionRecord; version: VersionRecord; sessionView: { chat: { turns_today: number } }; scope: string; keyRoute: string; key: string; requestHash: string; ctx: ResponseContext }): Promise<Response> {
+  const nowMs = hc.deps.now();
+  const response = planView(planSessionView({ session: p.session, current: p.version, activeRunId: null, chatTurnsToday: p.sessionView.chat.turns_today, chatTurnsLimit: hc.config.chat_turns_per_plan_per_day }), p.version) as unknown as Record<string, unknown>;
+  const commit = await hc.deps.store.commitVersion({ version: p.version, idempotency: { scope_hash: p.scope, route: p.keyRoute, key: p.key, request_hash: p.requestHash, response_status: 200, response_ref: response, run_id: null, created_at: isoAt(nowMs), expires_at: isoAt(nowMs + KEY_TTL_MS) } });
+  if (!commit.created) {
+    if ('existing' in commit) return replayJson(commit.existing, p.requestHash, p.ctx);
+    throw new ApiError('VERSION_CONFLICT', commit.current_version === null ? {} : { current_version: commit.current_version });
+  }
+  return jsonResponse(200, response, p.ctx);
 }

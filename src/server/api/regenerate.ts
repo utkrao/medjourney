@@ -29,7 +29,7 @@ import { LlmTransportError, type LlmResult } from '../../llm/types.ts';
 import type { WorkingSet } from '../planner/pipeline.ts';
 import { costAndRules, picksOf, relabelAfterUserChange, renderUserVersion } from '../planner/user-edit.ts';
 import type { HandlerContext } from './context.ts';
-import { planDiff } from './diff.ts';
+import { carryUserMarks, planDiff } from './diff.ts';
 import { editableChecks, versionField } from './edits.ts';
 import { optionData, planNoticeData, turnNoticeData, warningData } from './events.ts';
 import { ApiError, canonicalJson, isoAt, parseObject, readBody, sha256Text, unknownFields, type FieldError, type ResponseContext } from './http.ts';
@@ -46,25 +46,6 @@ export const REGENERABLE_SLOTS: readonly Slot[] = Object.freeze(['STAY_PRE', 'ST
 const CHANGE_TYPES: readonly RegenerateChangeType[] = ['CHEAPER', 'DIFFERENT_PROVIDER', 'ACCESSIBILITY'];
 
 type Item = RenderedPlan['options'][number]['items'][number];
-
-/**
- * Carries what a re-render from option sets can't know from its parent: locks (P8) and earlier user edits (`edited_by`
- * USER), item by item, then the markers of this change. Without it a regenerate or an edit would unlock items.
- */
-export function carryUserMarks(parent: RenderedPlan, child: RenderedPlan, marks: ReadonlyMap<string, Item['edited_by']>): void {
-  for (const o of child.options) {
-    const before = parent.options.find((x) => x.option_id === o.option_id);
-    for (const it of o.items) {
-      const b = before?.items.find((x) => x.item_id === it.item_id);
-      if (b !== undefined) {
-        it.locked = b.locked;
-        if (b.edited_by === 'USER') it.edited_by = 'USER';
-      }
-      const m = marks.get(it.item_id);
-      if (m !== undefined) it.edited_by = m;
-    }
-  }
-}
 
 /** The pre-stream refusals of a regenerate (API §2.6), from the re-rank and the item. */
 export type RegenerateTarget = { optionIndex: number; optionId: string; itemId: string; slot: Slot; currentPick: RecordId | null; changeType: RegenerateChangeType; constraints: RegenerateConstraint[] };
