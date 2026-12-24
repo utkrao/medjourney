@@ -482,6 +482,22 @@ describe('P1 idempotency (API §2.5)', () => {
     await checkedEvents(fresh);
   });
 
+  test('review J-6 (docs/planner-api.md, API §2.5): after a retryable error the same key replays it; "Try again" with a new key makes a new run', async () => {
+    let outage = true;
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: 1 }), recordings: [{ route: 'compose', response: endTurn(compE01) }], retrieval: (inner) => ({ ...inner, countryConfig: async (r) => { if (outage) { outage = false; throw new Error('synthetic outage'); } return inner.countryConfig(r); } }) });
+    const key = '01JFZ8Q4W5T7RS9ABCDEF12345';
+    const failed = await h.create(bodyE01(), { 'idempotency-key': key });
+    const cookie = cookieOf(failed);
+    const error = (await checkedEvents(failed)).at(-1);
+    assert.deepEqual(error?.data, { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
+    await h.api.idle();
+    const replayed = await checkedEvents(await h.create(bodyE01(), { 'idempotency-key': key, cookie }));
+    assert.deepEqual(replayed.at(-1), error, 'the same key answers the same error');
+    const retried = await h.create(bodyE01(), { cookie }); // a new key
+    assert.notEqual(retried.headers.get('mj-run-id'), failed.headers.get('mj-run-id'));
+    assert.equal(((await checkedEvents(retried)).at(-1)?.data as { outcome: string }).outcome, 'PLAN', 'and at limit 1, since the failed run used no plan');
+  });
+
   test('a retried attempt-2 composition (E27 injection, then E01) still streams one clean run', async () => {
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection) }, { route: 'compose', response: endTurn(compE01) }] });
     const events = await checkedEvents(await h.create());

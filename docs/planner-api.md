@@ -15,3 +15,10 @@
   - **an abort signal** carried by the transport request, so that P16 and the budget stop an in-flight call.
   
   Without them, a hung live call keeps its slot for good. P16 still ends the stream at once with `done` CANCELLED, but the slot is never released. Once the cap is reached, every later P1 from any device gets a 503. WP-13 tests that a cancel and the budget each free the slot.
+
+## Retrying after a failure (`Idempotency-Key`, API §2.5, v1.1.1; review J-6)
+
+- A key keeps its first answer for 24 hours. The same key and body re-attach to the same run, or rebuild its terminal event once the run's buffer is gone. A run that ended in `error` (`INTERNAL_ERROR`, `retryable: true`) therefore answers `error` again for that key.
+- **"Try again" sends the same body with a new `Idempotency-Key`.** That starts a new run. WP-17's stream client mints the new key when the patient retries, never on a quiet reconnect (a dropped stream resumes with P15 and `Last-Event-ID`).
+- A run that failed on our side doesn't use up a daily plan (review J-5), so retries don't run into the 429. A run the patient cancelled does count.
+- A key reused with another body is 422 `IDEMPOTENCY_KEY_REUSED`.
