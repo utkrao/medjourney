@@ -214,6 +214,30 @@ describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
   });
 });
 
+describe('review W-3 (T-027 P8): safety defaults are frozen all the way down', () => {
+  test('the three P8 mutations throw in strict mode and change nothing', () => {
+    const d = DEFAULT_PIPELINE_CONFIG as unknown as { allowed_fallback_models: string[]; render: { explanation_shown: boolean; stale_after_months: number }; planner: { active_hubs: string[]; preop_days_buffer: { low: number } }; projection: { near_hospital_km: number } };
+    assert.throws(() => { d.allowed_fallback_models.push('x'); }, TypeError);
+    assert.throws(() => { d.render.explanation_shown = true; }, TypeError);
+    assert.throws(() => { d.render.stale_after_months = 0; }, TypeError, 'the v1.4 key too');
+    assert.throws(() => { d.planner.active_hubs.push('DEL'); }, TypeError);
+    assert.throws(() => { d.planner.preop_days_buffer.low = 0; }, TypeError);
+    assert.throws(() => { d.projection.near_hospital_km = 99; }, TypeError);
+    assert.deepEqual([d.allowed_fallback_models, d.render.explanation_shown, d.render.stale_after_months, d.planner.active_hubs], [[], false, 6, ['CCU', 'BOM']]);
+  });
+
+  test('every object and array reachable from DEFAULT_PIPELINE_CONFIG is frozen', () => {
+    const open: string[] = [];
+    const walk = (v: unknown, path: string) => {
+      if (v === null || typeof v !== 'object') return;
+      if (!Object.isFrozen(v)) open.push(path || '(root)');
+      for (const [k, c] of Object.entries(v)) walk(c, `${path}.${k}`);
+    };
+    walk(DEFAULT_PIPELINE_CONFIG, '');
+    assert.deepEqual(open, []);
+  });
+});
+
 describe('request screen and input checks', () => {
   const stopped = async (request: PlanRequest, cs: CandidateSet = csE01) => {
     const h = harness({ recordings: [], countryConfig: cs, candidates: cs });

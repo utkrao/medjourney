@@ -120,6 +120,17 @@ describe('chat and regenerate routes', () => {
   });
 });
 
+describe('review W-3 (T-027 P8): route defaults', () => {
+  test('DEFAULT_ROUTES and each route object are frozen: a model or effort change throws', () => {
+    const r = DEFAULT_ROUTES as unknown as Record<string, { model: string; effort: string }>;
+    assert.throws(() => { (r.compose as { model: string }).model = 'x'; }, TypeError);
+    assert.throws(() => { (r.chat as { effort: string }).effort = 'max'; }, TypeError);
+    assert.throws(() => { r.extra = { model: 'x', effort: 'low' }; }, TypeError);
+    assert.equal(DEFAULT_ROUTES.compose.model, 'claude-opus-5-5');
+    for (const route of Object.values(DEFAULT_ROUTES)) assert.ok(Object.isFrozen(route));
+  });
+});
+
 describe('normaliseResponse', () => {
   const request: TransportRequest = { ...DEFAULT_ROUTES.compose, route: 'compose', attempt: 1, language: 'en', input: null, retry_message: null };
 

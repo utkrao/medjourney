@@ -22,6 +22,7 @@ import type { ModelView, ModelViewP0, ModelViewP1, ModelViewP2, ModelViewP3 } fr
 import type { OptionSets } from '../contracts/types/option-sets.ts';
 import type { PlanRequest } from '../contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../contracts/types/rendered-plan.ts';
+import { deepFreeze } from '../freeze.ts';
 
 export type ProjectionConfig = {
   /** planner_config `near_hospital_km` (README §6.2, [E]). */
@@ -30,7 +31,7 @@ export type ProjectionConfig = {
   default_package: 'ESSENTIAL' | 'COMPLETE';
 };
 
-export const DEFAULT_PROJECTION_CONFIG: ProjectionConfig = { near_hospital_km: 1.5, default_package: 'ESSENTIAL' };
+export const DEFAULT_PROJECTION_CONFIG: Readonly<ProjectionConfig> = deepFreeze({ near_hospital_km: 1.5, default_package: 'ESSENTIAL' });
 
 export type ProjectionIssue = { path: string; keyword: string };
 

@@ -35,6 +35,7 @@ import { RULES_VERSION } from '../../core/rules/types.ts';
 import type { CheckId, Failure } from '../../core/validator/codes.ts';
 import { buildRetryMessage } from '../../core/validator/retry.ts';
 import { validateComposition, validatePostCosting, type ValidatorDeps } from '../../core/validator/validator.ts';
+import { deepFreeze } from '../../core/freeze.ts';
 import { LlmTransportError, type LlmResult, type PlannerLlm } from '../../llm/types.ts';
 
 export type Retrieval = {
@@ -66,7 +67,9 @@ export type PipelineConfig = {
   allowed_fallback_models: readonly string[];
 };
 
-export const DEFAULT_PIPELINE_CONFIG: Readonly<PipelineConfig> = Object.freeze({
+// Deep-frozen (review W-3): allowed_fallback_models (runbook step 9) and render.explanation_shown (C-20) are safety
+// settings, so no caller can change them for later runs; pass a new PipelineConfig instead.
+export const DEFAULT_PIPELINE_CONFIG: Readonly<PipelineConfig> = deepFreeze({
   planner: DEFAULT_PLANNER_CONFIG,
   projection: DEFAULT_PROJECTION_CONFIG,
   render: {
