@@ -91,13 +91,16 @@ export async function chatTurn(hc: HandlerContext, request: Request, url: URL, r
   const turn: Turn = { session, base, screen, key, scope, keyRoute, requestHash, requestId: ctx.requestId };
   if (screen.route === 'EMERGENCY') return emergencyTurn(hc, turn, ctx);
 
-  // Every other turn: read-only (409), C8 (403), base_version (409), the daily turn count (429), then the run lock (409).
+  // Every other turn, in the P5 build rules' order: read-only (409), C8 (403), base_version (409), the run lock (409),
+  // then the daily turn count (429; review N-1). beginRun still refuses a run that started in between (and refunds).
   const { current, sessionView } = await hc.viewOf(session);
   if (sessionView.journey_id !== null) throw new ApiError('PLAN_READ_ONLY', { reason: 'JOURNEY_REQUESTED' }); // after P12 (T-042c)
   if (current !== null && NOT_EDITABLE.includes(current.plan.outcome)) throw new ApiError('PLAN_READ_ONLY', { reason: 'NOT_EDITABLE_OUTCOME' });
   if (session.consent_c8_at === null) throw new ApiError('CONSENT_REQUIRED', { consent: { type: 'C8', reason: 'MISSING' } });
   if (current === null || current.n !== base) throw new ApiError('VERSION_CONFLICT', current === null ? {} : { current_version: current.n });
   if (codePoints(screen.text_redacted) > CHAT_TEXT_MAX) throw new ApiError('VALIDATION_FAILED', { fields: [{ path: '/text', reason: 'RANGE' }] }); // redaction tokens can lengthen a text
+  const busy = await hc.deps.store.activeRun(session.id);
+  if (busy !== null) throw new ApiError('RUN_IN_PROGRESS', { run_id: busy.id });
   const nowMs = hc.deps.now();
   const turnsKey = `chat:${session.id}`;
   const counted = await hc.deps.rates.take(turnsKey, hc.config.chat_turns_per_plan_per_day, DAY_MS, nowMs);

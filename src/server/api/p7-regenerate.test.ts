@@ -353,3 +353,20 @@ describe('review X-4 (T-045; contracts v1.5.2 §7.2, §7.5 step 7): a NEED_UNMET
     }
   });
 });
+
+describe('review N-1 (T-045): P5 checks the run lock before the daily turn count (API §4 P5 build rules order)', () => {
+  test('with the day\'s turns used up and a run active, a turn answers 409 RUN_IN_PROGRESS, not 429', async () => {
+    const held = gate();
+    const { h, cookie } = await planned([{ route: 'chat', response: endTurn('Your plan has three options.') }, regen(T03)], {
+      config: configWith({ chat_turns_per_plan_per_day: 1 }),
+      llm: (inner) => ({ ...inner, regenerate: async (r) => { await held.wait; return inner.regenerate(r); } }),
+    });
+    await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'What are my options?' }, { cookie }));
+    const regen7 = await h.post(`/api/v1/plans/${PLAN}/items/it_A_stay_recovery/regenerate`, { base_version: 1, change_type: 'CHEAPER', constraints: [] }, { cookie });
+    const [status, code, err] = await errorOf(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'And a cheaper cab?' }, { cookie }));
+    assert.deepEqual([status, code, err['run_id']], [409, 'RUN_IN_PROGRESS', regen7.headers.get('mj-run-id')]);
+    held.open();
+    await readEvents(regen7.body);
+    assert.deepEqual((await errorOf(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 2, text: 'And a cheaper cab?' }, { cookie }))).slice(0, 2), [429, 'RATE_LIMITED'], 'with no run, the limit answers');
+  });
+});
