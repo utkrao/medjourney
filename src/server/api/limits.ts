@@ -41,7 +41,11 @@ export function createMemoryRateCounter(): RateCounter {
   };
 }
 
-/** FLAG-1 and later flags. Read at the start of a run and before every model call (API §2.10). */
+/**
+ * FLAG-1 and later flags. The planner reads the kill switch before every model call (API §2.10). On P1 that read
+ * comes after the screens, retrieval and the generator, so a run a screen stops never reads it and a kill-switch
+ * fallback keeps the visa block (T-038 decision 3; review J-8). There is no separate read at the start of a run.
+ */
 export type FlagStore = { killSwitch(): Promise<boolean> };
 
 /** A flag store in this process, starting from the configured value (`planner.kill_switch`, PLANNER_KILL_SWITCH). */

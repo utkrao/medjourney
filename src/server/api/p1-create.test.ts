@@ -143,6 +143,19 @@ describe('P1 success: fallbacks, the kill switch and screens', () => {
     assert.deepEqual([t?.attempts, (t?.flags as { kill_switch: boolean }).kill_switch], [0, true], 'one COMPOSE row even with no model call');
   });
 
+  test('review J-8 (docs/planner-api.md): the flag store is read once before each model call and nowhere else', async () => {
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection) }, { route: 'compose', response: endTurn(compE01) }] });
+    let reads = 0;
+    const read = h.flags.killSwitch.bind(h.flags);
+    h.flags.killSwitch = async () => { reads++; return read(); };
+    await checkedEvents(await h.create());
+    assert.deepEqual([reads, h.transport.calls.length], [2, 2], 'two model calls (a retry), two reads');
+    const req = clone(requestE01);
+    req.travellers.mobility = ['STRETCHER_NEEDED'];
+    await checkedEvents(await h.create(bodyE01({ request: req })));
+    assert.equal(reads, 2, 'a run a screen stops never reads it: no read at the start of a run');
+  });
+
   test('the kill switch is read live: switched off again, the next P1 composes', async () => {
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });
     const outcome = (events: PlanEvent[]) => (events.at(-1)?.data as { outcome: string }).outcome;

@@ -6,6 +6,10 @@
 
 `src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run). The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. P5 to P14 are part 2.
 
+## Kill switch (FLAG-1, API §2.10; review J-8)
+
+The flag store is read **before every model call**, and nowhere else. On P1 that read comes after the screens, retrieval and the generator. A run a screen stops never reads it: an emergency or a hold always gets its own notice. A switched-on run ends in a COORDINATOR_FALLBACK version with the KILL_SWITCH notice, which keeps the visa block for the team. A switch turned on between a failed attempt and its retry stops the retry. The start-up value comes from `PLANNER_KILL_SWITCH` (docs/configuration.md). The in-memory flag store has no cache; a production store caches the flag for at most 30 s (AC-D11).
+
 ## Progress events (API §5.1; review J-7)
 
 Each label goes out at most once per run, in order. `checking_hospitals` ("Checked verified hospitals in [HUB_CITY]") goes out only once the run has passed the screen and retrieval starts. It names its first stage, `screening`, as the API examples do. A run a screen stops sends its notice with no progress at all: a hold-list country by residence or by nationality, a stretcher, more than five travellers. No step is ever shown as done when it didn't happen.
