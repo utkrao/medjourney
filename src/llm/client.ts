@@ -120,7 +120,7 @@ export function createPlannerLlm(transport: LlmTransport, options: PlannerLlmOpt
     } catch (e) {
       // W-1 (T-027): a malformed provider response is a provider error, so the pipeline ends in COORDINATOR_FALLBACK
       // (TRANSPORT_ERROR) instead of a 500. The message names the shape problem only, never the payload.
-      if (e instanceof TypeError) throw new LlmTransportError(`${route}: malformed provider response (${e.message})`);
+      if (e instanceof TypeError) throw new LlmTransportError(`${route}: malformed provider response (${e.message})`, 'MALFORMED_RESPONSE');
       throw e;
     }
   };

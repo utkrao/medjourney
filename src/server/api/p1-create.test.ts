@@ -217,6 +217,16 @@ describe('P1 success: fallbacks, the kill switch and screens', () => {
     assert.deepEqual(Object.keys(h.alerts[0] ?? {}).sort(), ['code', 'error', 'plan_id', 'request_id', 'run_id'], 'codes and IDs only: no message, value or stack');
   });
 
+  test('review J-9: a transport failure is stored in ai_traces as its code (NO_RECORDING), never as the transport’s message', async () => {
+    const h = apiHarness({ recordings: [] });
+    const events = await checkedEvents(await h.create());
+    assert.equal((events.at(-1)?.data as { outcome: string }).outcome, 'COORDINATOR_FALLBACK');
+    const t = (await h.store.listTraces('pln_SYN_1'))[0];
+    const attempts = (t?.validation as { attempts: { transport_error: string | null }[] }).attempts;
+    assert.deepEqual(attempts.map((a) => a.transport_error), ['NO_RECORDING']);
+    assert.equal(JSON.stringify(t).includes('replay:') || JSON.stringify(t).includes('no recorded'), false, 'no message text in the trace');
+  });
+
   test('a store failure at commit shows nothing of the version (§2.8) and promises nothing: stream error, alert', async () => {
     const store = createMemoryStore();
     const failing = { ...store, commitCompose: async () => { throw new Error('synthetic store outage'); } };

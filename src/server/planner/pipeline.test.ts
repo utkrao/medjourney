@@ -191,7 +191,7 @@ describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
     const { plan, trace } = await runE01([]).run;
     assert.deepEqual([plan.outcome, plan.validation.attempts, plan.validation.failures, plan.generated_by.model], ['COORDINATOR_FALLBACK', 1, [], null]);
     assert.equal(trace.fallback_reason, 'TRANSPORT_ERROR');
-    assert.match(trace.attempts[0]?.transport_error ?? '', /no recorded compose response/);
+    assert.equal(trace.attempts[0]?.transport_error, 'NO_RECORDING', 'review J-9: the code, never the message');
   });
 
   test('review W-1 (T-027 P1, P1b): a malformed provider response is COORDINATOR_FALLBACK (TRANSPORT_ERROR), never a TypeError', async () => {
@@ -207,8 +207,8 @@ describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
     for (const [i, response] of malformed.entries()) {
       const { plan, trace } = await runE01([{ route: 'compose', response: response as never }]).run;
       assert.deepEqual([plan.outcome, trace.fallback_reason, plan.validation.attempts], ['COORDINATOR_FALLBACK', 'TRANSPORT_ERROR', 1], `case ${i}`);
-      assert.match(trace.attempts[0]?.transport_error ?? '', /^compose: malformed provider response/, `case ${i}`);
-      assert.equal((trace.attempts[0]?.transport_error ?? '').includes('Test Hospital'), false, 'the payload never reaches the trace');
+      assert.equal(trace.attempts[0]?.transport_error, 'MALFORMED_RESPONSE', `case ${i}`);
+      assert.equal(JSON.stringify(trace).includes('Test Hospital') || JSON.stringify(trace).includes('malformed provider response'), false, 'neither the payload nor the message reaches the trace');
       assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), [], `case ${i}`);
     }
   });

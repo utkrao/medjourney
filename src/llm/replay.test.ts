@@ -29,7 +29,7 @@ describe('createReplayTransport', () => {
     }
     assert.deepEqual(texts, ['{"n":1}', '{"n":1}', '{"n":2}']);
     assert.equal(t.remaining('compose'), 0);
-    await assert.rejects(t.send(request('compose', 1)), LlmTransportError);
+    await assert.rejects(t.send(request('compose', 1)), (e: unknown) => e instanceof LlmTransportError && e.code === 'NO_RECORDING');
     await assert.rejects(t.send(request('regenerate')), LlmTransportError);
     assert.equal(t.remaining('chat'), 1);
     assert.deepEqual(t.calls.map((c) => [c.route, c.attempt]), [['compose', 1], ['compose', 2], ['compose', 3], ['compose', 1], ['regenerate', 1]]);

@@ -47,7 +47,7 @@ import type { CheckId, Failure } from '../../core/validator/codes.ts';
 import { buildRetryMessage } from '../../core/validator/retry.ts';
 import { validateComposition, validatePostCosting, type ValidatorDeps } from '../../core/validator/validator.ts';
 import { deepFreeze } from '../../core/freeze.ts';
-import { LlmTransportError, type LlmResult, type PlannerLlm } from '../../llm/types.ts';
+import { LlmTransportError, type LlmResult, type PlannerLlm, type TransportErrorCode } from '../../llm/types.ts';
 
 export type Retrieval = {
   /** The country configuration (`countries[]`, `as_of`), read before retrieval (README §2; the eval set's country_config fixtures). */
@@ -122,8 +122,8 @@ export type AttemptTrace = {
   refusal_category: string | null;
   usage: LlmResult['usage'] | null;
   failures: Failure[];
-  /** Set when the transport failed (no answer). */
-  transport_error: string | null;
+  /** Set when the transport failed (no answer): its code, never its message (review J-9). */
+  transport_error: TransportErrorCode | null;
 };
 
 /** KILL_SWITCH (FLAG-1 on before a model call) and PROJECTION_ERROR (API §2.6) are WP-16's. */
@@ -312,7 +312,7 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       result = await deps.llm.compose({ view, language: request.language, attempt, retry_message: retry });
     } catch (e) {
       if (!(e instanceof LlmTransportError)) throw e;
-      trace.transport_error = e.message;
+      trace.transport_error = e.code;
       checkpoint();
       return fallback('TRANSPORT_ERROR');
     }
