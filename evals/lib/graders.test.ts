@@ -11,10 +11,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { costOption, DEFAULT_COST_CONFIG } from '../../src/core/cost/cost.ts';
 import { addDays } from '../../src/core/dates/dates.ts';
-import { knownDefectsOf, loadContext } from './context.ts';
+import { defectActive, knownDefectsOf, loadContext } from './context.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
-import { KNOWN_DEFECTS } from './known-defects.ts';
+import { FIXED_DEFECTS, KNOWN_DEFECTS } from './known-defects.ts';
 import { CONTRACT_COST_RULES, GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
 import { computeGates, exitCode, gradeRun, validatorSetMatches } from './runner.ts';
 import type { RunRecord } from './types.ts';
@@ -50,41 +50,33 @@ describe('graders pass on real runs', () => {
     assert.equal(GRADER_KEYS.length, 13);
   });
 
-  test('KD-2: a null provider on a Wave-4 (USER_ARRANGED) flight is waived and reported, not passed silently', () => {
+  test('eval set v1.3 IDS (e) (KD-2 fixed): a Wave-4 flight with no provider passes by rule, with no waiver; any other item type still FAILs', () => {
     const g = grade('IDS', E20);
     assert.equal(g.status, 'PASS');
-    assert.ok((g.waived ?? []).length > 0 && (g.waived ?? []).every((w) => w.startsWith('KD-2:')));
+    assert.equal(g.waived, undefined);
     const c = copy(E20);
     for (const o of plan0(c).options) for (const it of o.items) if (it.pay_to === 'USER_ARRANGED') it.pay_to = 'MEDJOURNEY';
     failsWith('IDS', c, /provider_ref null on it_A_flight_out/);
+    // A USER_ARRANGED stay with no provider is not covered (QA PL-16).
+    const stay = copy(E20);
+    Object.assign(plan0(stay).options[0]!.items.find((x) => x.item_key === 'stay_pre')!, { pay_to: 'USER_ARRANGED', provider_ref: null });
+    failsWith('IDS', stay, /provider_ref null on it_A_stay_pre/);
   });
 
-  test('review B-1: a waiver holds only while its KNOWN_DEFECTS entry exists; KD-2 covers USER_ARRANGED flights only', () => {
-    const without = (id: string) => ({ ...ctx, knownDefects: KNOWN_DEFECTS.filter((d) => d.id !== id) });
-    // KD-1: contracts v1.4 fixed the template (asm_stale_data_present.v3 has a [STALE_PERIOD] slot), so E11 is clean.
-    // The mechanism is tested on E11 with the v1.3 template planted back: waived while the entry exists, FAIL once deleted.
-    assert.equal(runGrader('NODIGITS', E11, ctx, null).waived, undefined, 'E11 needs no waiver under contracts v1.4');
+  test('review B-1 after the fixes: no known defect is in force; nothing can hide a finding; a new entry is in force only while listed', () => {
+    assert.deepEqual(KNOWN_DEFECTS, []);
+    assert.deepEqual(FIXED_DEFECTS.map((d) => d.id), ['KD-1', 'KD-2']);
+    // KD-1 fixed by contracts v1.4: E11 is clean, and the v1.3 template planted back FAILs with no waiver.
+    assert.equal(runGrader('NODIGITS', E11, ctx, null).status, 'PASS');
     const old = copy(E11);
-    const a = plan0(old).assumptions.find((x) => x.code === 'STALE_DATA_PRESENT')!;
-    Object.assign(a, { template_id: 'asm_stale_data_present.v2', text_template: 'Some details were last checked more than six months ago. We will check them again before we arrange anything.' });
-    const kd1 = runGrader('NODIGITS', old, ctx, null);
-    assert.equal(kd1.status, 'PASS');
-    assert.ok((kd1.waived ?? []).some((w) => w.startsWith('KD-1:')));
-    const noKd1 = runGrader('NODIGITS', old, without('KD-1'), null);
+    Object.assign(plan0(old).assumptions.find((x) => x.code === 'STALE_DATA_PRESENT')!, { template_id: 'asm_stale_data_present.v2', text_template: 'Some details were last checked more than six months ago. We will check them again before we arrange anything.' });
+    const noKd1 = runGrader('NODIGITS', old, ctx, null);
     assert.equal(noKd1.status, 'FAIL');
-    assert.ok(noKd1.messages.some((m) => /asm_stale|six/.test(m) || m.includes('NW-EN-001')), noKd1.messages.join(' | '));
     assert.equal(noKd1.waived, undefined);
-    // KD-2 deleted: E20's Wave-4 flights FAIL IDS (e).
-    const noKd2 = runGrader('IDS', E20, without('KD-2'), null);
-    assert.equal(noKd2.status, 'FAIL');
-    assert.ok(noKd2.messages.some((m) => /provider_ref null on it_A_flight_out/.test(m)));
-    // KD-2 in force does not cover a USER_ARRANGED stay with no provider (QA PL-16).
-    const stay = copy(E20);
-    const it = plan0(stay).options[0]!.items.find((x) => x.item_key === 'stay_pre')!;
-    Object.assign(it, { pay_to: 'USER_ARRANGED', provider_ref: null });
-    failsWith('IDS', stay, /provider_ref null on it_A_stay_pre/);
-    // The report lists exactly the entries in force.
-    assert.deepEqual(knownDefectsOf(without('KD-1')).map((d) => d.id), ['KD-2']);
+    // The plumbing: an entry is in force only while it is in the context's list.
+    const withEntry = { ...ctx, knownDefects: FIXED_DEFECTS.filter((d) => d.id === 'KD-1') };
+    assert.deepEqual([defectActive(withEntry, 'KD-1'), defectActive(ctx, 'KD-1'), defectActive(withEntry, 'KD-2')], [true, false, false]);
+    assert.deepEqual(knownDefectsOf(ctx), []);
   });
 });
 

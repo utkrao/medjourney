@@ -16,7 +16,17 @@ export type KnownDefect = {
   fix: string;
 };
 
-export const KNOWN_DEFECTS: readonly KnownDefect[] = Object.freeze([
+// Eval set v1.3 / contracts v1.4 (T-032a, review B-1: "drop each waiver that v1.4 or v1.3 fixes"):
+// - KD-1 is fixed by contracts v1.4: asm_stale_data_present.v3 puts the period in the
+//   [STALE_PERIOD] slot, so no stored template holds a number word;
+// - KD-2 is fixed by eval set v1.3: evals README §6 IDS (e) allows a null provider on a
+//   USER_ARRANGED item of type FLIGHT (Wave-4 flights, C-06 C2), so it is no finding.
+// The list is empty. A new entry needs a grader hook that waives only while
+// defectActive(ctx, id) holds (context.ts), and a test that deleting it makes the finding FAIL.
+export const KNOWN_DEFECTS: readonly KnownDefect[] = Object.freeze([]);
+
+/** The two v1.2 entries, kept for the record (fixed; not in force). */
+export const FIXED_DEFECTS: readonly KnownDefect[] = Object.freeze([
   {
     id: 'KD-1',
     grader: 'NODIGITS',
@@ -35,6 +45,4 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = Object.freeze([
   },
 ]);
 
-export const KD_STALE_TEMPLATE = { id: 'KD-1', template_id: 'asm_stale_data_present.v2', entry: 'NW-EN-001' } as const;
-/** KD-2 covers USER_ARRANGED flights only (review B-1): a null provider on any other USER_ARRANGED item is a finding. */
-export const KD_PROVIDER_ITEM = { id: 'KD-2', pay_to: 'USER_ARRANGED', type: 'FLIGHT' } as const;
+

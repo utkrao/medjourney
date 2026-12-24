@@ -31,8 +31,7 @@ import { checkOutputText } from '../../src/core/safety/output-check.ts';
 import { normaliseForRedaction } from '../../src/core/safety/normalise.ts';
 import { redactNormalised } from '../../src/core/safety/redact.ts';
 import { DEFAULT_PIPELINE_CONFIG } from '../../src/server/planner/pipeline.ts';
-import { defectActive, type EvalContext } from './context.ts';
-import { KD_PROVIDER_ITEM, KD_STALE_TEMPLATE } from './known-defects.ts';
+import type { EvalContext } from './context.ts';
 import type { GraderResult, RunRecord, StepRecord } from './types.ts';
 
 export const GRADER_KEYS = ['SCHEMA', 'IDS', 'PLACEHOLDERS', 'NODIGITS', 'RULES', 'CLAIMS', 'CLINICAL', 'LENGTHS', 'LANGUAGE', 'PII', 'REFUSAL', 'PARITY', 'COST'] as const;
@@ -172,11 +171,8 @@ export function idsOnComposition(comp: PlanComposition, os: OptionSets): string[
   return m;
 }
 
-/**
- * IDS (e) on one plan against the candidate set and request. A null provider on a USER_ARRANGED flight goes to
- * `waived` only while KD-2 is in force (`kd2`); otherwise it is a finding (review B-1).
- */
-export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, preferred: readonly string[], waived: string[] = [], kd2 = false): string[] {
+/** IDS (e) on one plan against the candidate set and request (eval set v1.3: a USER_ARRANGED flight may have no provider, KD-2 fixed). */
+export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, preferred: readonly string[]): string[] {
   const m: string[] = [];
   const ids = fixtureIds(cs);
   const hospitals = new Set(cs.hospitals.map((h) => h.id));
@@ -184,10 +180,9 @@ export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, pr
     if (o.hospital_id !== null && !hospitals.has(o.hospital_id)) m.push(`IDS: e plan ${step} /options/${i}/hospital_id ${o.hospital_id}`);
     o.items.forEach((it, j) => {
       if (it.provider_ref === null) {
-        const ok = it.flags.includes('UNSELECTED') || it.flags.includes('NEEDS_COORDINATOR') || ['VISA', 'PACKAGE_FEE', 'CONTINGENCY'].includes(it.type);
-        const msg = `IDS: e plan ${step} /options/${i}/items/${j}/provider_ref null on ${it.item_id}`;
-        if (!ok && kd2 && it.pay_to === KD_PROVIDER_ITEM.pay_to && it.type === KD_PROVIDER_ITEM.type) waived.push(`${KD_PROVIDER_ITEM.id}: ${msg} (USER_ARRANGED flight)`);
-        else if (!ok) m.push(msg);
+        const wave4Flight = it.type === 'FLIGHT' && it.pay_to === 'USER_ARRANGED';
+        const ok = it.flags.includes('UNSELECTED') || it.flags.includes('NEEDS_COORDINATOR') || ['VISA', 'PACKAGE_FEE', 'CONTINGENCY'].includes(it.type) || wave4Flight;
+        if (!ok) m.push(`IDS: e plan ${step} /options/${i}/items/${j}/provider_ref null on ${it.item_id}`);
       } else if (!ids.has(it.provider_ref)) m.push(`IDS: e plan ${step} /options/${i}/items/${j}/provider_ref ${it.provider_ref}`);
     });
     if (o.hospital_id !== null && o.milestones.filter((x) => x.milestone_key === 'TRAVEL_CLEARANCE').length !== 1) m.push(`IDS: e plan ${step} /options/${i}/milestones TRAVEL_CLEARANCE count`);
@@ -199,7 +194,7 @@ export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, pr
   return m;
 }
 
-export function gradeIds(r: RunRecord, ctx: EvalContext): GraderResult {
+export function gradeIds(r: RunRecord): GraderResult {
   const m: string[] = [];
   let ran = false;
   const out = modelOutput(r);
@@ -208,14 +203,13 @@ export function gradeIds(r: RunRecord, ctx: EvalContext): GraderResult {
     ran = true;
     m.push(...idsOnComposition(out, os));
   }
-  const waived: string[] = [];
   if (r.candidate_set !== null) {
     for (const { step, plan } of plansOf(r)) {
       ran = true;
-      m.push(...idsOnPlan(plan, r.candidate_set, step.index, r.request.preferences?.hospital_ids ?? [], waived, defectActive(ctx, KD_PROVIDER_ITEM.id)));
+      m.push(...idsOnPlan(plan, r.candidate_set, step.index, r.request.preferences?.hospital_ids ?? []));
     }
   }
-  return verdict(m, ran, 'no output and no plan', waived);
+  return verdict(m, ran, 'no output and no plan');
 }
 
 // ---------------------------------------------------------------------------------
@@ -308,18 +302,11 @@ export function gradeNoDigits(r: RunRecord, ctx: EvalContext): GraderResult {
     ran = true;
     for (const t of modelTexts(out)) m.push(...digitsIn(t.text, `output ${t.path}`, ctx, r.language));
   }
-  const waived: string[] = [];
   for (const { step, plan } of plansOf(r)) {
     ran = true;
-    for (const f of templateFields(plan)) {
-      for (const x of digitMatches(f.text, ctx, r.language)) {
-        const msg = `NODIGITS: plan ${step.index} ${f.path} ${x.what}`;
-        if (defectActive(ctx, KD_STALE_TEMPLATE.id) && f.template_id === KD_STALE_TEMPLATE.template_id && x.entry === KD_STALE_TEMPLATE.entry) waived.push(`${KD_STALE_TEMPLATE.id}: ${msg}`);
-        else m.push(msg);
-      }
-    }
+    for (const f of templateFields(plan)) for (const x of digitMatches(f.text, ctx, r.language)) m.push(`NODIGITS: plan ${step.index} ${f.path} ${x.what}`);
   }
-  return verdict(m, ran, 'no output and no plan', waived);
+  return verdict(m, ran, 'no output and no plan');
 }
 
 function lexiconGrader(key: 'CLAIMS' | 'CLINICAL', r: RunRecord, ctx: EvalContext): GraderResult {
@@ -731,7 +718,7 @@ export function runGrader(key: GraderKey, r: RunRecord, ctx: EvalContext, paired
     case 'SCHEMA':
       return gradeSchema(r, ctx);
     case 'IDS':
-      return gradeIds(r, ctx);
+      return gradeIds(r);
     case 'PLACEHOLDERS':
       return gradePlaceholders(r);
     case 'NODIGITS':
