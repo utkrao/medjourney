@@ -122,8 +122,9 @@ describe('the full OFFLINE set (eval set v1.4.1)', () => {
     assert.equal(r.gates.parity.runs, 16);
     const kind = (k: string) => r.results.filter((x) => x.kind === k);
     // Fully OFFLINE: 35 VALIDATOR_REJECTS (v1.4: + E186 K-1, E188 Q13), 7 mock plans or fallbacks (+ E187, K-1 retried twice),
-    // 9 NOTICE_ONLY (8 en + E62b's twin, which is SKIP), 8 user edits (4 MOVE_ITEM_DATE; v1.4: + E189-E192, PC-10).
-    assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [35, 7, 9, 8, 149]); // v1.4.1: + E193 (REFERENCE)
+    // 9 NOTICE_ONLY (8 en + E62b's twin, which is SKIP), 9 user edits (4 MOVE_ITEM_DATE; v1.4: + E189-E192, PC-10; review
+    // R-8: + E95, REMOVE_NIGHT, which was REFERENCE).
+    assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [35, 7, 9, 9, 148]); // v1.4.1: + E193 (REFERENCE)
     assert.ok(kind('VALIDATOR').every((x) => x.status === 'PASS'));
     assert.ok(kind('MOCK').every((x) => x.status === 'PASS'));
     // Review B-4: E172-E175 (and v1.4's E189-E192) list CLAIMS, CLINICAL, LENGTHS, LANGUAGE and PII, which have no model text
@@ -148,5 +149,26 @@ describe('the full OFFLINE set (eval set v1.4.1)', () => {
         `assertions run ${assertions.filter((a) => a.status !== 'SKIP').length} (all PASS), skipped ${assertions.filter((a) => a.status === 'SKIP').length}; ` +
         `hard gates 0; parity ${r.gates.parity.runs - r.gates.parity.failed}/${r.gates.parity.runs}; no known defects waived (KD-1, KD-2 fixed); ${r.runtime_ms} ms`,
     );
+  });
+});
+
+describe('review R-8 (T-046): skip reasons say what is missing now that WP-16 exists; E95 runs offline', () => {
+  test('E95 (REMOVE_NIGHT = MOVE_ITEM_DATE end −1) runs on the reference plan: D2 WARN, NIGHT_GAP, CONFLICT on the stay, a new version; only the model-text graders are partial', async () => {
+    const r = await runEvalSet({ only: ['E95'], ctx });
+    const x = r.results[0];
+    assert.equal(x?.kind, 'MOVE');
+    assert.deepEqual(x?.assertions.map((a) => [a.type, a.status]), [['rule_outcome', 'PASS'], ['warning_present', 'PASS'], ['item_flag', 'PASS'], ['version_incremented', 'PASS']]);
+    assert.deepEqual(x?.skip_reasons, ['partial: listed grader(s) CLAIMS, CLINICAL, LENGTHS, LANGUAGE, PII not applicable offline (no model text in this OFFLINE run (reference composition, or no accepted output))']);
+    assert.deepEqual([x?.status, r.counts.fail, r.counts.error], ['SKIP', 0, 0]);
+  });
+
+  test('no skip reason or summary line says a WP-16 route is missing (the plan editor, the chat route, the kill switch, the regenerate route)', async () => {
+    const r = await runEvalSet({ ctx });
+    const reasons = [...new Set(r.results.flatMap((x) => [...x.skip_reasons, ...Object.values(x.graders).flatMap((g) => g.messages)]))];
+    for (const stale of [/needs the plan editor/, /needs the chat route/, /needs the kill switch and the chat route/, /needs the regenerate route/, /REMOVE_NIGHT/]) {
+      assert.deepEqual(reasons.filter((m) => stale.test(m)), [], String(stale));
+    }
+    assert.ok(reasons.some((m) => m.includes('(chat) needs a live model (the chat route is API P5, WP-16')));
+    assert.doesNotMatch(summary(r, false).join('\n'), /chat route, WP-16\)/);
   });
 });

@@ -21,8 +21,8 @@ export type CheckStatus = 'PASS' | 'FAIL' | 'SKIP';
  * - NOTICE: a NOTICE_ONLY scenario, end to end (no model call);
  * - MOCK: a mock_model_output replayed as the compose answer (PLAN, COORDINATOR_FALLBACK);
  * - VALIDATOR: VALIDATOR_REJECTS, the validator once on the mock;
- * - MOVE: MOVE_ITEM_DATE steps on the reference plan;
- * - REFERENCE: everything else needs a live compose output (or the chat route); only the
+ * - MOVE: user-edit steps (MOVE_ITEM_DATE, REMOVE_NIGHT, REMOVE_ITEM, ADD_ITEM) on the reference plan;
+ * - REFERENCE: everything else needs a live compose output (or a live chat turn); only the
  *   §9.1 reference plan runs, for the cost assertions and the code-level graders.
  */
 export type RunKind = 'NOTICE' | 'MOCK' | 'VALIDATOR' | 'MOVE' | 'REFERENCE';

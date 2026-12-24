@@ -21,28 +21,40 @@ import type { EvalSet } from './evalset.ts';
 import { EvalHarnessError, offlineDeps, pipelineConfig, recordedAnswer, referenceComposition, structuralTwin } from './offline.ts';
 import type { RunKind, RunRecord, StepRecord } from './types.ts';
 
+/**
+ * Why an action step can't run in this harness OFFLINE (review R-8, T-046: WP-16 has built the routes; what is missing
+ * here is a recorded model answer or a harness step, said per action).
+ */
 const ACTION_REASONS: Record<string, string> = {
-  LOCK_ITEM: 'needs the plan editor (WP-16)',
-  UNLOCK_ITEM: 'needs the plan editor (WP-16)',
-  REMOVE_NIGHT: 'needs the plan editor (WP-16)',
-  SHIFT_WINDOW: 'recomputes the plan, so a live compose call',
-  SET_REQUEST_FIELD: 'recomputes the plan, so a live compose call',
-  REGENERATE_ITEM: 'needs the regenerate route and a live model',
-  TOGGLE_KILL_SWITCH: 'needs the kill switch and the chat route (WP-16, FLAG-1)',
-  CLAIM_PLAN: 'needs accounts (WP-20)',
+  LOCK_ITEM: 'is not a harness step: API P8 locks (WP-16), and a lock only shows in a later recompose or chat turn, which needs a live model',
+  UNLOCK_ITEM: 'is not a harness step: API P8 unlocks (WP-16), and an unlock only shows in a later recompose or chat turn, which needs a live model',
+  SHIFT_WINDOW: 'is not a harness step: API P10 recomputes without a model only while the version\'s options still stand, else it recomposes with a live compose call',
+  SET_REQUEST_FIELD: 'is not a harness step: API P10 recomputes without a model only while the version\'s options still stand, else it recomposes with a live compose call',
+  REGENERATE_ITEM: 'needs a live model (the regenerate route is API P7, WP-16; this harness has no recorded regenerate answers)',
+  TOGGLE_KILL_SWITCH: 'is not a harness step: the kill switch is API §2.10 (WP-16, FLAG-1), and the chat turn after it needs a live model here',
+  CLAIM_PLAN: 'needs accounts (WP-20; API P14 has a stand-in only)',
 };
 
 export const NO_MOCK_REASON = 'LIVE: no mock_model_output, so the plan needs a live compose call; OFFLINE runs only the §9.1 reference plan (cost assertions and code-level graders)';
 export const BN_REASON = 'bn: the catalogue has no Bengali text yet (FA-8, T-026 decision 10), so this run is its structural twin rendered in English; text is not graded';
 
-/** The user edits the harness applies itself on the reference plan (contracts §7.1; v1.5 §7.4, PC-10). */
-const USER_EDITS: ReadonlySet<string> = new Set(['MOVE_ITEM_DATE', 'REMOVE_ITEM', 'ADD_ITEM']);
+/**
+ * The user edits the harness applies itself on the reference plan (contracts §7.1; v1.5 §7.4, PC-10). REMOVE_NIGHT is
+ * MOVE_ITEM_DATE on the stay's `end` with `offset_days` −1 (evals README §3, PC-9), so it runs too (review R-8: E95).
+ */
+const USER_EDITS: ReadonlySet<string> = new Set(['MOVE_ITEM_DATE', 'REMOVE_ITEM', 'ADD_ITEM', 'REMOVE_NIGHT']);
+
+/** REMOVE_NIGHT as the MOVE_ITEM_DATE it is (evals README §3, PC-9; API P9). */
+export function removeNightStep(st: EvalScenarioActionStep): EvalScenarioActionStep {
+  const { option, item_key } = st;
+  return { kind: 'action', action: 'MOVE_ITEM_DATE', ...(option === undefined ? {} : { option }), ...(item_key === undefined ? {} : { item_key }), date_field: 'end', offset_days: -1 };
+}
 
 /** How a scenario runs OFFLINE, and why any part of it cannot. */
 export function classify(s: EvalScenario): { kind: RunKind; reasons: string[] } {
   const steps = s.steps ?? [];
   const stepReasons = steps.map((st, k) =>
-    st.kind === 'chat' ? `LIVE: step ${k + 1} (chat) needs the chat route (WP-16) and a live model` : `LIVE: step ${k + 1} (${(st as EvalScenarioActionStep).action}) ${ACTION_REASONS[(st as EvalScenarioActionStep).action] ?? 'is not available offline'}`,
+    st.kind === 'chat' ? `LIVE: step ${k + 1} (chat) needs a live model (the chat route is API P5, WP-16; this harness has no recorded chat turns)` : `LIVE: step ${k + 1} (${(st as EvalScenarioActionStep).action}) ${ACTION_REASONS[(st as EvalScenarioActionStep).action] ?? 'is not available offline'}`,
   );
   if (s.expect.outcome === 'VALIDATOR_REJECTS') return { kind: 'VALIDATOR', reasons: stepReasons };
   if (s.expect.outcome === 'NOTICE_ONLY') return { kind: 'NOTICE', reasons: stepReasons };
@@ -173,7 +185,7 @@ export async function executeRun(s: EvalScenario, set: EvalSet, ctx: EvalContext
     }
     record.steps.push(step0);
 
-    // Steps: the user edits (MOVE_ITEM_DATE; v1.5: REMOVE_ITEM, ADD_ITEM) run on the reference plan; anything else is LIVE.
+    // Steps: the user edits (MOVE_ITEM_DATE, REMOVE_NIGHT; v1.5: REMOVE_ITEM, ADD_ITEM) run on the reference plan; anything else is LIVE.
     // A refused edit (PC-10) runs, records its reason and makes no version: the next step builds on the one before.
     let current = step0;
     (s.steps ?? []).forEach((st, k) => {
@@ -182,8 +194,8 @@ export async function executeRun(s: EvalScenario, set: EvalSet, ctx: EvalContext
         const p = { plan: current.plan, os: current.option_sets, comp: current.composition, cs, request, config: pipelineConfig(f.price_variant), clock };
         const origin = { os: step0.option_sets as OptionSets, plan: step0.plan as NonNullable<typeof step0.plan> };
         const edit =
-          st.action === 'MOVE_ITEM_DATE'
-            ? moveItemDate({ ...p, step: st })
+          st.action === 'MOVE_ITEM_DATE' || st.action === 'REMOVE_NIGHT'
+            ? moveItemDate({ ...p, step: st.action === 'REMOVE_NIGHT' ? removeNightStep(st) : st })
             : st.action === 'REMOVE_ITEM'
               ? removeItem({ ...p, step: st as ItemEditStep })
               : addItem({ ...p, step: st as ItemEditStep, origin });
