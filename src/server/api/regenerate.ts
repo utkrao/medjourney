@@ -192,7 +192,13 @@ async function regenerateSlotRun(hc: HandlerContext, run: RunHandle, p: SlotInpu
     ...(rr.outcome === 'NEED_UNMET' && rr.notice !== null ? planNoticeData(plan, render).filter((n) => n.code === rr.notice).map((data) => ({ type: 'notice' as const, data })) : []),
   ];
   checkpoint(run); // review R-1: nothing is stored after a cancel
-  const stored = await hc.deps.store.appendRunVersion({ version, trace });
+  let stored: Awaited<ReturnType<typeof hc.deps.store.appendRunVersion>>;
+  try {
+    stored = await hc.deps.store.appendRunVersion({ version, trace });
+  } catch (e) {
+    if (run.cancelRequested()) throw new RunCancelled(); // review R-4: P13 erased the plan meanwhile; the trace goes alone
+    throw e;
+  }
   if (!stored.created) return await failChange(hc, run, { trace: null, code: 'CHANGE_FAILED', presentation: p.presentation, status, where, modelCalled });
   for (const e of events) run.emit(e.type, e.data);
   status('FINISHED');

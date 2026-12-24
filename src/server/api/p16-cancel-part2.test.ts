@@ -1,6 +1,7 @@
 // Review R-1 (T-046): P16 stops a P5 chat turn and a P7 regenerate as API §4 P16 says. The run ends `done` CANCELLED at
 // once, nothing is stored after the cancel point (no version, no reply, no notice row), and a model call already in
-// flight is discarded when it returns, its trace written then (P1's rule; no abort yet, the J-1(b) gate).
+// flight is discarded when it returns, its trace written then (P1's rule; no abort yet, the J-1(b) gate). Review R-4: a
+// P13 during such a run keeps the paid call's trace (stored erased), with no alert.
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -96,4 +97,28 @@ describe('review R-1: P16 cancels a P5 chat turn', () => {
     assert.equal((await h.store.getItinerary(PLAN))?.current_version_n, 1);
     assert.deepEqual(written.map((t) => t.stage).sort(), ['CHAT', 'REGENERATE']);
   });
+});
+
+describe('review R-4: P13 during an in-flight P5 or P7 run keeps the paid call\'s trace (stored erased), with no alert', () => {
+  for (const route of ['regenerate', 'chat'] as const) {
+    test(`P13 while the ${route} call is held: 204; the run ends with error PLAN_NOT_FOUND; the late trace is stored erased; no alert`, { timeout: 10_000 }, async () => {
+      const recordings: Recording[] = route === 'chat' ? [{ route: 'chat', response: endTurn('Your plan has three options.') }] : [{ route: 'regenerate', response: endTurn(T03) }];
+      const { h, cookie, held, written, inner } = await heldAt(route, recordings);
+      const res = route === 'chat'
+        ? await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'What are my options?' }, { cookie })
+        : await h.post(`/api/v1/plans/${PLAN}/items/it_A_stay_recovery/regenerate`, { base_version: 1, change_type: 'CHEAPER', constraints: ['LOWER_COST'] }, { cookie });
+      const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+      await readUntil(reader, (e) => e.type === (route === 'chat' ? 'message' : 'tool_status'));
+      const del = await h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${PLAN}`, { method: 'DELETE', headers: { origin: ORIGIN, 'idempotency-key': h.newKey(), cookie } }));
+      assert.equal(del.status, 204);
+      const rest = await readUntil(reader, (e) => e.type === 'done' || e.type === 'error');
+      assert.deepEqual(rest.at(-1)?.data, { code: 'PLAN_NOT_FOUND', retryable: false, retry_after_s: null });
+      held.open();
+      await h.api.idle();
+      assert.equal(written.length, 1, 'the paid call is on record');
+      const stored = await inner.getTrace(written[0]?.id as string);
+      assert.deepEqual([stored?.stage, stored?.plan_session_id, stored?.run_id, stored?.output, stored?.erased_at !== null], [route === 'chat' ? 'CHAT' : 'REGENERATE', null, null, null, true]);
+      assert.deepEqual(h.alerts, []);
+    });
+  }
 });

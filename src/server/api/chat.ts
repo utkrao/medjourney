@@ -222,7 +222,15 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   run.emit('message', { message_id: user.id, turn_n: turnN, role: 'USER', text_source: 'USER_REDACTED', text: user.text_redacted, redaction_counts: user.redaction_counts, version: t.base });
 
   const end = async (rows: PlanMessageRecord[], events: { type: PlanEvent['type']; data: PlanEvent['data'] }[], done: DoneData, trace: AiTraceRecord | null): Promise<void> => {
-    if (rows.length > 0) await hc.deps.store.appendMessages(rows);
+    try {
+      if (rows.length > 0) await hc.deps.store.appendMessages(rows);
+    } catch (e) {
+      // Review R-4: P13 erased the plan meanwhile (the run was aborted): the paid call's trace goes alone (stored erased
+      // by the store's tombstone), and the run ends quietly.
+      if (!run.cancelRequested()) throw e;
+      if (trace !== null) await hc.deps.store.insertTrace(trace).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
+      return;
+    }
     for (const e of events) run.emit(e.type, e.data);
     try {
       await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: done.result, terminal: done as unknown as Record<string, unknown> }, trace);
