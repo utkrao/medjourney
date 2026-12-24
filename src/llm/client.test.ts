@@ -106,7 +106,11 @@ describe('chat and regenerate routes', () => {
     assert.equal(r.text, '');
     assert.equal(r.output, null, 'chat has no structured output');
     assert.deepEqual([transport.calls[0]?.effort, transport.calls[0]?.prompt_version, transport.calls[0]?.schema_version], ['low', 'chat-refine.v1.2', null]);
-    assert.deepEqual(transport.calls[0]?.input, { view: { options: [] }, text_redacted: 'Would flying home soon be OK?' }, 'only the redacted text is sent');
+    assert.deepEqual(transport.calls[0]?.input, { view: { options: [] }, history: [], placeholders: [], text_redacted: 'Would flying home soon be OK?', tool_rounds: [] }, 'only the redacted text is sent');
+    // WP-16 part 2 (T-042a): the PC-8 history, the allow-list, this turn's tool rounds and a reply retry pass through as given.
+    const t2 = createReplayTransport([{ route: 'chat', response: toolCall('show_notice', { code: 'OUT_OF_SCOPE' }) }]);
+    await createPlannerLlm(t2).chat({ view: {}, text_redacted: 'b', language: 'en', history: [{ role: 'assistant', text: 'q' }, { role: 'user', text: 'a' }], placeholders: ['{{cost:it_A_transfer}}'], tool_rounds: [{ calls: [{ id: 't1', name: 'get_stays', input: {} }], results: [{ tool_use_id: 't1', content: { stays: [] } }] }], attempt: 2, retry_message: 'R' });
+    assert.deepEqual([t2.calls[0]?.attempt, t2.calls[0]?.retry_message, (t2.calls[0]?.input as { history: unknown[] }).history.length, (t2.calls[0]?.input as { tool_rounds: unknown[] }).tool_rounds.length], [2, 'R', 2, 1]);
     const refused = await llm.chat({ view: {}, text_redacted: 'x', language: 'en' });
     assert.deepEqual([refused.text, refused.tool_calls, refused.refusal?.category], [null, [], 'SYN_CATEGORY_B']);
   });

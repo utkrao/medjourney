@@ -7,7 +7,7 @@ import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import { clone, readContract } from '../../core/test-support/contracts.ts';
 import { createMemoryStore } from './memory-store.ts';
-import { StoreConstraintError, type AiTraceRecord, type BeginComposeInput, type VersionRecord } from './store.ts';
+import { StoreConstraintError, type AiTraceRecord, type BeginComposeInput, type PlanMessageRecord, type VersionRecord } from './store.ts';
 
 const T0 = '2027-07-01T04:30:05Z';
 const request = readContract('examples/PlanRequest.E01.json') as PlanRequest;
@@ -142,5 +142,62 @@ describe('in-memory PlanStore (WP-11 table rules)', () => {
     assert.deepEqual(await store.claimIdempotencyKey(rec), { created: true });
     const second = await store.claimIdempotencyKey({ ...rec, request_hash: 'other' });
     assert.equal(second.created === false && second.existing.request_hash, 'h');
+  });
+});
+
+describe('in-memory PlanStore: WP-16 part 2 tables (plan_messages, runs of P5 and P7, versions with keys)', () => {
+  const key = (k: string, run: string | null) => ({ scope_hash: 'dh_SYN', route: 'POST /api/v1/plans/pln_SYN_one/messages', key: k, request_hash: 'sha256:r', response_status: 200, response_ref: null, run_id: run, created_at: T0, expires_at: '2027-07-02T04:30:05Z' });
+  const chatRun = (id: string, state: 'RUNNING' | 'DONE' = 'RUNNING') => ({ id, plan_session_id: 'pln_SYN_one', kind: 'CHAT' as const, state, started_at: T0, ended_at: state === 'DONE' ? T0 : null, last_seq: state === 'DONE' ? 3 : 0, result: state === 'DONE' ? 'NO_CHANGE' : null, terminal: null });
+  const row = (over: Partial<PlanMessageRecord>): PlanMessageRecord => ({ id: 'pmsg_SYN_1', plan_session_id: 'pln_SYN_one', run_id: null, turn_n: 1, role: 'USER', text_redacted: 'hi [contact]', redaction_counts: { contact: 1 }, screen_result: null, text: null, text_shown: null, notice_code: null, notice_template_id: null, model_called: false, based_on_version_n: 1, created_at: T0, ...over });
+
+  async function ready() {
+    const store = createMemoryStore();
+    await store.beginCompose(begin());
+    await store.finishRun('run_SYN_one', { state: 'DONE', ended_at: T0, last_seq: 1, result: 'VERSION_CREATED' });
+    return store;
+  }
+
+  test('beginRun: one RUNNING run per session (busy), the key replays, chat turns count; recordScreenedTurn is never refused by a running run', async () => {
+    const store = await ready();
+    assert.deepEqual(await store.beginRun({ run: chatRun('run_SYN_c1'), idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00001', 'run_SYN_c1'), chatTurn: true }), { created: true, turn_n: 1 });
+    const busy = await store.beginRun({ run: chatRun('run_SYN_c2'), idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00002', 'run_SYN_c2'), chatTurn: true });
+    assert.deepEqual([busy.created, 'busy' in busy && busy.busy.id], [false, 'run_SYN_c1']);
+    const replay = await store.beginRun({ run: chatRun('run_SYN_c3'), idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00001', 'run_SYN_c3'), chatTurn: true });
+    assert.deepEqual([replay.created, 'existing' in replay && replay.existing.run_id], [false, 'run_SYN_c1']);
+    const { turn_n: _t, ...user } = row({ run_id: 'run_SYN_e1', screen_result: 'EMERGENCY' });
+    const filed = await store.recordScreenedTurn({ run: chatRun('run_SYN_e1', 'DONE'), idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00004', 'run_SYN_e1'), messages: [user] });
+    assert.deepEqual(filed, { created: true, turn_n: 2 }, 'filed while run_SYN_c1 runs, under the next turn number');
+    assert.equal((await store.getSession('pln_SYN_one'))?.chat_turns, 2);
+    assert.equal((await store.activeRun('pln_SYN_one'))?.id, 'run_SYN_c1');
+  });
+
+  test('plan_messages: append-only rows with their role columns; a USER row is written with model_called false; pages by turn', async () => {
+    const store = await ready();
+    await store.appendMessages([row({}), row({ id: 'pmsg_SYN_2', role: 'ASSISTANT', text_redacted: null, redaction_counts: null, text: 'Is {{provider:stay_ccu_T01}} fine?', text_shown: 'Is Test Stay T01 (synthetic) fine?', model_called: true })]);
+    await assert.rejects(store.appendMessages([row({ id: 'pmsg_SYN_3', model_called: true })]), StoreConstraintError);
+    await assert.rejects(store.appendMessages([row({ id: 'pmsg_SYN_4', role: 'NOTICE', text_redacted: null, notice_code: 'EMERGENCY', notice_template_id: 'ntc_emergency.v2', text_shown: null })]), StoreConstraintError, 'a NOTICE row keeps the text as shown');
+    await assert.rejects(store.appendMessages([row({})]), StoreConstraintError, 'pkey');
+    await store.appendMessages([row({ id: 'pmsg_SYN_5', turn_n: 2 })]);
+    assert.deepEqual((await store.listMessages('pln_SYN_one', { afterTurn: 1, limit: 10 })).map((m) => m.id), ['pmsg_SYN_5']);
+    const out = await store.listMessages('pln_SYN_one', { afterTurn: null, limit: 10 });
+    (out[0] as PlanMessageRecord).text_redacted = 'changed';
+    assert.equal((await store.listMessages('pln_SYN_one', { afterTurn: null, limit: 1 }))[0]?.text_redacted, 'hi [contact]');
+  });
+
+  test('commitVersion writes the version and its key at once; a stale parent or a used key writes nothing; finishRunWithTrace ends a run once', async () => {
+    const store2 = createMemoryStore();
+    await store2.beginCompose(begin());
+    await store2.commitCompose({ version: version({ ai_trace_id: 'trc_SYN_one' }), trace: trace(), run: { id: 'run_SYN_one', ended_at: T0, last_seq: 1 } });
+    const v2 = version({ id: 'ver_SYN_2', n: 2, parent_n: 1, created_by: 'USER', ai_trace_id: null, diff: { schema_version: 'PlanDiff.v1', from_version: 1, to_version: 2, cause: { action: 'SET_LOCK' }, undoable: true, changes: [], totals: [] }, plan: { ...clone(planE01), version: 2, parent_version: 1, created_by: 'USER' } });
+    const jsonKey = { ...key('01JFZ8Q4W5T7RS9ABCDEF00010', null), route: 'PUT /lock' };
+    assert.deepEqual(await store2.commitVersion({ version: v2, idempotency: jsonKey }), { created: true });
+    assert.equal((await store2.getItinerary('pln_SYN_one'))?.current_version_n, 2);
+    assert.deepEqual(await store2.commitVersion({ version: { ...v2, id: 'ver_SYN_x' }, idempotency: { ...jsonKey, key: '01JFZ8Q4W5T7RS9ABCDEF00011' } }), { created: false, current_version: 2 });
+    assert.equal((await store2.commitVersion({ version: { ...v2, id: 'ver_SYN_y', n: 3, parent_n: 2, plan: { ...v2.plan, version: 3, parent_version: 2 } }, idempotency: jsonKey })).created, false, 'the key exists: nothing written');
+    assert.equal((await store2.getItinerary('pln_SYN_one'))?.current_version_n, 2);
+    await store2.beginRun({ run: chatRun('run_SYN_c9'), idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00012', 'run_SYN_c9'), chatTurn: false });
+    await store2.finishRunWithTrace('run_SYN_c9', { state: 'DONE', ended_at: T0, last_seq: 3, result: 'NO_CHANGE', terminal: { result: 'NO_CHANGE' } }, trace({ id: 'trc_SYN_c9', stage: 'CHAT', run_id: 'run_SYN_c9', attempts: 1 }));
+    assert.deepEqual([(await store2.getRun('run_SYN_c9'))?.terminal, (await store2.getTrace('trc_SYN_c9'))?.stage], [{ result: 'NO_CHANGE' }, 'CHAT']);
+    await assert.rejects(store2.finishRunWithTrace('run_SYN_c9', { state: 'DONE', ended_at: T0, last_seq: 3, result: 'NO_CHANGE', terminal: null }, null), StoreConstraintError);
   });
 });

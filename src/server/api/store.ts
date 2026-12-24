@@ -13,9 +13,10 @@
 //   the in-process run registry (runs.ts).
 // Every method is async, as a database call is.
 
-import type { IsoDateTime, Language, ReviewState } from '../../core/contracts/types/common.ts';
+import type { IsoDateTime, Language, NoticeCode, ReviewState } from '../../core/contracts/types/common.ts';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
+import type { WorkingSet } from '../planner/pipeline.ts';
 import type { PlanDiff, RunKind } from './types.ts';
 
 /** plan_sessions (0006; DM-16). */
@@ -58,6 +59,12 @@ export type VersionRecord = {
   ai_trace_id: string | null;
   review_state: ReviewState;
   plan: RenderedPlan;
+  /**
+   * What the version was built from (pipeline WorkingSet: candidate set, option sets, composition, costs), or null (a
+   * NOTICE_ONLY or COORDINATOR_FALLBACK version). Internal: never sent. WP-16 part 2 resolves chat placeholders with it
+   * and T-042b edits with it. WP-14 stores it as JSON with the version (proposed DM-24).
+   */
+  working_set: WorkingSet | null;
   created_at: IsoDateTime;
 };
 
@@ -74,6 +81,34 @@ export type RunRecord = {
   last_seq: number;
   /** The terminal event's result: VERSION_CREATED, NO_CHANGE, CANCELLED or the error code. */
   result: string | null;
+  /** WP-16 part 2: the terminal event's `data` (P5, P7), so a replay after the buffer is gone rebuilds it exactly (proposed DM-20 column); null for P1, which rebuilds from version 1. */
+  terminal?: Record<string, unknown> | null;
+};
+
+/** plan_messages (DM-15, DM-18), append-only: redacted text only, never raw text (T05-M1). */
+export type PlanMessageRecord = {
+  id: string;
+  plan_session_id: string;
+  run_id: string | null;
+  turn_n: number;
+  role: 'USER' | 'ASSISTANT' | 'NOTICE';
+  /** USER: the text after redaction and health-term stripping (WP-06 text_redacted). */
+  text_redacted: string | null;
+  /** USER: class -> count, no values (lower-case API classes). */
+  redaction_counts: Record<string, number> | null;
+  /** USER: the screen's notice code, or null. */
+  screen_result: NoticeCode | null;
+  /** ASSISTANT: the validated reply with placeholders unresolved (history never shows the model a number). */
+  text: string | null;
+  /** ASSISTANT: the reply as shown (resolved by code); NOTICE: the notice text as shown (T05-m6). */
+  text_shown: string | null;
+  notice_code: NoticeCode | null;
+  notice_template_id: string | null;
+  /** Rows are never updated: the USER row is written with false; the row that ends the turn carries the turn's value. */
+  model_called: boolean;
+  /** USER: the turn's base_version; ASSISTANT and NOTICE: the version current when written. */
+  based_on_version_n: number | null;
+  created_at: IsoDateTime;
 };
 
 /** idempotency_keys (0006; DM-19): hashes and IDs only, kept 24 h (DM-23). */
@@ -152,6 +187,12 @@ export class StoreConstraintError extends Error {
   override name = 'StoreConstraintError';
 }
 
+/** A run of P5 or P7: its row (RUNNING) and its key in one transaction; refused while another run of the session runs. */
+export type BeginRunResult = { created: true; turn_n: number | null } | { created: false; existing: IdempotencyRecord } | { created: false; busy: RunRecord };
+
+/** P8 (later P9, P11): the version and its JSON key in one transaction. */
+export type CommitVersionResult = { created: true } | { created: false; existing: IdempotencyRecord } | { created: false; current_version: number | null };
+
 export type PlanStore = {
   /** P1: session, itinerary, C8 record, run and idempotency key in one transaction; nothing is written if the key exists. */
   beginCompose(input: BeginComposeInput): Promise<ClaimResult>;
@@ -181,4 +222,23 @@ export type PlanStore = {
   getTrace(id: string): Promise<AiTraceRecord | null>;
   listTraces(planSessionId: string): Promise<AiTraceRecord[]>;
   listConsents(planSessionId: string): Promise<ConsentRecord[]>;
+  /**
+   * P5, P7: the run (RUNNING) and its idempotency key, in one transaction. Nothing is written if the key exists
+   * (replay it) or another run of the session is RUNNING (409 RUN_IN_PROGRESS). `chatTurn`: plan_sessions.chat_turns + 1
+   * and last_activity_at, and the new turn number is returned.
+   */
+  beginRun(input: { run: RunRecord; idempotency: IdempotencyRecord; chatTurn: boolean }): Promise<BeginRunResult>;
+  /**
+   * P5's emergency turn (API v1.2 P5 build rules): the run, already ended, its key, the chat count and the turn's rows in
+   * one transaction. Another running run never refuses it. Returns the turn number the rows were filed under.
+   */
+  recordScreenedTurn(input: { run: RunRecord; idempotency: IdempotencyRecord; messages: Omit<PlanMessageRecord, 'turn_n'>[] }): Promise<{ created: true; turn_n: number } | { created: false; existing: IdempotencyRecord }>;
+  /** Appends chat rows (never updated). */
+  appendMessages(rows: readonly PlanMessageRecord[]): Promise<void>;
+  /** Oldest first; `afterTurn` (exclusive) pages forward. */
+  listMessages(planSessionId: string, page: { afterTurn: number | null; limit: number }): Promise<PlanMessageRecord[]>;
+  /** RUNNING → DONE, CANCELLED or FAILED with the run's trace, in one transaction (P5, P7). */
+  finishRunWithTrace(runId: string, end: { state: Exclude<RunState, 'RUNNING'>; ended_at: IsoDateTime; last_seq: number; result: string; terminal: Record<string, unknown> | null }, trace: AiTraceRecord | null): Promise<void>;
+  /** P8: version n = current + 1 and its JSON key, in one transaction; nothing is written if the key exists or `version.parent_n` is no longer current. */
+  commitVersion(p: { version: VersionRecord; idempotency: IdempotencyRecord }): Promise<CommitVersionResult>;
 };

@@ -126,7 +126,8 @@ export function createPlannerLlm(transport: LlmTransport, options: PlannerLlmOpt
   };
   return {
     compose: (r: ComposeRequest) => call('compose', r.attempt, r.language, r.view, r.retry_message),
-    chat: (r: ChatRequest) => call('chat', 1, r.language, { view: r.view, text_redacted: r.text_redacted }, null),
+    // WP-16 part 2: history (PC-8), the allow-list and this turn's tool rounds travel with the turn; a reply retry is attempt 2 with block R.
+    chat: (r: ChatRequest) => call('chat', r.attempt ?? 1, r.language, { view: r.view, history: r.history ?? [], placeholders: r.placeholders ?? [], text_redacted: r.text_redacted, tool_rounds: r.tool_rounds ?? [] }, r.retry_message ?? null),
     regenerate: (r: RegenerateRequest) => call('regenerate', 1, r.language, r.context, null),
   };
 }

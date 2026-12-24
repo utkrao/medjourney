@@ -145,7 +145,15 @@ export type PipelineTrace = {
   composition: PlanComposition | null;
 };
 
-export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null };
+/**
+ * What a PLAN or LOGISTICS_ONLY version was built from (WP-16 part 2, T-042a): the candidate set, the generator's option
+ * sets, the accepted composition and the cost engine's result per option. The API stores it with the version, never
+ * sends it, and uses it to resolve a chat reply's placeholders exactly as the version's own texts (API v1.2 P5) and,
+ * in T-042b, to edit the version (P9, as evals/lib/edit.ts does on the same four inputs).
+ */
+export type WorkingSet = { candidateSet: CandidateSet; optionSets: OptionSets; composition: PlanComposition; costs: OptionCost[] };
+
+export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null; workingSet: WorkingSet | null };
 
 /** A request or a produced plan that fails its schema. Paths and keywords only, never values (they may be personal data). */
 export class PipelineSchemaError extends Error {
@@ -231,9 +239,9 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
     checkpoint();
     control.onStage?.(s, hub);
   };
-  const finish = (plan: RenderedPlan, trace: PipelineTrace, optionSets: OptionSets | null): PipelineResult => {
+  const finish = (plan: RenderedPlan, trace: PipelineTrace, optionSets: OptionSets | null, workingSet: WorkingSet | null = null): PipelineResult => {
     assertSchema(deps, 'RenderedPlan.v1.json', plan, 'the rendered plan');
-    return { plan, trace, optionSets };
+    return { plan, trace, optionSets, workingSet };
   };
   const noticeOnly = (stop: ScreenStop, asOf: string): PipelineResult =>
     finish(
@@ -380,7 +388,7 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
         validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
         config: config.render,
       });
-      return finish(plan, traceOf(plan.outcome, null, comp), os);
+      return finish(plan, traceOf(plan.outcome, null, comp), os, { candidateSet: cs, optionSets: os, composition: comp, costs });
     }
     return fallback('VALIDATION_FAILED');
   } catch (e) {

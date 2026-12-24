@@ -10,11 +10,11 @@
 // Records are deep-copied in and out, so no caller can change a stored row.
 
 import type { IsoDateTime } from '../../core/contracts/types/common.ts';
-import { StoreConstraintError, type AiTraceRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
+import { StoreConstraintError, type AiTraceRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
 
 const copy = <T>(value: T): T => structuredClone(value);
 
-const ID = { plan: /^pln_[A-Za-z0-9_]+$/, itinerary: /^iti_[A-Za-z0-9_]+$/, run: /^run_[A-Za-z0-9_]+$/, trace: /^trc_[A-Za-z0-9_]+$/, option: /^opt_[A-Z]$/ };
+const ID = { plan: /^pln_[A-Za-z0-9_]+$/, itinerary: /^iti_[A-Za-z0-9_]+$/, run: /^run_[A-Za-z0-9_]+$/, trace: /^trc_[A-Za-z0-9_]+$/, option: /^opt_[A-Z]$/, message: /^pmsg_[A-Za-z0-9_]+$/ };
 const RUN_KINDS = ['COMPOSE', 'CHAT', 'REGENERATE', 'REQUEST_CHANGE'];
 const RUN_STATES: readonly RunState[] = ['RUNNING', 'DONE', 'CANCELLED', 'FAILED'];
 const TRACE_STAGES = ['INTAKE', 'COMPOSE', 'REGENERATE', 'COPILOT', 'CHAT'];
@@ -71,6 +71,16 @@ function checkConsent(c: ConsentRecord): void {
   rule(c.withdrawn_at === null || c.withdrawn_at >= c.granted_at, 'consent_records_withdrawn_after_grant');
 }
 
+/** plan_messages (DM-15, DM-18): redacted rows only, each role with its own columns. */
+function checkMessage(m: PlanMessageRecord): void {
+  rule(ID.message.test(m.id), 'plan_messages_id_format');
+  rule(Number.isSafeInteger(m.turn_n) && m.turn_n >= 1, 'plan_messages_turn_positive');
+  rule(['USER', 'ASSISTANT', 'NOTICE'].includes(m.role), 'plan_messages_role');
+  if (m.role === 'USER') rule(typeof m.text_redacted === 'string' && m.text === null && m.notice_code === null && m.model_called === false, 'plan_messages_user_row (redacted text; model_called written false, rows are never updated)');
+  if (m.role === 'ASSISTANT') rule(typeof m.text === 'string' && typeof m.text_shown === 'string' && m.text_redacted === null && m.notice_code === null && m.model_called === true, 'plan_messages_assistant_row');
+  if (m.role === 'NOTICE') rule(m.notice_code !== null && typeof m.notice_template_id === 'string' && typeof m.text_shown === 'string' && m.text_redacted === null && m.text === null, 'plan_messages_notice_row (DM-18 text_shown, T05-m6)');
+}
+
 function checkKey(k: IdempotencyRecord): void {
   rule(k.expires_at > k.created_at, 'idempotency_keys_expiry');
   rule(k.response_ref === null || (typeof k.response_ref === 'object' && !Array.isArray(k.response_ref)), 'idempotency_keys_response_ref_object');
@@ -85,6 +95,7 @@ export function createMemoryStore(): PlanStore {
   const keys = new Map<string, IdempotencyRecord>();
   const traces = new Map<string, AiTraceRecord>();
   const consents: ConsentRecord[] = [];
+  const messages: PlanMessageRecord[] = [];
   const keyOf = (scope: string, route: string, key: string) => JSON.stringify([scope, route, key]);
   const live = (k: IdempotencyRecord | undefined, now: IsoDateTime): IdempotencyRecord | null => (k !== undefined && k.expires_at > now ? k : null);
 
@@ -216,6 +227,95 @@ export function createMemoryStore(): PlanStore {
 
     async listConsents(planSessionId) {
       return consents.filter((c) => c.plan_session_id === planSessionId).map(copy);
+    },
+
+    async beginRun({ run, idempotency, chatTurn }) {
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      const session = sessions.get(run.plan_session_id);
+      rule(session !== undefined, 'plan_runs_plan_session_id_fkey');
+      const busy = [...runs.values()].find((r) => r.plan_session_id === run.plan_session_id && r.state === 'RUNNING');
+      if (busy !== undefined) return { created: false, busy: copy(busy) }; // plan_runs_one_running_uq
+      checkRun(run);
+      rule(run.state === 'RUNNING' && !runs.has(run.id), 'plan_runs: a new run is RUNNING (pkey)');
+      checkKey(idempotency);
+      rule(idempotency.run_id === run.id, 'idempotency_keys: a stream route names its run');
+      runs.set(run.id, copy(run));
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      let turn: number | null = null;
+      if (chatTurn) {
+        const s = session as PlanSessionRecord;
+        s.chat_turns += 1;
+        s.last_activity_at = run.started_at;
+        turn = s.chat_turns;
+      }
+      return { created: true, turn_n: turn };
+    },
+
+    async recordScreenedTurn({ run, idempotency, messages: rows }) {
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      const session = sessions.get(run.plan_session_id);
+      rule(session !== undefined, 'plan_runs_plan_session_id_fkey');
+      checkRun(run);
+      rule(run.state === 'DONE' && !runs.has(run.id), 'plan_runs: a screened turn is filed as an ended run (pkey)');
+      checkKey(idempotency);
+      const turn = (session as PlanSessionRecord).chat_turns + 1;
+      const filed = rows.map((m) => ({ ...m, turn_n: turn }) as PlanMessageRecord);
+      for (const m of filed) {
+        checkMessage(m);
+        rule(m.plan_session_id === run.plan_session_id && !messages.some((x) => x.id === m.id), 'plan_messages_plan_session_id_fkey / pkey');
+      }
+      runs.set(run.id, copy(run));
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      (session as PlanSessionRecord).chat_turns = turn;
+      (session as PlanSessionRecord).last_activity_at = run.started_at;
+      messages.push(...filed.map(copy));
+      return { created: true, turn_n: turn };
+    },
+
+    async appendMessages(rows) {
+      for (const m of rows) {
+        checkMessage(m);
+        rule(sessions.has(m.plan_session_id) && !messages.some((x) => x.id === m.id), 'plan_messages_plan_session_id_fkey / pkey');
+        rule(m.run_id === null || runs.has(m.run_id), 'plan_messages_run_id_fkey');
+      }
+      messages.push(...rows.map(copy));
+    },
+
+    async listMessages(planSessionId, page) {
+      return messages.filter((m) => m.plan_session_id === planSessionId && (page.afterTurn === null || m.turn_n > page.afterTurn)).slice(0, page.limit).map(copy);
+    },
+
+    async finishRunWithTrace(runId, end, trace) {
+      const r = runs.get(runId);
+      rule(r !== undefined && r.state === 'RUNNING', 'a run ends once');
+      const next: RunRecord = { ...(r as RunRecord), ...end };
+      checkRun(next);
+      rule(end.state !== 'RUNNING', 'plan_runs_state');
+      if (trace !== null) {
+        checkTrace(trace);
+        rule(!traces.has(trace.id) && trace.run_id === runId && trace.plan_session_id === next.plan_session_id, "ai_traces: the run's own trace, once");
+      }
+      runs.set(runId, copy(next));
+      if (trace !== null) traces.set(trace.id, copy(trace));
+    },
+
+    async commitVersion({ version, idempotency }) {
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      const itinerary = itineraries.get(version.itinerary_id);
+      rule(itinerary !== undefined, 'itinerary_versions_itinerary_id_fkey');
+      const list = versions.get(version.itinerary_id) ?? [];
+      if (version.parent_n !== list.length || version.n !== list.length + 1) return { created: false, current_version: list.length === 0 ? null : list.length };
+      checkVersion(version);
+      checkKey(idempotency);
+      rule(!list.some((v) => v.id === version.id), 'itinerary_versions_pkey');
+      list.push(copy({ ...version, working_set: version.working_set ?? null }));
+      versions.set(version.itinerary_id, list);
+      (itinerary as ItineraryRecord).current_version_n = version.n;
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      return { created: true };
     },
   };
 }

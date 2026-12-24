@@ -72,6 +72,35 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
       if (o.data['version'] !== options[0]?.data['version']) problems.push(`option ${i + 1} is of another version`);
     });
   }
+  if (first.run_kind === 'CHAT') problems.push(...chatOrderProblems(events));
+  return problems;
+}
+
+/**
+ * API §2.8 CHAT order with T05-m1 (v1.1) and the v1.2 notes: `message`(USER) first (an EMERGENCY in a session with no
+ * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; any other notice, and the one
+ * `message`(ASSISTANT), end the turn: only the terminal event may follow. A screened turn has no model-phase event.
+ */
+export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
+  const problems: string[] = [];
+  const isNotice = (e: StreamEvent | undefined, code?: string) => e?.type === 'notice' && (code === undefined || e.data['code'] === code);
+  const first = events[0];
+  const userFirst = first?.type === 'message' && first.data['role'] === 'USER';
+  if (!userFirst && !isNotice(first, 'EMERGENCY')) problems.push('a CHAT run starts with message(USER)');
+  let ended = false;
+  events.forEach((e, i) => {
+    if (i === 0) return;
+    if (e.type === 'done' || e.type === 'error') return;
+    if (ended) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
+    if (e.type === 'message' && e.data['role'] === 'USER') problems.push(`a second message(USER) at seq ${e.seq}`);
+    if (isNotice(e, 'HEALTH_DETAIL_REMINDER')) {
+      if (!(i === 1 && userFirst)) problems.push(`HEALTH_DETAIL_REMINDER at seq ${e.seq} is not right after message(USER)`);
+      return;
+    }
+    if (e.type === 'notice' || (e.type === 'message' && e.data['role'] === 'ASSISTANT')) ended = true;
+  });
+  const done = events[events.length - 1];
+  if (done?.type === 'done' && done.data['no_change_reason'] === 'SCREENED' && events.some((e) => ['tool_status', 'action_required', 'plan_changed', 'option', 'warning'].includes(e.type) || (e.type === 'message' && e.data['role'] === 'ASSISTANT'))) problems.push('a screened turn has a model-phase event');
   return problems;
 }
 

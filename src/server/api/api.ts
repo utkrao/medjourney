@@ -1,15 +1,18 @@
-// The planner API, part 1 (WP-16; API contract v1.1 §1–§5, §9; C-32, C-34; brief T-038).
+// The planner API (WP-16; API contract v1.2 §1–§5, §9; C-32, C-34; briefs T-038, T-042a).
 //
 //   POST /api/v1/plans                                  P1  create plan (stream, COMPOSE)
 //   GET  /api/v1/plans/{plan_id}                        P2  current version (PlanView)
 //   GET  /api/v1/plans/{plan_id}/versions/{n}           P3  version n (PlanView)
-//   GET  /api/v1/plans/{plan_id}/versions               P4  version list
+//   GET  /api/v1/plans/{plan_id}/versions               P4  version list (PlanVersionList)
+//   POST /api/v1/plans/{plan_id}/messages               P5  chat turn (stream, CHAT)          chat.ts (part 2)
+//   GET  /api/v1/plans/{plan_id}/messages               P6  chat history (PlanMessageList)    chat.ts (part 2)
+//   PUT  /api/v1/plans/{plan_id}/items/{item_id}/lock   P8  lock or unlock (PlanView)         edits.ts (part 2)
 //   GET  /api/v1/plans/{plan_id}/runs/{run_id}/events   P15 resume a run's events (stream)
 //   POST /api/v1/plans/{plan_id}/runs/{run_id}/cancel   P16 cancel a run (202)
 //
 // Framework-neutral: `handle(Request) → Response` on the Node 26 Web globals, SSE over ReadableStream (C-34). The
 // node:http adapter (node-adapter.ts) is for local runs; tests call `handle` directly and bind no port.
-// Every route not built yet (P5–P14, part 2) and every unknown path answers 404 PLAN_NOT_FOUND. No handler lets a raw
+// Every route not built yet (P7, P9–P14: T-042a/T-042b) and every unknown path answers 404 PLAN_NOT_FOUND. No handler lets a raw
 // exception out: anything unexpected is 500 INTERNAL_ERROR (or a stream `error`) with an alert of codes and IDs.
 
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
@@ -28,8 +31,9 @@ import { composeTraceRow } from './traces.ts';
 import type { PlanEvent } from './types.ts';
 import { planSessionView, planView, versionListItem } from './views.ts';
 
+
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
-export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns';
+export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
 export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
@@ -424,7 +428,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     const doneSeq = run.nextSeq() + events.length;
     try {
       await deps.store.commitCompose({
-        version: { id: newId('ver'), itinerary_id: ids.itinerary, n: 1, parent_n: null, created_by: plan.created_by, diff: null, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, created_at: plan.created_at },
+        version: { id: newId('ver'), itinerary_id: ids.itinerary, n: 1, parent_n: null, created_by: plan.created_by, diff: null, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, working_set: first.result.workingSet, created_at: plan.created_at },
         trace: composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan, trace, cancelled: false, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }),
         run: { id: ids.run, ended_at: nowIso(), last_seq: doneSeq },
       });

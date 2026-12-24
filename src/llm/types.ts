@@ -149,6 +149,15 @@ export type ChatRequest = {
   /** The user's turn, redacted and screened by WP-06 (only `text_redacted` is ever sent). */
   text_redacted: string;
   language: 'en' | 'bn';
+  /** WP-16 part 2 (T-042a): the history of chatHistory() (PC-8): stored redacted turns, placeholders unresolved. */
+  history?: readonly { role: 'user' | 'assistant'; text: string }[];
+  /** Block B <placeholders>: the version's allow-list. */
+  placeholders?: readonly string[];
+  /** This turn's tool rounds so far: the model's tool calls and code's results (IDs, booleans and placeholders only). */
+  tool_rounds?: readonly { calls: readonly ToolCall[]; results: readonly { tool_use_id: string; content: unknown }[] }[];
+  /** 1 for the first call, 2 for the reply retry (with block R in retry_message). Default 1. */
+  attempt?: number;
+  retry_message?: string | null;
 };
 
 export type RegenerateRequest = {
