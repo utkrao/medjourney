@@ -1,7 +1,7 @@
-# MedJourney API contract v1.2: planner first
+# MedJourney API contract v1.2.1: planner first
 
-Sprint 2 · T-005 · 24 Dec 2026 · **v1.1: Sprint 3 · T-032b · 24 Dec 2026** · **v1.1.1: T-038 fix pass, 24 Dec 2026 (documentation only)** · **v1.2: Sprint 4 · T-042a · 24 Dec 2026** · Owner: mj-tech-lead · Readers: the WP-16 (planner API) and WP-17 (planner UI) builders, mj-ai-engineer (T-045), mj-qa-engineer (T-046).
-**Status: v1.2, for cross-review T-045 and QA T-046.** v1.0 closed X-M9 (QA T-031). v1.1 closed T-031's four Majors T05-M1 to M4, answered its Minors T05-m1 to m7 and nit T05-n1, corrected P14 (B-8) and adopted contracts v1.4 (C-32). v1.2 adopts contracts v1.5 (T-041, C-42) and closes the API items routed to it: H-2, J-11, K-2, K-5, K-6, K-8, the PlanVersionList schema, the Q17 notice pin, P9's REMOVE_ITEM and ADD_ITEM (PC-10) and the examples' v1.5 text. The changelogs below have one line per change, newest first.
+Sprint 2 · T-005 · 24 Dec 2026 · **v1.1: Sprint 3 · T-032b · 24 Dec 2026** · **v1.1.1: T-038 fix pass, 24 Dec 2026 (documentation only)** · **v1.2: Sprint 4 · T-042a · 24 Dec 2026** · **v1.2.1: Sprint 4 · T-042c · 24 Dec 2026** · Owner: mj-tech-lead · Readers: the WP-16 (planner API) and WP-17 (planner UI) builders, mj-ai-engineer (T-045), mj-qa-engineer (T-046).
+**Status: v1.2.1, for cross-review T-045 and QA T-046.** v1.2.1 adopts contracts v1.5.1, records P10, P12, P13, P14 and the new enquiry route P17 as WP-16 part 2 built them (T-042c), applies T-047's API hand-offs and updates the §12 go-live list. v1.0 closed X-M9 (QA T-031). v1.1 closed T-031's four Majors T05-M1 to M4, answered its Minors T05-m1 to m7 and nit T05-n1, corrected P14 (B-8) and adopted contracts v1.4 (C-32). v1.2 adopts contracts v1.5 (T-041, C-42) and closes the API items routed to it: H-2, J-11, K-2, K-5, K-6, K-8, the PlanVersionList schema, the Q17 notice pin, P9's REMOVE_ITEM and ADD_ITEM (PC-10) and the examples' v1.5 text. The changelogs below have one line per change, newest first.
 
 | File | What it is |
 |---|---|
@@ -11,9 +11,25 @@ Sprint 2 · T-005 · 24 Dec 2026 · **v1.1: Sprint 3 · T-032b · 24 Dec 2026** 
 | `schemas/PlanView.v1.json` | **v1.1 (T05-M2):** the JSON view every plan read returns (P2, P3, P8, P9, P11, P14), with the client projection enforced |
 | `schemas/PlanVersionList.v1.json` | **v1.2:** P4's version list |
 | `schemas/PlanMessageList.v1.json` | **v1.2:** P6's message list (chat history) |
-| `examples/` | 13 files, all validated by script (§11): E01 create stream, COORDINATOR_FALLBACK stream, EMERGENCY turn, chat change, dates-form turn, single-event runs, two diffs, the three versions they come from and two PlanViews. v1.2: contracts v1.5 text and a dialable synthetic emergency number |
+| `examples/` | 13 files, all validated by script (§11): E01 create stream, COORDINATOR_FALLBACK stream, EMERGENCY turn, chat change, dates-form turn, single-event runs, two diffs, the three versions they come from and two PlanViews. v1.2: contracts v1.5 text and a dialable synthetic emergency number. v1.2.1: the E29 change per contracts v1.5.1 §7.5 and `optgen-1.5.1` |
 
-**This API carries the planner contracts; it does not redefine them.** PlanRequest, RenderedPlan, the chat tools, `MOVE_ITEM_DATE`, `REMOVE_ITEM` and `ADD_ITEM`, the validator and the message catalogue are **contracts v1.5** (`Sprint-1/planner/`, frozen in `app/contracts/v1.5`; C-41, C-42). Field names here are theirs (checked by script, §11). Where the API needs something the contracts lack, §10 proposes it; nothing in `Sprint-1/planner/` was edited.
+**This API carries the planner contracts; it does not redefine them.** PlanRequest, RenderedPlan, the chat tools, `MOVE_ITEM_DATE`, `REMOVE_ITEM` and `ADD_ITEM`, the validator and the message catalogue are **contracts v1.5.1** (`Sprint-1/planner/`, frozen in `app/contracts/v1.5.1`; C-41, C-42, C-44). Field names here are theirs (checked by script, §11). Where the API needs something the contracts lack, §10 proposes it; nothing in `Sprint-1/planner/` was edited.
+
+### v1.2.1 changelog (T-042c, 24 Dec 2026)
+
+`MJ-Contract: api-v1.2.1; contracts-v1.5.1`. A schema pattern changes and an endpoint is added, so this is a new frozen copy (`app/contracts/api-v1.2.1`), not a documentation patch.
+
+| # | Change (where) | Closes |
+|---|---|---|
+| 1 | Contracts v1.5.1 adopted: the P7 re-rank (§7.5, `rerankSlot`), L-2's refusals, L-3/X-3 look-alike brackets, L-5; CONSTRAINT_NOT_APPLICABLE joins EDIT_NOT_ALLOWED's reasons (P7 422; P5 a tool result) (§2.6, P7) | C-44, Q23; T-047 hand-off 1 |
+| 2 | Every no-bracket pattern of the API schemas (PlanView, PlanEvent, and for the same texts PlanMessageList and PlanDiff) holds contracts §5.2 rule 4's 30 characters: ASCII `[ ] { }` and 26 look-alikes, as RenderedPlan.v1 (§2.9) | T-047 hand-off 4 (K-1, L-3) |
+| 3 | E29 examples: `stay_ccu_T02`'s reason codes are ACCESSIBLE only and its LOWEST_RANGE "Why this?" line is gone (under §7.5, T03 is cheaper); the version's `validation.checks_run` lists V2, which the regenerate validator runs; every example says `optgen-1.5.1`. Checked against the app's own output for the same change; the app's overlay `CONTRACTS_V151_EXAMPLE_TEXT` is deleted (§11) | T-047 hand-off 3 |
+| 4 | P10 as built: recompute (no model) on the version's own options with locks pinned, picks and removals kept, reason codes drop only, V16 plus C-19's full-tie rule, else a recompose; recompose = P1's compose run with PC-7, cause RECOMPOSE, one daily plan, a generation slot; a lock it can't keep is 409 EDIT_BLOCKED with `blocked_by` before the stream; Undo returns from a NOTICE_ONLY or COORDINATOR_FALLBACK version P10 made (§3, §4 P10) | WP-16 part 2; PC-7 (C-45) |
+| 5 | P12, P13 and P14 as built, including P13's metrics-only traces with the J-10 rule behind one setting `erasure_drop_retrieved_ids`, **pending counsel (FA-3, DM-17)** (§2.7, §2.12, §4) | WP-16 part 2; J-10 |
+| 6 | New P17 `POST /plans/{plan_id}/enquiries`: email only, the notice code, the contact consent, stored with the plan; no outbound email (a local log of IDs and the code) (§1, §4 P17, §7) | T05-m7 (C-33, C-44) |
+| 7 | §12: T05-m7's route is built; the condition stays open until replies are staffed, counsel's contact-consent text exists and an outbound email channel is approved. J-1 and J-4 unchanged and open | T05-m7, J-1, J-4 |
+| 8 | Bodies: an unknown member is reported at its parent's path, never by its name (K-4); P13 and P16 take no body (no Content-Type needed) or `{}` (K-9) (§2.1, §2.6, P13, P16) | **K-4**, **K-9** |
+| 9 | Configuration: `erasure_drop_retrieved_ids` (J-10, pending counsel) and `consent_text_versions` (C1 for P17, C2/C3/C7 for P12; null = no current text, the route fails closed) (§2.7) | J-10, C-44 |
 
 ### v1.2 changelog (T-042a, 24 Dec 2026)
 
@@ -99,6 +115,7 @@ Base path `/api/v1`. "Stream" = `200 text/event-stream` with PlanEvent.v1 events
 | P14 | `POST /plans/{plan_id}/claim` | View | No | FA-10, AC-A5, AC-D12 |
 | P15 | `GET /plans/{plan_id}/runs/{run_id}/events` | Stream (resume) | No | UX "stream drops" (T-003 §4) |
 | P16 | `POST /plans/{plan_id}/runs/{run_id}/cancel` | 202 | Stops further calls | UX 02-C "Stop planning", 05-B "Stop" |
+| P17 | `POST /plans/{plan_id}/enquiries` | 201 | No | **v1.2.1:** T05-m7 (the record behind a contact promise); F-15; C-44 |
 
 Path style: sub-resources (`/claim`, `/regenerate`) replace PRD-3 §15.5's colon verbs (`plans/{id}:claim`), because a colon inside a Next.js dynamic segment is captured as part of the ID. PRD-3 §15.5's free-text `"instruction"` on regenerate is dropped: free text reaches the planner only through P5, behind the screens (F-13, E94).
 
@@ -109,8 +126,8 @@ Path style: sub-resources (`/claim`, `/regenerate`) replace PRD-3 §15.5's colon
 ### 2.1 Transport and format
 - HTTPS only. JSON in UTF-8. Request bodies need `Content-Type: application/json` (otherwise 415); this also stops simple cross-site form posts.
 - `snake_case` names. Dates `YYYY-MM-DD`; timestamps UTC ISO 8601 with `Z`. Money is integer minor units with a currency, in the RenderedPlan shapes (ADR-007).
-- Request bodies are closed: an unknown field is a 400. Body limit 16 KB; chat text 1–1,000 characters.
-- Every response carries `Cache-Control: no-store` (plans hold the procedure and travel details, class PD), `MJ-Contract: api-v1.2; contracts-v1.5` (v1.2) and `X-Request-Id` (the client's value if it sent a ULID, else the server's). Plans are always returned in the client projection (§2.9).
+- Request bodies are closed: an unknown field is a 400 (**v1.2.1, K-4:** reported at its parent's path with UNKNOWN_FIELD; a member's name is submitted content too, so it is never echoed). Body limit 16 KB; chat text 1–1,000 characters. **v1.2.1 (K-9):** P13 and P16 take no body; a request with no body needs no `Content-Type`, and `{}` as JSON is accepted too.
+- Every response carries `Cache-Control: no-store` (plans hold the procedure and travel details, class PD), `MJ-Contract: api-v1.2.1; contracts-v1.5.1` (v1.2.1) and `X-Request-Id` (the client's value if it sent a ULID, else the server's). Plans are always returned in the client projection (§2.9).
 
 ### 2.2 IDs
 | Thing | Pattern | Notes |
@@ -137,6 +154,7 @@ Production IDs are ULIDs after the prefix. Examples use readable synthetic IDs. 
 | **CLAIMED** (`user_id` set) | The account session (auth provider not chosen: out of scope). The device cookie no longer opens a claimed plan | P2–P13, P15, P16 on own plans. P13 only while no journey exists |
 | Anyone else | — | 404 for every plan route: a plan's existence is never revealed |
 
+- **v1.2.1 (T-042c): accounts.** The account session comes from WP-20 (provider not chosen); WP-16 takes it through an injected resolver. Without one, every caller is anonymous and P12 and P14 answer 401. A claimed plan opens only with its owner's account, never with the cookie. Idempotency keys and burst limits are scoped to the user when signed in, else to the device.
 - **Cross-site requests.** Cookie-authenticated writes also need an `Origin` header on the configured allow-list (403 otherwise). With `SameSite=Lax` and the JSON content type, that closes CSRF without a token.
 - **Expiry.** An anonymous session expires 30 days after creation (PRD-2 §11.2) unless claimed. Between expiry and the daily purge, routes answer 410 `PLAN_EXPIRED` (UX 03-G). After the purge, 404; the client shows 03-G from the `expires_at` it last saw.
 - Staff access (review queue, copilot) goes through the console API, not these routes (§7).
@@ -174,11 +192,11 @@ Optional members, by code: `fields[]` = `{path (JSON pointer), reason}` with rea
 | LANGUAGE_NOT_AVAILABLE | 422 | No | v1.1 (W-2): the request's `language` has no catalogue text yet (only `en` until FA-8). Checked before any stream opens, retrieval or model call (`LanguageNotAvailableError`); `fields[]` points at `/request/language` |
 | PAYLOAD_TOO_LARGE | 413 | No | Body over 16 KB |
 | IDEMPOTENCY_KEY_REUSED | 422 | No | Same key, different body |
-| EDIT_NOT_ALLOWED | 422 | No | P8/P9 target can't take that edit; `reason` in HOSPITAL_DECIDES, SET_BY_CLEARANCE, SET_BY_RULES, CARE_FROM_DISCHARGE_PLAN, NO_DATES, NOT_LOCKABLE, NOT_REGENERABLE, INVALID_RANGE, IN_THE_PAST, FIELD_NOT_CHANGEABLE; **v1.2 (P9 REMOVE_ITEM, ADD_ITEM; contracts v1.5 §7.4):** REQUIRED_BY_RULES, NEEDED_FOR_DATES, SET_BY_CODE, NOT_IN_OPTION, ALREADY_PRESENT, CANDIDATE_NOT_LISTED |
+| EDIT_NOT_ALLOWED | 422 | No | P8/P9 target can't take that edit; `reason` in HOSPITAL_DECIDES, SET_BY_CLEARANCE, SET_BY_RULES, CARE_FROM_DISCHARGE_PLAN, NO_DATES, NOT_LOCKABLE, NOT_REGENERABLE, INVALID_RANGE, IN_THE_PAST, FIELD_NOT_CHANGEABLE; **v1.2 (P9 REMOVE_ITEM, ADD_ITEM; contracts v1.5 §7.4):** REQUIRED_BY_RULES, NEEDED_FOR_DATES, SET_BY_CODE, NOT_IN_OPTION, ALREADY_PRESENT, CANDIDATE_NOT_LISTED; **v1.2.1 (C-44):** CONSTRAINT_NOT_APPLICABLE (P7: a constraint that doesn't apply to the slot, contracts §7.5) |
 | VERSION_CONFLICT | 409 | No | `base_version` is not current |
 | RUN_IN_PROGRESS | 409 | Yes, after the run | Another run is active |
 | ITEM_LOCKED | 409 | No | Regenerate or move a locked item |
-| EDIT_BLOCKED | 409 | No | The change would make a rule BLOCK in USER_EDIT context (e.g. D3, D7, D10, D17, D20). No version is written |
+| EDIT_BLOCKED | 409 | No | The change would make a rule BLOCK in USER_EDIT context (e.g. D3, D7, D10, D17, D20). No version is written. **v1.2.1:** P10 also answers it, with `blocked_by`, for a lock its recompose can't keep (PC-7) |
 | UNDO_NOT_AVAILABLE | 409 | No | Current version has no undoable change (§4, P11) |
 | PLAN_READ_ONLY | 409 | No | `reason` JOURNEY_REQUESTED (after P12) or NOT_EDITABLE_OUTCOME (NOTICE_ONLY or COORDINATOR_FALLBACK version) |
 | JOURNEY_EXISTS / ALREADY_CLAIMED / PLAN_HAS_JOURNEY | 409 | No | P12 twice with another body; P14 on a plan claimed by someone else; P13 after P12 |
@@ -222,6 +240,8 @@ Values are **configuration, not code** ([E], set by ops before G1). Counters liv
 | `emergency_number` | India's public emergency number: 112 (ERSS) [VERIFY, founder action FA-13]; empty until verified, and the server refuses to start while it is empty (H-3, C-34) or not dialable (J-3: ASCII digits, an optional leading "+", single spaces or hyphens between digit groups, 2–15 digits) | One value (v1.1, T05-M3; C-28): fills `[EMERGENCY NUMBER]` in "If you're already in India, call [EMERGENCY NUMBER]." Never the home country's number, never keyed by origin or nationality. **v1.2 (K-2):** a number whose digits are all zeros (the synthetic-data rule's form, e.g. `0000-0000`) is refused unless the **test-only** setting `allow_synthetic_emergency_number` is on; only tests and the local demo set it, never a deployed configuration. Examples use the synthetic `0000-0000` |
 | `allow_synthetic_emergency_number` | false | **v1.2 (K-2), test-only:** lets an all-zero synthetic `emergency_number` start the server (tests, the local demo). Never set in a deployed configuration |
 | `c8_text_version` | Current C8 notice ID (T-010/T-017 text) | P1 consent check |
+| `consent_text_versions` | `{c1, c2, c3, c7}`, each null until its text exists | **v1.2.1:** P17 checks C1 (contact consent; its wording waits for counsel, C-44), P12 checks C2, C3 and C7. null = no consent can be current: the route answers 403 (fails closed) |
+| `erasure_drop_retrieved_ids` | true | **v1.2.1 (J-10), PENDING COUNSEL (FA-3, DM-17):** whether P13 drops `ai_traces.retrieved_ids` (record IDs that name the procedure). true drops them; only counsel's written answer may set false |
 
 ### 2.8 Streaming (SSE)
 - Response: `200`, `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store`, `X-Accel-Buffering: no`, plus `MJ-Plan-Id` and `MJ-Run-Id` headers. Clients use `fetch` with a streamed body (EventSource can't POST).
@@ -304,9 +324,10 @@ Every change to what a plan holds creates a new, append-only version (`itinerary
 | P8, P9, P11 | — | — | A version |
 | P10 | — | COMPOSE row when it recomposes | A version |
 | P12 | — | — | `journeys` row, `consent_records` (C2, C3 per hospital, C7), audit `JOURNEY_REQUESTED` |
-| P13 | Deleted | Rows of the session keep metrics only (DM-17) | Session, itinerary and versions deleted; C8 withdrawal recorded; audit `PLAN_SESSION_DELETED` (IDs only) |
+| P13 | Deleted | Rows of the session keep metrics only (DM-17; v1.2.1: metric flags only, `retrieved_ids` per `erasure_drop_retrieved_ids`) | Session, itinerary, versions (with working sets), runs, the plan's keys and enquiries deleted; C8 withdrawal recorded; audit `PLAN_SESSION_DELETED` (IDs only) |
 | P14 | No change: message expiry derives from `plan_sessions` (`expires_at` cleared, then `last_activity_at`; DM-15r), so the append-only table is never updated (B-8) | — | `plan_sessions.user_id`, `claimed_at`, `expires_at` null; audit `PLAN_CLAIMED` |
 | P2–P4, P6, P15, P16 | — | — (P16: the interrupted call's trace is still written) | — |
+| P17 | — | — | **v1.2.1:** the enquiry (plan, version, notice code, email address) and its C1 consent record; the transport logs the enquiry ID, plan ID and notice code only, never the address |
 
 ---
 
@@ -337,8 +358,8 @@ Every change to what a plan holds creates a new, append-only version (`itinerary
 
 - `plan` is the version in the client projection (§2.9): RenderedPlan.v1 with the projection constraints (`PlanView.v1.json#/$defs/client_plan`). It is null only when no version exists yet (a P1 run cancelled before version 1). Above, it is shown as null to keep the block short; `examples/PlanView.E01-v2-move-flight-out.json` (P9's response) and `examples/PlanView.E124-fallback-version.json` (P2 on a fallback) are full ones.
 - `diff_from_parent` is the version's PlanDiff.v1, or null for version 1. P8, P9 and P11 return the new version and its diff, so the UI can draw "What changed" and Undo without another call.
-- `read_only_reason`: JOURNEY_REQUESTED or NOT_EDITABLE_OUTCOME. `chat.disabled_reason`: C8_MISSING, READ_ONLY (the plan is read-only), LIMIT_REACHED or, **v1.2 (J-11)**, NO_VERSION (the session has no version yet: a P1 run cancelled before version 1). The first that applies, in that order.
-- `undo.available` is true when the current version has a parent, was created by P5, P7, P8, P9, P10 or by a recompose, and is not itself an undo, and the plan is not read-only.
+- `read_only_reason`: JOURNEY_REQUESTED or NOT_EDITABLE_OUTCOME (v1.2.1: JOURNEY_REQUESTED first; `journey_id` is set by P12). `chat.disabled_reason`: C8_MISSING, READ_ONLY (the plan is read-only), LIMIT_REACHED or, **v1.2 (J-11)**, NO_VERSION (the session has no version yet: a P1 run cancelled before version 1). The first that applies, in that order.
+- `undo.available` is true when the current version has a parent, was created by P5, P7, P8, P9, P10 or by a recompose, and is not itself an undo, and the plan is not read-only. **v1.2.1:** also on a NOTICE_ONLY or COORDINATOR_FALLBACK version that a P10 recompose made ("Undo returns to the plan", P10), unless a journey exists; P11 accepts it.
 
 **Version list** (P4; **v1.2: `schemas/PlanVersionList.v1.json`**): `{"plan_id", "current_version", "versions": [{"version", "parent_version", "created_at", "created_by", "outcome", "review_state", "cause_action", "changes_count", "options_changed"}]}`, newest first, 50 per page (`?before=<version>`). `cause_action` is the diff's `cause.action` (null for version 1).
 
@@ -502,6 +523,11 @@ The `provider_ref` and `cost` entries are the ones the eval harness writes (`cha
 
 Eval mapping: SHIFT_WINDOW (E30, E97) = `timing.from`/`to` shifted; SET_REQUEST_FIELD (E96) = that path.
 
+**P10 build rules (v1.2.1, T-042c).** Body `{"base_version", "changes"}`, closed. Checks: access · read-only after a journey (409) · C8 (403) · `base_version` (409; null only with no version) · active run (409) · the merged request (400, paths under `/changes`) · `language` or `consent_c8` changed (422 FIELD_NOT_CHANGEABLE) · a patch that changes nothing (400 CONSTRAINT). A NOTICE_ONLY or COORDINATOR_FALLBACK version may take new answers (always a recompose). The request edits work from is the version's own `inputs_snapshot`, so later edits use the new answers and Undo restores the old ones.
+- **Recompute** (every changed path in the four above, an editable plan with its working set): the generator rebuilds the version's own options (same hospitals, labels and order), rules in USER_EDIT, locked items pinned (PC-7); the version's picks stay (each must still be a candidate of its slot, else it recomposes), slots keep their candidates (a P7 re-rank stays), items the user removed stay removed; reason codes drop only; assumption codes still allowed are kept and newly mandatory ones added (code-rendered sentences); missing-information fields not allowed any more are dropped (V14). Then cost engine, rules in USER_EDIT (any BLOCK: 409 EDIT_BLOCKED with `blocked_by`, nothing stored), V16 against the options that are not CUSTOM, **plus C-19's full-tie rule:** a remaining EARLIEST or LOWEST_COST whose metric ties across two or more suggested options fails too (it would imply the others are later or dearer). A failure recomposes. Labels are kept; the diff's cause is `{action: REQUEST_CHANGE, via: UI, fields}` and dates move with `moved_by` RECOMPUTE. Events: `progress` (visa_timing, composing) → the version's `notice`s → `plan_changed` → `option` × every option → `warning`* → `done` (`model_called` false). The kill switch doesn't apply (no model).
+- **Recompose:** before the stream, the run's retrieval is read once and the screens run on the new answers; with locks, the generator is probed with them, and a lock the run can't keep is 409 EDIT_BLOCKED with `blocked_by` (no slot, count or call). Then the daily plan limit (429 DAILY_PLANS) and a generation slot (503). The run is P1's compose run (COMPOSE events, no `plan_changed`): version n + 1, `created_by` AI, cause `{action: RECOMPOSE, via: UI, fields}`, AI_DRAFT, locked items pinned (contracts §7.3, PC-7; a pinned item renders `locked` true and keeps its USER mark). Kill switch: P1's coordinator hand-off version with the new answers. A screen on the new answers: a NOTICE_ONLY version, no plan counted. Undo returns to the version before either. `base_version` null ("Start again"): version 1, no diff.
+- **PC-7 readings where contracts §7.3 is silent** (for T-045 and the next contracts version): a lock follows its hospital to the new option; a locked hospital keeps an option (placed as a chosen hospital, without PATIENT_PREFERENCE; unplaced means the Q17 notice); hospital items keep the hospital and take the hospital's dates; a pinned flight's followers (pre-op stay, pickup) move with it one level; "retrievable" = in the slot's eligible pool for the option (D10 included), else unpinned and flagged NEEDS_COORDINATOR; a pinned candidate carries no comparative reason code; a parent WARN stays WARN only if the rule is in a pinned item's `rule_refs` and its warning codes are ones the parent showed. The run's trace lists the locks kept and dropped.
+
 ### P11 · Undo
 `POST /api/v1/plans/{plan_id}/undo` with `{"base_version": 2}` → PlanView.
 
@@ -529,6 +555,8 @@ Eval mapping: SHIFT_WINDOW (E30, E97) = `timing.from`/`to` shifted; SET_REQUEST_
 | Rule context, kill switch | Not applicable · unaffected |
 | `ai_traces`, `plan_messages` | Nothing |
 
+**P12 build rules (v1.2.1, T-042c).** Body `{"base_version", "hospital_ids", "role", "consents"}`, closed. Checks in this order: access (404) · the account that claimed the plan (401 otherwise, also for an anonymous plan: sign up and claim first) · an idempotency replay (201 as stored) · a journey already (409 JOURNEY_EXISTS) · `base_version` (409) · outcome PLAN or LOGISTICS_ONLY (409 PLAN_READ_ONLY NOT_EDITABLE_OUTCOME) · active run (409) · the option (404 OPTION_NOT_FOUND) · each hospital verified, of the plan's hub and procedure, in the version's candidate set (400 CONSTRAINT at `/hospital_ids/i`), at least one unless LOGISTICS_ONLY (400 RANGE) · C2, one C3 per hospital, and C7 for CAREGIVER at `consent_text_versions` (403 CONSENT_REQUIRED, MISSING or OUTDATED). One store transaction writes the journey (PLANNING, linked to the itinerary, version and option), the consent records, the audit row and the key; the itinerary gets the journey ID. The plan view then shows `journey_id`, `read_only` true with JOURNEY_REQUESTED, chat disabled READ_ONLY and no Undo; P5 (except the emergency), P7–P11 and P10 answer 409 PLAN_READ_ONLY JOURNEY_REQUESTED, and P13 409 PLAN_HAS_JOURNEY. The journey row and the response hold no money figure (C-12).
+
 ### P13 · Delete the plan (C8 withdrawal)
 `DELETE /api/v1/plans/{plan_id}` → 204.
 
@@ -537,6 +565,7 @@ Eval mapping: SHIFT_WINDOW (E30, E97) = `timing.from`/`to` shifted; SET_REQUEST_
 | Who | The anonymous device that made it, or the owner of a claimed plan with no journey (409 `PLAN_HAS_JOURNEY` otherwise: after a journey, withdrawal follows the C2 flow, AC-A3) |
 | Effect, at once and in one transaction | Cancel any active run (it ends with `error` PLAN_NOT_FOUND, not retryable) · delete `plan_messages`, versions, options, items, the itinerary and the plan session (with `inputs`) · record the C8 withdrawal (the consent record keeps IDs and times only) · `ai_traces` rows of the session: drop `output` and `inputs_hash`, null `plan_session_id`, keep the metrics (stage, versions, tokens, cost, latency, validation codes) for the planner cost and quality reports (DM-17; [COUNSEL] confirm that metrics-only rows may stay) · audit `PLAN_SESSION_DELETED` with IDs only · rate-limit counters stay until they expire (24 h) |
 | After | Every route answers 404 |
+| v1.2.1 build rules (T-042c) | No body, or `{}` (K-9). P13's own key is looked up first and kept (it is scoped to the caller, not to the plan), so a retry with it replays 204. One store transaction deletes the chat rows, every version with its working set, the runs, the plan's keys and enquiries, the itinerary and the session; rewrites the session's traces to metrics only (no `output`, `inputs_hash`, `refusal`, session or run; metric flags only: kill switch, explanation shown, cancelled, fault, error code, outcome, fallback reason, transport error, text dropped; `erased_at` set); appends the C8 withdrawal (IDs and times) and the audit row. Whether `retrieved_ids` go is the one setting `erasure_drop_retrieved_ids`, **pending counsel (FA-3, DM-17; review J-10)**: true (the default) drops them. An active run ends at once with `error` PLAN_NOT_FOUND; its later writes end quietly (a run end is a no-op; a late trace is stored erased) |
 | RenderedPlan fields | The plan is gone |
 | Kill switch | Unaffected |
 
@@ -546,6 +575,7 @@ Eval mapping: SHIFT_WINDOW (E30, E97) = `timing.from`/`to` shifted; SET_REQUEST_
 | | |
 |---|---|
 | Checks | Account session (401) **and** the device cookie that made the plan (404 otherwise: it proves possession) · claimed by someone else → 409 `ALREADY_CLAIMED` (by this user → 200, idempotent) |
+| v1.2.1 build rules (T-042c) | Body `{}`, closed. The account (401), then possession: the cookie that made the plan, or the account that already claimed it (404 otherwise); someone else's claim 409 ALREADY_CLAIMED; expired 410. One store transaction: the session row, a new C8 row linked to the user (consent rows are never updated), the audit row `PLAN_CLAIMED` and the key. The response is the plan's PlanView with `state` CLAIMED and `expires_at` null |
 | Effect | `plan_sessions.user_id` and `claimed_at` set, `expires_at` null; chat messages then follow the claimed retention through the session (`last_activity_at`, DM-15r) with **no write to the append-only `plan_messages`** (v1.1, B-8: the column `plan_messages.expires_at` is gone); the device cookie no longer opens it; the C8 record linked to the user as well; audit `PLAN_CLAIMED`. **No new version**: the plan is unchanged (AC-D12, AC-A5; E93 `plan_unchanged`) |
 | RenderedPlan fields | None |
 | Kill switch | Unaffected |
@@ -554,7 +584,19 @@ Eval mapping: SHIFT_WINDOW (E30, E97) = `timing.from`/`to` shifted; SET_REQUEST_
 `GET /api/v1/plans/{plan_id}/runs/{run_id}/events` with `Last-Event-ID` → stream of the events after that `seq` (§2.8). Read only; 404 `RUN_NOT_FOUND` once the buffer is gone.
 
 ### P16 · Cancel a run
-`POST /api/v1/plans/{plan_id}/runs/{run_id}/cancel` → 202. The run stops at its next checkpoint (an in-flight model stream is aborted) and ends with `done` CANCELLED. No version is written; a trace is written if a model call had started. A P1 run cancelled before version 1 leaves a session with its answers and no version ("Your answers are saved", UX 02-C); "Start again" is P10 with `base_version` null.
+`POST /api/v1/plans/{plan_id}/runs/{run_id}/cancel` → 202. The run stops at its next checkpoint (an in-flight model stream is aborted) and ends with `done` CANCELLED. No version is written; a trace is written if a model call had started. A P1 run cancelled before version 1 leaves a session with its answers and no version ("Your answers are saved", UX 02-C); "Start again" is P10 with `base_version` null. **v1.2.1 (K-9):** no body (no `Content-Type` needed) or `{}`.
+
+### P17 · Enquiry: the record behind a contact promise (v1.2.1)
+`POST /api/v1/plans/{plan_id}/enquiries` with `{"contact_email": "<address>", "notice_code": "STRETCHER_NEEDED", "consent": {"c1_text_version": "<id>"}}` → 201 `{"enquiry_id": "enq_…", "plan_id", "notice_code", "state": "RECEIVED"}`.
+
+| | |
+|---|---|
+| Why | Notices that promise contact (§12 T05-m7) need a record and a way to reach the patient: the founder answers enquiries by email [REPLY_TIME] (F-15), and an anonymous plan has no other contact |
+| Notices | HOLD_COUNTRY, COORDINATOR_FALLBACK and KILL_SWITCH (PLAN scope), UNSUPPORTED_PROCEDURE, STRETCHER_NEEDED, TOO_MANY_TRAVELLERS, MISSING_DATA_NO_VERIFIED_HOSPITAL, MISSING_DATA_NO_ACCESSIBLE_STAY, MISSING_DATA_NO_INTERPRETER, MISSING_DATA_VISA_ROUTE: the plan notices whose text says our team will act (tied to the catalogue by a test) |
+| Checks | Write checks (403, 415, 400 key) · access (404, 410; a claimed plan with its account) · body closed (400: paths only, the address never echoed; an address of at most 254 characters) · the current version carries that notice and it is one above (400 CONSTRAINT at `/notice_code`) · C1 at `consent_text_versions.c1` (403; null until counsel's contact-consent text exists, C-44: fails closed) · burst (429 BURST) |
+| Effect | The enquiry (plan, version, notice code, email address), its C1 record and the key in one store transaction, so no reply promise is without a record; then one notice to the enquiry transport. **No outbound email:** the only transport is a local log of the enquiry ID, plan ID and notice code, never the address (§2.12). Email only (F-15, F-30): no phone, no call-back, no free text. P13 erases a plan's enquiries |
+| Kill switch, consent | Unaffected · C1 (contact consent), wording pending counsel (C-44) |
+| `ai_traces`, `plan_messages` | Nothing |
 
 ---
 
@@ -626,7 +668,7 @@ The diff between a version and its parent. Stored in `itinerary_versions.diff`; 
 | Area | Endpoints (sketch) | Source |
 |---|---|---|
 | Accounts | sign-up and magic link, profile, travellers, consent centre C1–C10 (grant, withdraw, list), sessions, account deletion with 7-day cooling-off | PRD-2 Module A; WP-20 |
-| Enquiries | v1.1 (T05-m7): `POST /api/v1/plans/{plan_id}/enquiries` (`{"contact_email", "consent": {"c1_text_version"}}` plus the plan's codes, never free text before the screens), linked to the plan so a NOTICE_ONLY or COORDINATOR_FALLBACK plan has a contact behind its promise; also the "ask our team" form (catalogue §1a, T3b-m6). Answered by email [REPLY_TIME] (F-15). Built with accounts and consents (WP-20) or WP-17, whichever comes first; a go-live condition (§12) | Catalogue §1; UX 06-N3, 06-N5, W-19 |
+| Enquiries | **v1.2.1: built as P17 (§4).** v1.1 (T05-m7): `POST /api/v1/plans/{plan_id}/enquiries` (`{"contact_email", "consent": {"c1_text_version"}}` plus the plan's codes, never free text before the screens), linked to the plan so a NOTICE_ONLY or COORDINATOR_FALLBACK plan has a contact behind its promise; also the "ask our team" form (catalogue §1a, T3b-m6). Answered by email [REPLY_TIME] (F-15). Built with accounts and consents (WP-20) or WP-17, whichever comes first; a go-live condition (§12) | Catalogue §1; UX 06-N3, 06-N5, W-19 |
 | Sharing and export | view-only share link, PDF | AI-11; UX 03-H, 04-F |
 | Journeys | get and list journeys, timeline, messages panel, item status changes (`PATCH /itinerary-items/{id}/status` → 409 on an invalid transition or missing evidence) | PRD-3 §15.5; Data Model §4 transitions |
 | Hospital hub | provider requests, secure reply links | PRD-3 §15.5; WP-22 |
@@ -660,7 +702,7 @@ No secrets in any file here. Every example is synthetic (hospital, stay and cab 
 
 ## 9. What WP-16 and WP-17 build from this
 
-**v1.2: part 2 runs in two halves on one branch (Sprint 4 plan): T-042a = P5, P6, P7, P8 with K-2, K-3, K-8; T-042b = P9 (incl. PC-10), P10, P11, P12, P13 (erasure designed for J-10), P14, the enquiry route and the Nits K-4, K-7, K-9, K-10.** **WP-16 is split (C-32).** **Part 1 = P1, P2, P3, P4, P15, P16, the kill switch on P1, and `ai_traces` written** (with the middleware, the SSE runner and PlanView for the reads). **Part 2 = P5 to P14** (chat, regenerate, the diff engine and edits, change answers, undo, journey request, erase, claim), after contracts v1.5 adds PC-10 (C-31).
+**v1.2.1: part 2 is built on branch T-042 (T-042a: P5, P6, P8; T-042b: P7, P9, P11, the diff engine; T-042c: PC-7, P10, P12, P13, P14, P17, K-4, K-7, K-9, K-10), for cross-review T-045 and QA T-046.** **v1.2: part 2 runs in two halves on one branch (Sprint 4 plan): T-042a = P5, P6, P7, P8 with K-2, K-3, K-8; T-042b = P9 (incl. PC-10), P10, P11, P12, P13 (erasure designed for J-10), P14, the enquiry route and the Nits K-4, K-7, K-9, K-10.** **WP-16 is split (C-32).** **Part 1 = P1, P2, P3, P4, P15, P16, the kill switch on P1, and `ai_traces` written** (with the middleware, the SSE runner and PlanView for the reads). **Part 2 = P5 to P14** (chat, regenerate, the diff engine and edits, change answers, undo, journey request, erase, claim), after contracts v1.5 adds PC-10 (C-31).
 
 **WP-16 (planner API, mj-tech-lead)** builds, in `src/app/api/v1/` route handlers (05-build-plan §1) over the WP-08 pipeline and the WP-10 replay transport:
 1. Middleware: error body and codes (§2.6), `Idempotency-Key` store, `base_version` check, one-run lock, device cookie and account access, `Origin` check, rate limits from configuration, `no-store` headers.
@@ -718,7 +760,7 @@ That overlaps PRD-5 stories AI-7 (8), AI-9 (5), AI-12 (8), AI-13 (5), FLAG-1 (3)
 
 ## 10. Proposed contract and data-model changes
 
-**Status in v1.2:** PC-1 to PC-7 and PC-9 are in contracts v1.4 (T-032a); PC-8 and PC-10 are in contracts v1.5 (T-041, C-42); all are adopted here. **Status in v1.1:** PC-1 to PC-7 and PC-9 are in contracts v1.4 (T-032a) and adopted here; PC-8 and PC-10 go to contracts v1.5, before WP-16 part 2 (C-31, C-32). DM-16 to DM-23 are in the WP-11 migrations (T-024); B-8 removed DM-15's `expires_at` (C-30), and T05-m6 lets a NOTICE row store `text_shown`. The tables below keep v1.0's wording for the record.
+**Status in v1.2.1:** PC-7 is built in the generator (`src/core/generator/pins.ts`, T-042c, C-45; its readings where contracts §7.3 is silent are listed under P10 for T-045). **Status in v1.2:** PC-1 to PC-7 and PC-9 are in contracts v1.4 (T-032a); PC-8 and PC-10 are in contracts v1.5 (T-041, C-42); all are adopted here. **Status in v1.1:** PC-1 to PC-7 and PC-9 are in contracts v1.4 (T-032a) and adopted here; PC-8 and PC-10 go to contracts v1.5, before WP-16 part 2 (C-31, C-32). DM-16 to DM-23 are in the WP-11 migrations (T-024); B-8 removed DM-15's `expires_at` (C-30), and T05-m6 lets a NOTICE row store `text_shown`. The tables below keep v1.0's wording for the record.
 
 **Contracts, for v1.4 (owner mj-ai-engineer; catalogue C-10):**
 
@@ -767,17 +809,17 @@ That overlaps PRD-5 stories AI-7 (8), AI-9 (5), AI-12 (8), AI-13 (5), FLAG-1 (3)
 | `RenderedPlan.E01-v2-move-flight-out.client.json`, `RenderedPlan.E29-v2-cheaper-recovery-stay.client.json`, `RenderedPlan.E124-fallback-version.client.json` | RenderedPlan.v1 (contracts v1.4) | The versions the diffs and the fallback stream refer to, in the client projection. v1.1: produced by the app's own code (the eval harness's MOVE_ITEM_DATE; a WP-08 render of the E29 regenerate; the WP-08 fallback), so they carry `rendered.warnings` (D32: the moved flight's ARRIVAL_TOO_LATE chip has `shown` false) |
 | `PlanView.E01-v2-move-flight-out.json`, `PlanView.E124-fallback-version.json` | PlanView.v1 | v1.1 (T05-M2): P9's response after the move (version 2, its diff, Undo available) and P2 on a fallback plan (read-only, chat disabled) |
 
-**v1.2:** the examples carry contracts v1.5 text (regenerated by a listed replacement script that applies the 7 strings T-041 listed, then the app's own tests compare them with the app's output byte for byte after timestamps) and the emergency example's number is `0000-0000`. The T-042a check validates every example with the app's checker (WP-02) against the v1.2 schemas, and adds negative probes for H-2 (EMERGENCY text) and K-1 (a bracket in a reply); results in `ops/reports/T-042a.md`. **v1.1:** the T-032b check (`check_t032b.py`, results in `ops/reports/T-032b.md`) extends T-005's: every example against its schema with T-005's closed-list checker and again with the app's own checker (`src/core/contracts`); a negative probe for each Major and for the Minors; stream order with T05-m1 and T05-n1; every notice, chip and progress text against catalogue v1.4; the redacted USER text (T05-M1); the examples against the app's own output. Checks run by the T-005 script (results in `ops/reports/T-005.md`): every example against its schema with a closed-list checker (any keyword outside the contracts' set fails); keywords and `$ref` forms; the PlanEvent copy of `rendered_option` equals RenderedPlan's; stream order rules; notice, chip and progress texts equal the catalogue and T-003 masters with configuration filled; diffs agree with the two versions field by field; option A's rules D1, D2, D4, D6, D11 and D14 on the moved plan; ASSISTANT replies pass the lexicon's V6–V8 entries with placeholders removed; RenderedPlan field paths named in §4 exist; JSON blocks in this file parse; synthetic-data and promise-wording scans.
+**v1.2.1:** the E29 files and the `optgen` string were changed by a listed script (12 example values with their old values asserted, 10 schema patterns), and the E29 version, diff and turn were compared with the app's own output for the same chat change (`RegenerateItem.E29`'s pick): they differ only in clocks, minted IDs and the reply wording. **v1.2:** the examples carry contracts v1.5 text (regenerated by a listed replacement script that applies the 7 strings T-041 listed, then the app's own tests compare them with the app's output byte for byte after timestamps) and the emergency example's number is `0000-0000`. The T-042a check validates every example with the app's checker (WP-02) against the v1.2 schemas, and adds negative probes for H-2 (EMERGENCY text) and K-1 (a bracket in a reply); results in `ops/reports/T-042a.md`. **v1.1:** the T-032b check (`check_t032b.py`, results in `ops/reports/T-032b.md`) extends T-005's: every example against its schema with T-005's closed-list checker and again with the app's own checker (`src/core/contracts`); a negative probe for each Major and for the Minors; stream order with T05-m1 and T05-n1; every notice, chip and progress text against catalogue v1.4; the redacted USER text (T05-M1); the examples against the app's own output. Checks run by the T-005 script (results in `ops/reports/T-005.md`): every example against its schema with a closed-list checker (any keyword outside the contracts' set fails); keywords and `$ref` forms; the PlanEvent copy of `rendered_option` equals RenderedPlan's; stream order rules; notice, chip and progress texts equal the catalogue and T-003 masters with configuration filled; diffs agree with the two versions field by field; option A's rules D1, D2, D4, D6, D11 and D14 on the moved plan; ASSISTANT replies pass the lexicon's V6–V8 entries with placeholders removed; RenderedPlan field paths named in §4 exist; JSON blocks in this file parse; synthetic-data and promise-wording scans.
 
 ---
 
 ## 12. Gaps (listed, not solved here)
-- **Go-live condition (v1.1, T05-m7):** no notice that promises contact (HOLD_COUNTRY, STRETCHER_NEEDED, TOO_MANY_TRAVELLERS, UNSUPPORTED_PROCEDURE, the MISSING_DATA_* notices that say "our team will…") reaches real users before the enquiry route of §7 exists and is staffed (F-15). Until then those plans are internal tests only.
+- **Go-live condition (v1.1, T05-m7; v1.2.1 status):** no notice that promises contact (HOLD_COUNTRY, STRETCHER_NEEDED, TOO_MANY_TRAVELLERS, UNSUPPORTED_PROCEDURE, the MISSING_DATA_* notices that say "our team will…", and the PLAN-scope COORDINATOR_FALLBACK and KILL_SWITCH) reaches real users before the enquiry route exists **and is staffed** (F-15). **v1.2.1: the route is built (P17, in memory, no outbound email). Still open:** (a) someone answers enquiries (the founder by email until staffed, F-15; F-37 ops from July 2027); (b) counsel's contact-consent (C1) text, so `consent_text_versions.c1` can be set (C-44); (c) an outbound channel to the person who answers (email through SES, F-37), approved by the founder; (d) the console view of enquiries. Until all four hold, those plans are internal tests only.
 - **Done (v1.2): contracts v1.5 before WP-16 part 2:** PC-10 (REMOVE_ITEM, ADD_ITEM), PC-8 (clarifying questions in chat history), Q13, Q17, and the "Why this?" superlative lines' wording next to CUSTOM options (T-032b cross-review Y-3).
 - **Intake chat before the first draft** (UX 01-C) has no model route in contracts v1.4 (chat-refine needs a plan). v1: the form is the intake, questions come with the draft (C-18), and the 01-C greeting is static copy.
 - **Language switch** re-renders a version per language (DM-11) but model-written questions exist in one language only: later.
 - **Coordinator alert on an emergency** (signed-in users) and the console's review queue: console API, later.
 - **SSE through the hosting proxy** (buffering, idle timeouts) [VERIFY] at deploy (WP-27).
-- **Hard gate before WP-13, the first live model call (v1.1.1, J-1; C-39):** `planner.run.budget_s` as a pipeline deadline that ends in COORDINATOR_FALLBACK, and an abort signal through the transport request, so P16 and the budget stop an in-flight call and free its generation slot. WP-16 part 1 has neither: the replay transport answers at once, and a hung call would hold its slot.
-- **Go-live condition (v1.1.1, J-4; C-39):** the anonymous daily limit (§2.7) binds only clients that keep the device cookie. Before the planner is publicly reachable, anonymous limits need a server-side key (a CEO decision; the API owner, v1.2).
+- **Hard gate before WP-13, the first live model call (v1.1.1, J-1; C-39):** `planner.run.budget_s` as a pipeline deadline that ends in COORDINATOR_FALLBACK, and an abort signal through the transport request, so P16 and the budget stop an in-flight call and free its generation slot. WP-16 part 1 has neither: the replay transport answers at once, and a hung call would hold its slot. **Still open in v1.2.1:** part 2 adds model calls (P5, P7, the P10 recompose) on the replay transport only.
+- **Go-live condition (v1.1.1, J-4; C-39):** the anonymous daily limit (§2.7) binds only clients that keep the device cookie. Before the planner is publicly reachable, anonymous limits need a server-side key (a CEO decision; the API owner, v1.2). **Still open in v1.2.1** (the P10 recompose counts against the same device-keyed limit).
 - **Bot-check provider** and auth provider: not chosen (out of scope).

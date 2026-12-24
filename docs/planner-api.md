@@ -1,6 +1,6 @@
 # Planner API (WP-16 part 1 and part 2)
 
-**For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2/`](../contracts/api-v1.2/) (API v1.2 since T-042a). This page records how part 1 applies it, and what it does not do yet.
+**For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2.1/`](../contracts/api-v1.2.1/) (API v1.2.1 since T-042c). This page records how part 1 applies it, and what it does not do yet.
 
 ## What is built
 

@@ -39,7 +39,7 @@
    "effort": "medium",
    "prompt_version": "compose.v1.3",
    "schema_version": "PlanComposition.v1 (contracts v1.3)",
-   "generator_version": "optgen-1.5.0",
+   "generator_version": "optgen-1.5.1",
    "rules_version": "rules-1.2.0",
    "cost_engine_version": "cost-1.2.0",
    "explanation_shown": false

@@ -10,7 +10,7 @@
 //                                           frozen copy is never refreshed in place.
 //   --evals (with or without --copy)        the same for the eval set: evals/v1.4.1 against
 //                                           Sprint-1/planner/evals (scenarios, fixtures)
-//   --api (with or without --copy)          the same for the API contract: contracts/api-v1.2
+//   --api (with or without --copy)          the same for the API contract: contracts/api-v1.2.1
 //                                           against Sprint-2/api (schemas, examples, contract)
 //
 // Exit code 1 on any problem.

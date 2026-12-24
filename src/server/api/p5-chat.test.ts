@@ -1,5 +1,5 @@
 // WP-16 part 2 (T-042a): P5 `POST /api/v1/plans/{plan_id}/messages` (API contract v1.2 §4 P5 and its build rules).
-// Every event is checked against PlanEvent.v1 (api-v1.2) and the §2.8 CHAT order (T05-m1). The replay transport stands
+// Every event is checked against PlanEvent.v1 (api-v1.2.1) and the §2.8 CHAT order (T05-m1). The replay transport stands
 // in for the model; no port is bound. Covered: a reply (placeholders resolved by code, T05-m4), PC-8 history, K-1 and
 // the other reply checks (retry, then the TURN fallback), show_notice, the screens (T05-M1 order), the kill switch and
 // K-8, tools and request_plan_change, the emergency turn under every failure we can make (it never calls the model

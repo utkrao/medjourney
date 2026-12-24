@@ -1,5 +1,5 @@
-// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2, manifest-checked by
-// `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5 plus the API schemas,
+// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.1, manifest-checked by
+// `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5.1 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
 
@@ -9,24 +9,16 @@ import { createChecker, type Checker } from '../../../core/contracts/checker.ts'
 import { loadSchemas } from '../../../core/test-support/contracts.ts';
 import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 
-/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2) in this repository (or in the pre-commit snapshot). */
+/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.1) in this repository (or in the pre-commit snapshot). */
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**
- * Contracts v1.5.1 (T-047) changed one string the frozen API v1.2 examples carry: the generator version (L-5 and the
- * re-rank make it optgen-1.5.1). The API copy is mj-tech-lead's and is never edited here, so examples are read through
- * this one listed replacement; T-042b regenerates the examples (API v1.2.1 or v1.3) and deletes the table.
- */
-export const CONTRACTS_V151_EXAMPLE_TEXT: readonly (readonly [string, string])[] = Object.freeze([['optgen-1.5.0', 'optgen-1.5.1']] as const);
-
-/**
- * Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'). API v1.2
- * (T-042a) regenerated the examples to contracts v1.5 text; examples are read through CONTRACTS_V151_EXAMPLE_TEXT.
+ * Parsed JSON of a file in the API copy, e.g. readApiContract('examples/PlanEvent.E01-create-stream.json'). API v1.2.1
+ * (T-042c) carries contracts v1.5.1 text (optgen-1.5.1, the E29 change), so examples are read as they are: the
+ * overlay CONTRACTS_V151_EXAMPLE_TEXT is gone.
  */
 export function readApiContract(rel: string): unknown {
-  let text = readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8');
-  if (rel.startsWith('examples/')) for (const [from, to] of CONTRACTS_V151_EXAMPLE_TEXT) text = text.replaceAll(from, to);
-  return JSON.parse(text);
+  return JSON.parse(readFileSync(join(API_CONTRACTS_DIR, rel), 'utf8'));
 }
 
 /** Sorted file names of a folder of the API copy. */

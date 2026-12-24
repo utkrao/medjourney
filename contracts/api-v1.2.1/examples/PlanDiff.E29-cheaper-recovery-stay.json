@@ -90,7 +90,6 @@
     "ACCESSIBLE"
    ],
    "after": [
-    "LOWEST_RANGE",
     "ACCESSIBLE"
    ],
    "before_text": null,

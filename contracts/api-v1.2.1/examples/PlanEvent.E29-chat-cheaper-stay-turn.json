@@ -150,7 +150,6 @@
        "ACCESSIBLE"
       ],
       "after": [
-       "LOWEST_RANGE",
        "ACCESSIBLE"
       ],
       "before_text": null,
@@ -626,7 +625,6 @@
       "edited_by": "AI",
       "explain": {
        "reason_codes": [
-        "LOWEST_RANGE",
         "ACCESSIBLE"
        ],
        "text_template": null
@@ -923,7 +921,6 @@
      "Test Hospital T01 (synthetic) is JCI and NABH-accredited (checked 10 May 2027).",
      "Staff at Test Hospital T01 (synthetic) speak your language.",
      "Test Stay T01 (synthetic) is 0.5 km from the hospital.",
-     "Test Stay T02 (synthetic) has the lowest rate of the verified choices.",
      "Test Stay T02 (synthetic) has step-free access and an accessible room.",
      "Test Cabs T01 (synthetic) has the lowest rate of the verified choices."
     ],

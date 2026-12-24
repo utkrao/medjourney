@@ -9,8 +9,10 @@
 // - evals/v1.4.1/: Sprint-1/planner/evals/{scenarios,fixtures} plus the root files README.md,
 //   coverage.md and human-rubric.md (eval set v1.4.1, T-047; since v1.4, T-041, review H-8: the eval README holds
 //   rules the harness implements, so it is frozen like the contracts README);
-// - contracts/api-v1.2/: Sprint-2/api/{schemas,examples} plus api-contract-v1.md (API contract v1.2, T-042a:
-//   contracts v1.5 adopted, H-2, J-11, K-2, K-5, K-6, K-8, PlanVersionList and PlanMessageList; earlier copy
+// - contracts/api-v1.2.1/: Sprint-2/api/{schemas,examples} plus api-contract-v1.md (API contract v1.2.1, T-042c:
+//   contracts v1.5.1, the 30-character no-bracket patterns, the E29 examples, P10/P12/P13/P14 as built, P17 enquiries;
+//   earlier copies contracts/api-v1.2, T-042a: contracts v1.5 adopted, H-2, J-11, K-2, K-5, K-6, K-8, PlanVersionList
+//   and PlanMessageList; and
 //   contracts/api-v1.1.1, API contract
 //   v1.1, T-032b, with T-035's nits H-4 and H-6; v1.1.1 adds T-039's documentation lines J-1, J-4,
 //   J-6; T-038 freezes it for WP-16's contract tests).
@@ -75,7 +77,7 @@ export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
  * examples and the contract text. WP-16 checks every event and response against these schemas (API §9). From WP-16 on,
  * a schema change bumps the schema file's version (C-32) and is copied into a new contracts/api-<version>/ folder.
  */
-export const API_CONTRACT_VERSION = 'api-v1.2';
+export const API_CONTRACT_VERSION = 'api-v1.2.1';
 export const API_SPEC: Readonly<CopySpec> = Object.freeze({
   label: 'API contract manifest',
   dir: `contracts/${API_CONTRACT_VERSION}`,
@@ -84,7 +86,7 @@ export const API_SPEC: Readonly<CopySpec> = Object.freeze({
   rootFiles: Object.freeze(['api-contract-v1.md']),
   versionKey: 'api_contract_version',
   version: API_CONTRACT_VERSION,
-  note: 'Frozen copy of API contract v1.2 (T-042a, on contracts v1.5). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.',
+  note: 'Frozen copy of API contract v1.2.1 (T-042c, on contracts v1.5.1). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.',
 });
 
 /** OS clutter that is never part of a contract and never counts as drift. */

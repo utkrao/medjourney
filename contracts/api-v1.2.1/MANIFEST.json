@@ -1,17 +1,17 @@
 {
   "manifest_version": 1,
-  "api_contract_version": "api-v1.2",
+  "api_contract_version": "api-v1.2.1",
   "source": "Sprint-2/api",
   "folders": [
     "schemas",
     "examples"
   ],
-  "note": "Frozen copy of API contract v1.2 (T-042a, on contracts v1.5). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.",
+  "note": "Frozen copy of API contract v1.2.1 (T-042c, on contracts v1.5.1). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.",
   "files": [
     {
       "path": "api-contract-v1.md",
-      "bytes": 104194,
-      "sha256": "sha256:7649c8b6bf2737aa1159de161750ac8ed098c09c9050e8933fdae2ebcb4bc9f4"
+      "bytes": 118781,
+      "sha256": "sha256:bb987c7e540f1fc9f5fd5ee6b5af1291b9b28d5e6025c4a9f535f444f762f827"
     },
     {
       "path": "examples/PlanDiff.E01-move-flight-out.json",
@@ -20,8 +20,8 @@
     },
     {
       "path": "examples/PlanDiff.E29-cheaper-recovery-stay.json",
-      "bytes": 6076,
-      "sha256": "sha256:1c6e35e211a8483e4f5c78951c70ef2afc703ba707a6a8181698037b84c10f38"
+      "bytes": 6056,
+      "sha256": "sha256:bc0e49a8f1cd3b20b880ba1ce93aa74056dae3a31c06962d3cddf9cc7c9ce9f6"
     },
     {
       "path": "examples/PlanEvent.E01-chat-dates-form-turn.json",
@@ -45,8 +45,8 @@
     },
     {
       "path": "examples/PlanEvent.E29-chat-cheaper-stay-turn.json",
-      "bytes": 32844,
-      "sha256": "sha256:66a3c6dda5b01f8aab2700382037638d323e409f0e4f919e65cbbf221a621a88"
+      "bytes": 32718,
+      "sha256": "sha256:2e9edf4ff0c38cdd0f01b19e13ce376873ea4e6f219bd0d6c15fa8d20d2d6d08"
     },
     {
       "path": "examples/PlanEvent.misc-events.json",
@@ -56,52 +56,52 @@
     {
       "path": "examples/PlanView.E01-v2-move-flight-out.json",
       "bytes": 85710,
-      "sha256": "sha256:3c02eaaa708a79ca730e44c34097f985c90cb89ab8043451b589c3cc6933ecbe"
+      "sha256": "sha256:f38fc58eed10894bfacd81aca3019bd8243ff31a840a75a798ca48f83be4dfee"
     },
     {
       "path": "examples/PlanView.E124-fallback-version.json",
       "bytes": 3829,
-      "sha256": "sha256:e18ca8d695a856b9939beddc5a57555caa84ca6e1133b69b6884b7002a1e3da3"
+      "sha256": "sha256:7f1f99c43db566130bd9b955466957f843d94e8913441b0c54162e7332701a99"
     },
     {
       "path": "examples/RenderedPlan.E01-v2-move-flight-out.client.json",
       "bytes": 73110,
-      "sha256": "sha256:ce44f538fa75da78fb4e03d6a4db4a9b72eb9d9de3d35b743d0b74b9bd453fab"
+      "sha256": "sha256:41ce8c1f0fe2b419e4a39e0bf8c2fe3925c3e9cc85c7d211969a4ae56ee6ef3f"
     },
     {
       "path": "examples/RenderedPlan.E124-fallback-version.client.json",
       "bytes": 3143,
-      "sha256": "sha256:58e35857f29078970fb309c30ca51b517b6b9e326ccbca793fc63049a90951dd"
+      "sha256": "sha256:9258afff9b1d2c438319678e3630825b72267566e7081047217ded1f1b3070f7"
     },
     {
       "path": "examples/RenderedPlan.E29-v2-cheaper-recovery-stay.client.json",
-      "bytes": 72754,
-      "sha256": "sha256:d7929883809ea621a4a5bb65982b13a22f2a7bb18796d77e67f436079cf133f0"
+      "bytes": 72661,
+      "sha256": "sha256:46edbe001a0004e0385cf8de366cbae83a00a9fa8ee0f52dabd1edc9b43ca925"
     },
     {
       "path": "schemas/PlanDiff.v1.json",
-      "bytes": 25453,
-      "sha256": "sha256:4b84ceccc19e08063e3e1b9963830715a73ffe37963d3a5178d353cd95337edc"
+      "bytes": 25706,
+      "sha256": "sha256:db15f8c3f1cabcdc9581ddbddd154785d32081e9ac330af3a208f3ae549ced49"
     },
     {
       "path": "schemas/PlanEvent.v1.json",
-      "bytes": 52517,
-      "sha256": "sha256:4660f51a5b778ea7a4b25c642989ae88db184b5af269a98e9530abfcf5036173"
+      "bytes": 53004,
+      "sha256": "sha256:4f9bf278593fcaf569ec78602eceb944481cbe6d705771cc0edd1c3c88f1d52a"
     },
     {
       "path": "schemas/PlanMessageList.v1.json",
-      "bytes": 3340,
-      "sha256": "sha256:c3b2fdee922f154ff91054637e972806af9860e982a6786d90e9dac5d8f68473"
+      "bytes": 3593,
+      "sha256": "sha256:d8e3077f5f6e265f7a0fd1fe9dea515c393064657305eb25ba8d7dd117675c68"
     },
     {
       "path": "schemas/PlanVersionList.v1.json",
-      "bytes": 3567,
-      "sha256": "sha256:92d3e0a0dbe33424da41432da45597a43cd3d9d695d04f4fb6d315a340326b88"
+      "bytes": 3664,
+      "sha256": "sha256:34cff960e4f0cb70d64a0bc562a875145dd0b440a17ab03f55e9ab356b4d54fd"
     },
     {
       "path": "schemas/PlanView.v1.json",
-      "bytes": 7961,
-      "sha256": "sha256:de8d639f0e295a9de1285d13b767797cee265f75440bad308c1c7396c73d0794"
+      "bytes": 8136,
+      "sha256": "sha256:b116a2ff4160311f355dd8152c07c2c1c00e7259048b7fc497e9942f717cca0a"
     }
   ]
 }

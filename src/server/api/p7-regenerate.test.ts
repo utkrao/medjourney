@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
 import type { OptionSets } from '../../core/contracts/types/option-sets.ts';
-import { clone } from '../../core/test-support/contracts.ts';
+import { clone, readContract } from '../../core/test-support/contracts.ts';
 import { endTurn, refusal, toolCall } from '../../llm/test-support/recordings.ts';
 import type { Recording } from '../../llm/replay.ts';
 import { runPlanPipeline } from '../planner/pipeline.ts';
 import { harness as pipelineHarness, referenceComposition } from '../planner/test-support/harness.ts';
 import { t05m5Blocks } from './regenerate.ts';
-import { apiChecker, streamProblems } from './test-support/api-contracts.ts';
+import { apiChecker, readApiContract, streamProblems } from './test-support/api-contracts.ts';
+import { clientPlan } from './views.ts';
 import { configWith } from './test-support/config.ts';
 import { apiHarness, compE01, cookieOf, csE01, E01_IDS, gate, ORIGIN, requestE01, type HarnessOptions } from './test-support/harness.ts';
 import { readEvents } from './test-support/sse.ts';
@@ -221,6 +222,24 @@ describe('P5 chat change through P7 (API §4 P5 request_plan_change; the E29 ord
     assert.deepEqual((await h.store.listTraces(PLAN)).map((t) => t.stage).sort(), ['CHAT', 'COMPOSE', 'REGENERATE']);
     const rows = await h.store.listMessages(PLAN, { afterTurn: null, limit: 9 });
     assert.deepEqual(rows.map((r) => `${r.role}:${r.based_on_version_n}`), ['USER:1', 'ASSISTANT:2']);
+  });
+
+  test('API v1.2.1 (T-047 hand-off 3): the E29 examples equal the app\'s own output for the same chat change (clocks, minted IDs and the reply wording aside)', async () => {
+    // RegenerateItem.E29 (contracts v1.5.1): the model picks T02 with ACCESSIBLE only (T03 is cheaper under §7.5).
+    const pick = readContract('examples/RegenerateItem.E29.json');
+    const { h, cookie } = await planned([
+      { route: 'chat', response: toolCall('request_plan_change', { change_type: 'CHEAPER', option_set_id: 'opt_A', slot: 'STAY_RECOVERY', constraints: ['LOWER_COST'] }) },
+      { route: 'regenerate', response: endTurn(pick) },
+      { route: 'chat', response: endTurn('I changed your recovery stay to {{provider:stay_ccu_T02}}.') },
+    ]);
+    const list = await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'Can you find a cheaper stay?' }, { cookie }));
+    const v2 = (await h.store.getVersion('iti_E01_example', 2)) as NonNullable<Awaited<ReturnType<typeof h.store.getVersion>>>;
+    const MINTED = new Set(['at', 'created_at', 'computed_at', 'ai_trace_id', 'run_id', 'message_id']);
+    const norm = (x: unknown): unknown => (Array.isArray(x) ? x.map(norm) : x !== null && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => !MINTED.has(k)).map(([k, v]) => [k, norm(v)])) : x);
+    const reply = (evs: PlanEvent[]) => evs.map((e) => (e.type === 'message' && (e.data as { role: string }).role === 'ASSISTANT' ? { ...e, data: { ...e.data, text: '(reply)' } } : e));
+    assert.deepEqual(norm(clientPlan(v2.plan)), norm(readApiContract('examples/RenderedPlan.E29-v2-cheaper-recovery-stay.client.json')));
+    assert.deepEqual(norm(v2.diff), norm(readApiContract('examples/PlanDiff.E29-cheaper-recovery-stay.json')));
+    assert.deepEqual(norm(reply(list)), norm(reply(readApiContract('examples/PlanEvent.E29-chat-cheaper-stay-turn.json') as PlanEvent[])));
   });
 
   test('a chat change with nothing better ends in NO_ALTERNATIVE (no reply); a constraint that does not apply is a tool result, never an error (C-44)', async () => {

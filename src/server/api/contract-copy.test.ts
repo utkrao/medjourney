@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.2 (API contract v1.2 on contracts v1.5; T-042a)', () => {
+describe('contracts/api-v1.2.1 (API contract v1.2.1 on contracts v1.5.1; T-042c)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.5', () => {
     for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'PlanVersionList.v1.json', 'PlanMessageList.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
@@ -47,6 +47,22 @@ describe('contracts/api-v1.2 (API contract v1.2 on contracts v1.5; T-042a)', () 
     assert.match(gaps, /Hard gate before WP-13, the first live model call \(v1\.1\.1, J-1; C-39\):\*\* `planner\.run\.budget_s`.*abort signal/);
     assert.match(gaps, /Go-live condition \(v1\.1\.1, J-4; C-39\):\*\* the anonymous daily limit/);
     assert.match(text, /MJ-Contract` stays `api-v1\.1; contracts-v1\.4`/, 'documentation only: the wire version is unchanged');
+  });
+
+  test('v1.2.1 (T-047 hand-off 4): every no-bracket pattern refuses the 26 look-alike brackets too (contracts §5.2 rule 4)', () => {
+    const turn = readApiContract('examples/PlanEvent.E29-chat-cheaper-stay-turn.json') as StreamEvent[];
+    const reply = turn.find((e) => e.type === 'message' && e.data['role'] === 'ASSISTANT') as StreamEvent;
+    assert.deepEqual(apiChecker.check('PlanEvent.v1.json', reply), []);
+    const view = readApiContract('examples/PlanView.E01-v2-move-flight-out.json') as { plan: { rendered: { clarifying_questions: string[] } } };
+    for (const bracket of ['[', '}', '\uFF3B', '\u3010', '\u27E6', '\u2983', '\uFE5D']) {
+      const ch = JSON.parse(`"${bracket}"`) as string;
+      assert.notDeepEqual(apiChecker.check('PlanEvent.v1.json', { ...reply, data: { ...reply.data, text: `A stay ${ch}x is near.` } }), [], `PlanEvent message with ${bracket}`);
+      const v = structuredClone(view);
+      v.plan.rendered.clarifying_questions = [`Which dates ${ch}suit you?`];
+      assert.notDeepEqual(apiChecker.check('PlanView.v1.json', v), [], `PlanView question with ${bracket}`);
+    }
+    const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
+    assert.match(text, /`MJ-Contract: api-v1\.2\.1; contracts-v1\.5\.1`/);
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {
