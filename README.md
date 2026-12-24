@@ -21,7 +21,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
 
-**Planner API, local run (offline, in-memory, not persistent):** `node src/server/api/node-adapter.ts --emergency-number 000-TEST [--port 8787]` serves `http://127.0.0.1:<port>/api/v1/plans` from the E01 fixtures and the replay transport (no model call, no network beyond the local port). It refuses to start without an emergency number (H-3). Tests never start it: they call the handler directly and bind no port.
+**Planner API, local run (offline, in-memory, not persistent):** `node src/server/api/node-adapter.ts --emergency-number 0000-0000 [--port 8787]` serves `http://127.0.0.1:<port>/api/v1/plans` from the E01 fixtures and the replay transport (no model call, no network beyond the local port). It refuses to start without a dialable emergency number (H-3, J-3; `0000-0000` is a zero-filled synthetic value). Tests never start it: they call the handler directly and bind no port.
 
 ## What the gate checks
 

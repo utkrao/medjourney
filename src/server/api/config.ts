@@ -4,6 +4,8 @@
 // Fail closed at start-up (`assertStartable`):
 // - review H-3 (decided in C-34): the server refuses to start while `emergency_number` is empty, so a turn that
 //   reaches the emergency screen can never end in an error (the number stays empty until FA-13 verifies it);
+//   review J-3 (T-039): it must also be dialable, so a placeholder ("112 [VERIFY]", "TBD", an invisible character)
+//   can never reach the one safety-critical sentence;
 // - C-20: the model's explanation stays hidden, because PlanView.v1 and PlanEvent.v1 pin explanation_shown false;
 // - the current C8 text version and the Origin allow-list must be set (P1 checks both).
 
@@ -57,11 +59,26 @@ export class ApiStartupError extends Error {
 
 const positiveInt = (n: number): boolean => Number.isSafeInteger(n) && n > 0;
 
+/** Review J-3: ASCII digits, an optional leading "+", single spaces or hyphens between digit groups. */
+export const EMERGENCY_NUMBER_SHAPE = /^\+?[0-9]+(?:[ -][0-9]+)*$/;
+
+/**
+ * True when `value` can be dialled as written: the shape above with 2 to 15 digits in all (E.164's maximum).
+ * Letters, brackets ("[VERIFY]"), other punctuation, leading or trailing spaces and invisible characters
+ * (zero-width, no-break space, tab) all fail, because only ASCII digits, "+", " " and "-" are allowed.
+ */
+export function isDialable(value: string): boolean {
+  if (!EMERGENCY_NUMBER_SHAPE.test(value)) return false;
+  const digits = value.replace(/[^0-9]/g, '').length;
+  return digits >= 2 && digits <= 15;
+}
+
 /** Throws ApiStartupError if the server must not start (H-3, C-20 and the settings P1 needs). */
 export function assertStartable(config: ApiConfig): void {
   const problems: string[] = [];
   const emergency = config.pipeline.render.emergency_number;
   if (emergency === null || emergency.trim() === '') problems.push("emergency_number is empty: the planner server doesn't start without it (review H-3, C-34; India's number after FA-13)");
+  else if (!isDialable(emergency)) problems.push('emergency_number is not a dialable number: digits only, an optional leading +, single spaces or hyphens between digit groups, 2 to 15 digits (review J-3)');
   if (config.pipeline.render.explanation_shown) problems.push('explanation_shown must be false: PlanView.v1 and PlanEvent.v1 pin it (C-20, C-18)');
   if (config.c8_text_version.trim() === '') problems.push('c8_text_version is empty: P1 needs the current C8 text version');
   if (config.allowed_origins.length === 0 || config.allowed_origins.some((o) => !/^https?:\/\/[^/\s]+$/.test(o))) problems.push('allowed_origins must list at least one origin (scheme://host[:port], no path)');

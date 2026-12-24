@@ -1,7 +1,7 @@
 // A thin node:http adapter for local runs only (WP-16 part 1; C-34; brief T-038). The planner API itself is
 // framework-neutral (`handle(Request) → Response`); the Next.js route mount comes with WP-15/WP-17.
 //
-//   node src/server/api/node-adapter.ts --emergency-number 000-TEST [--port 8787]
+//   node src/server/api/node-adapter.ts --emergency-number 0000-0000 [--port 8787]
 //
 // Local runs are offline demos: the in-memory store, the replay transport answering with contracts v1.4's E01
 // composition, and E01's candidate set for retrieval (so an E01-like request plans; others end in a coordinator

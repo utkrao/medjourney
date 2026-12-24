@@ -104,7 +104,7 @@ describe('node:http adapter (local runs only)', () => {
 
   test("review H-3: the local server doesn't start without an emergency number; with one it plans E01 offline (never listening here)", async () => {
     assert.throws(() => localServer({ port: 8787, emergencyNumber: null, killSwitch: false }), (e: unknown) => e instanceof ApiStartupError && /emergency_number is empty/.test((e as Error).message));
-    const server = localServer({ port: 8787, emergencyNumber: '000-TEST', killSwitch: false });
+    const server = localServer({ port: 8787, emergencyNumber: '0000-0000', killSwitch: false });
     assert.equal(server.listening, false);
     const out = fakeResponse();
     const origin = 'http://127.0.0.1:8787';
@@ -123,7 +123,7 @@ describe('node:http adapter (local runs only)', () => {
     assert.deepEqual([killSwitchFrom(undefined), killSwitchFrom(''), killSwitchFrom('off'), killSwitchFrom('on')], [false, false, false, true]);
     assert.throws(() => killSwitchFrom('true'), /must be "on" or "off"/);
     assert.deepEqual(parseArgs([]), { port: 8787, emergencyNumber: null });
-    assert.deepEqual(parseArgs(['--port', '9000', '--emergency-number', '000-TEST']), { port: 9000, emergencyNumber: '000-TEST' });
+    assert.deepEqual(parseArgs(['--port', '9000', '--emergency-number', '0000-0000']), { port: 9000, emergencyNumber: '0000-0000' });
     assert.throws(() => parseArgs(['--port', '80']), /--port/);
   });
 

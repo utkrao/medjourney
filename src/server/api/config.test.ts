@@ -20,6 +20,38 @@ describe('assertStartable', () => {
     }
   });
 
+  test('review J-3: emergency_number must be dialable (digits, optional +, single spaces or hyphens, 2–15 digits)', () => {
+    for (const ok of ['112', '+91 112', '0000-0000', '1-0-8', '12', '1 1 2', '+123456789012345']) assert.doesNotThrow(() => assertStartable(withRender({ emergency_number: ok })), ok);
+    const refused: [string, string][] = [
+      ['112 [VERIFY]', 'API §2.7 pasted with its marker'],
+      ['TBD', 'letters'],
+      ['112\u200b', 'a zero-width space'],
+      ['\u2060112', 'a word joiner'],
+      ['112\u00a0', 'a no-break space'],
+      ['112\t', 'a tab'],
+      [' 112', 'a leading space'],
+      ['112 ', 'a trailing space'],
+      ['000-TEST', "the contract examples' synthetic value (letters)"],
+      ['(112)', 'brackets'],
+      ['112--1', 'two hyphens'],
+      ['112  1', 'two spaces'],
+      ['1', 'one digit'],
+      ['1234567890123456', '16 digits'],
+      ['+', 'no digit'],
+      ['+-112', 'a separator after +'],
+      ['١١٢', 'non-ASCII digits'],
+      ['112.1', 'a dot'],
+    ];
+    for (const [value, why] of refused) {
+      assert.throws(
+        () => assertStartable(withRender({ emergency_number: value })),
+        // The message is one fixed sentence: it never repeats the value.
+        (e: unknown) => e instanceof ApiStartupError && (e as Error).message === "the planner API can't start: emergency_number is not a dialable number: digits only, an optional leading +, single spaces or hyphens between digit groups, 2 to 15 digits (review J-3)",
+        why,
+      );
+    }
+  });
+
   test('C-20: explanation_shown true is refused (PlanView.v1 and PlanEvent.v1 pin it false)', () => {
     assert.throws(() => assertStartable(withRender({ explanation_shown: true })), /explanation_shown must be false/);
   });
@@ -33,7 +65,7 @@ describe('assertStartable', () => {
       assertStartable({ ...withRender({ emergency_number: null }), c8_text_version: '' });
       assert.fail('expected a refusal');
     } catch (e) {
-      assert.doesNotMatch((e as Error).message, /000-TEST|c8\.en\.v1/);
+      assert.doesNotMatch((e as Error).message, /0000-0000|c8\.en\.v1/);
     }
   });
 
