@@ -1,10 +1,10 @@
-# Planner API (WP-16 part 1 and part 2, first half)
+# Planner API (WP-16 part 1 and part 2)
 
 **For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2/`](../contracts/api-v1.2/) (API v1.2 since T-042a). This page records how part 1 applies it, and what it does not do yet.
 
 ## What is built
 
-`src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run); **part 2, first half (T-042a): P5 chat turn and P6 chat history (`chat.ts`), P8 lock (`edits.ts`)**. The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. **Not built yet:** P7 regenerate (and with it P5's `request_plan_change` CHEAPER, DIFFERENT_PROVIDER and ACCESSIBILITY, which end in the TURN fallback until then), P9–P14 and the enquiry route (T-042b).
+`src/server/api/`: P1 `POST /api/v1/plans` (streamed), P2 and P3 (PlanView), P4 (version list), P15 (resume a run's events), P16 (cancel a run); **part 2, first half (T-042a): P5 chat turn and P6 chat history (`chat.ts`), P8 lock (`edits.ts`)**. The handlers are framework-neutral (Web `Request` → `Response`, SSE over `ReadableStream`). Storage is behind `PlanStore`, with an in-memory implementation; the Postgres one comes with WP-14. The model is the WP-10 replay transport: there is no live model call. **T-042b added** P7 regenerate (`regenerate.ts`, with P5's chat changes running it), P9 edits and P11 undo (`edits.ts`) and one diff engine (`diff.ts`). **Not built yet:** P10, P12, P13, P14 and the enquiry route.
 
 ## Kill switch (FLAG-1, API §2.10; review J-8)
 
@@ -45,3 +45,16 @@ Each label goes out at most once per run, in order. `checking_hospitals` ("Check
 ## Lock (P8) (API v1.2 §4 P8 build rules; T-042a)
 
 A lock version copies its parent and changes only `locked` (the consult and the treatment together for the hospital), with `created_by` USER, `ai_trace_id` null and an empty validation. Labels, warnings, `rendered` and the review state stay (a lock alone is not a change, §2.11). The diff is SET_LOCK with one `locked` change per item, `undoable` true. The same state answers 200 with the current version and writes nothing. The version and the JSON key are written in one transaction, so two changes on one base version can't both win (the second is 409 VERSION_CONFLICT). `planner.burst.writes_per_minute` limits writes per device (429 BURST).
+
+## Regenerate (P7) and chat changes (API v1.2 §4 P7; contracts v1.5.1 §7.5; T-042b)
+
+- `rerankSlot` (contracts §7.5) re-ranks the slot's whole pool on the version's working set. Its refusals are answered before the stream: NOT_IN_OPTION 404 ITEM_NOT_FOUND, SLOT_LOCKED 409 ITEM_LOCKED, NOT_REGENERABLE and CONSTRAINT_NOT_APPLICABLE 422 (C-44).
+- NO_ALTERNATIVE: `tool_status` STARTED → `notice` NO_ALTERNATIVE (TURN) → FINISHED, no model call. NEED_UNMET: a new version with the item flagged NEEDS_COORDINATOR (a stay adds the PLAN notice MISSING_DATA_NO_ACCESSIBLE_STAY), no model call.
+- RANKED: FLAG-1 before the model call (on or unreadable: the TURN kill-switch notice, no `tool_status`); the regenerate route with at most 2 retries; CHANGE_FAILED after them, the TURN fallback if the call fails. The slot takes the re-ranked list (its candidates' `{{provider:…}}` join the allow-list), the composition takes the pick; cost, USER_EDIT rules with T05-m5, `checkRegenerationApplied`, the label rule, render. The version and its REGENERATE trace are stored together, then `plan_changed` → `option` → `warning`* → FINISHED.
+- A chat `request_plan_change` (CHEAPER, DIFFERENT_PROVIDER, ACCESSIBILITY) runs the same core in the chat run (one slot per request; a named slot, or the first unlocked slot whose re-rank finds a candidate), and the reply resolves on the new version. A re-rank refusal is a tool result `{changed: false, reason}`.
+
+## Edits (P9) and undo (P11) (API v1.2 §4 P9, P11; T-042b)
+
+- P9 runs `src/server/planner/user-edit.ts`, the same engine `evals/lib/edit.ts` re-exports, so P9 matches the harness by construction; a test runs E172–E175 and E189–E192 through both. The API checks movable keys and IN_THE_PAST first, refuses a USER_EDIT BLOCK on any option for all three kinds, and carries locks and earlier user edits over. ADD_ITEM puts items back from the latest AI version's option sets.
+- P11 copies the parent's working set (content not recomputed), re-runs the rules only for warnings, and writes cause UNDO with `undoable` false.
+- Every user version goes through `planDiff` (`diff.ts`), which reproduces the contract's E01 diff byte for byte.
