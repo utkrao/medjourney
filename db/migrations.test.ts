@@ -218,6 +218,25 @@ describe('§8 indexes and checks', () => {
   });
 });
 
+describe('review B-8 (T-030): chat message expiry is derived from the session', () => {
+  test('plan_messages has no per-row expiry column; plan_sessions holds expires_at and last_activity_at; the table comment and db/README §7 say so', () => {
+    assert.equal(column('plan_messages', 'expires_at'), undefined, 'a per-row expiry would need an UPDATE of an append-only table at claim (P14)');
+    assert.notEqual(column('plan_sessions', 'expires_at'), undefined);
+    assert.equal(column('plan_sessions', 'last_activity_at')?.notNull, true);
+    assert.match(table('plan_messages').comment ?? '', /derived from plan_sessions/);
+    const readme = readFileSync(join(repoRoot, 'db', 'README.md'), 'utf8');
+    const row = readme.split('\n').find((l) => l.startsWith('| Chat messages, redacted (DM-15r) |')) ?? '';
+    assert.doesNotMatch(row, /plan_messages\.expires_at/);
+    assert.match(row, /plan_sessions\.expires_at/);
+    assert.match(row, /plan_sessions\.last_activity_at/);
+  });
+
+  test('the plan_messages cascade from plan_sessions is what removes anonymous messages', () => {
+    const fk = table('plan_messages').constraints.find((k) => k.kind === 'foreign-key' && k.references === 'plan_sessions');
+    assert.match(fk?.body ?? '', /on delete cascade/);
+  });
+});
+
 describe('append-only tables (Data Model §1, DM-15)', () => {
   const triggers = [...full.triggers.values()];
   const guards = new Set(['mj_append_only', 'mj_ai_traces_append_only']);
