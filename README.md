@@ -21,6 +21,8 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
 
+**Planner API, local run (offline, in-memory, not persistent):** `node src/server/api/node-adapter.ts --emergency-number 000-TEST [--port 8787]` serves `http://127.0.0.1:<port>/api/v1/plans` from the E01 fixtures and the replay transport (no model call, no network beyond the local port). It refuses to start without an emergency number (H-3). Tests never start it: they call the handler directly and bind no port.
+
 ## What the gate checks
 
 `scripts/check.sh` runs every step and fails if any step fails. The pre-commit hook runs it on an export of the index, so it checks exactly what will be committed.
@@ -51,7 +53,9 @@ app/
 │  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)
 │  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/
 │  ├─ llm/               provider-agnostic interface + record/replay transport (WP-10)
-│  ├─ server/  app/  ui/ after the registry opens (WP-12+)
+│  ├─ server/planner/    the offline pipeline (WP-08)
+│  ├─ server/api/        the planner API, part 1 (WP-16: P1–P4, P15, P16; Web Request → Response, SSE; PlanStore + in-memory store)
+│  ├─ app/  ui/          after packages are possible (WP-15, WP-17)
 │  └─ i18n/              en master; bn entries marked UNREVIEWED until native review
 ├─ db/migrations/        plain SQL (WP-11), run after WP-14
 ├─ fixtures/             synthetic seed only; every record marked synthetic

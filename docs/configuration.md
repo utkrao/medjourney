@@ -21,7 +21,7 @@ Proposed names. The work package that first reads a variable confirms its name a
 | `ANTHROPIC_API_KEY` | **Yes** | LLM adapter | WP-13 (live spike, after FA-10) | Read from the environment only. Spike spend limit US$25 is set in the Console. Not needed for WP-10's record/replay transport |
 | `LLM_TRANSPORT` | No | LLM interface | WP-10 | `replay` (default: recorded responses, no network) or `live` (WP-13 onwards) |
 | `PLANNER_MODEL` | No | LLM adapter | WP-13 | Model ID. Default per ADR-004; the spike also tests an Opus 5.6 arm (F-18) |
-| `PLANNER_KILL_SWITCH` | No | Planner API | WP-16 (FLAG-1) | Fail-safe default only. AC-D11 needs the switch to act within 1 minute without a deploy, so the live flag is stored where it can change at run time (database or flag store); this variable sets its value at start-up |
+| `PLANNER_KILL_SWITCH` | No | Planner API | WP-16 (FLAG-1) | **Confirmed by WP-16 part 1 (T-038):** `on` or `off` (unset = `off`; any other value refuses to start). Read once, at start-up, by the local server (`src/server/api/node-adapter.ts`) into the flag store; the API reads the flag store at the start of every run and before every model call. AC-D11 needs the switch to act within 1 minute without a deploy, so the live flag is stored where it can change at run time (database or flag store) |
 | `DATABASE_URL` | **Yes** (may hold a password) | Server data layer | WP-14 | Postgres connection string. Never write one with a password in any file |
 | `PGLITE_DATA_DIR` | No | Local and test database | WP-14 | Local folder; gitignored (`.pglite/`, `pgdata/`) |
 | `APP_BASE_URL` | No | Server, links in messages | WP-16 / WP-20 | |
@@ -32,5 +32,8 @@ Proposed names. The work package that first reads a variable confirms its name a
 - `[REPLY_TIME]` copy value: "within 2 business days" (C-13, F-15).
 - Hotline number: empty until a line is actually staffed; the hotline sentence renders only when it is set (C-13, C-20, F-15).
 - Release stage and price variants (FLAG-1).
+- **Planner API (WP-16 part 1, `src/server/api/config.ts`; API contract §2.7):** `emergency_number` (India's number after FA-13; **the server refuses to start while it is empty**, review H-3, C-34), `c8_text_version`, the `Origin` allow-list, the daily plan limit, the concurrency cap, the run-buffer and heartbeat times and the session days. Defaults are the contract's [E] values. The local server takes `--emergency-number` on its command line (synthetic `000-TEST` in tests).
+
+**Secrets the planner API takes from its caller, not from the environment (WP-16 part 1):** the device-hash key (HMAC of the `mj_device` cookie, at least 32 bytes). In production it comes from the vault when hosting is set up (WP-27); local runs make a random one per process; tests use a synthetic key. No variable is defined for it yet.
 
 **Later, named by the WP that adds them:** payment gateway keys (WP-24, after FA-5 and KYC), email provider (WP-20/22), error monitoring DSN (after the founder's account exists). All are secrets and follow the rules above.
