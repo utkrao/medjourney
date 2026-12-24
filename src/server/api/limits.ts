@@ -8,8 +8,8 @@
 export type RateCounter = {
   /** Counts one hit if the key is under `limit` in its window; otherwise refuses with the seconds until the window ends. */
   take(key: string, limit: number, windowMs: number, nowMs: number): Promise<{ allowed: boolean; count: number; retry_after_s: number }>;
-  /** Hits so far in the key's current window. */
-  peek(key: string, windowMs: number, nowMs: number): Promise<number>;
+  /** Hits so far in the key's current window, and the seconds until it ends. Counts nothing. */
+  peek(key: string, windowMs: number, nowMs: number): Promise<{ count: number; retry_after_s: number }>;
 };
 
 export function createMemoryRateCounter(): RateCounter {
@@ -18,16 +18,18 @@ export function createMemoryRateCounter(): RateCounter {
     const w = windows.get(key);
     return w === undefined || nowMs >= w.start + windowMs ? { start: nowMs, count: 0 } : w;
   };
+  const left = (start: number, windowMs: number, nowMs: number) => Math.max(1, Math.ceil((start + windowMs - nowMs) / 1000));
   return {
     async take(key, limit, windowMs, nowMs) {
       const w = current(key, windowMs, nowMs);
-      const retry_after_s = Math.max(1, Math.ceil((w.start + windowMs - nowMs) / 1000));
+      const retry_after_s = left(w.start, windowMs, nowMs);
       if (w.count >= limit) return { allowed: false, count: w.count, retry_after_s };
       windows.set(key, { start: w.start, count: w.count + 1 });
       return { allowed: true, count: w.count + 1, retry_after_s };
     },
     async peek(key, windowMs, nowMs) {
-      return current(key, windowMs, nowMs).count;
+      const w = current(key, windowMs, nowMs);
+      return { count: w.count, retry_after_s: left(w.start, windowMs, nowMs) };
     },
   };
 }

@@ -159,6 +159,12 @@ export type PlanStore = {
   getItinerary(planSessionId: string): Promise<ItineraryRecord | null>;
   /** Appends version n = current + 1 (or 1) and moves the itinerary's current version, in one transaction. */
   appendVersion(version: VersionRecord): Promise<void>;
+  /**
+   * P1's end, in one transaction: version 1, the run's COMPOSE trace and the run's end (DONE, with the seq of the
+   * `done` event the stream will send). Nothing is written if any part is refused, so no version exists without its
+   * trace and no event is sent before both are stored (API §2.8: nothing shown is ever taken back).
+   */
+  commitCompose(p: { version: VersionRecord; trace: AiTraceRecord; run: { id: string; ended_at: IsoDateTime; last_seq: number } }): Promise<void>;
   getVersion(itineraryId: string, n: number): Promise<VersionRecord | null>;
   /** Newest first; `before` (exclusive) pages back. */
   listVersions(itineraryId: string, page: { before: number | null; limit: number }): Promise<VersionRecord[]>;

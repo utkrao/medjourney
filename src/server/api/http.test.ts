@@ -88,7 +88,9 @@ describe('rate counter and flag store (API §2.7, §2.10)', () => {
     const day = 86_400_000;
     for (let i = 1; i <= 3; i++) assert.equal((await c.take('dev', 3, day, 1000 * i)).allowed, true);
     assert.deepEqual(await c.take('dev', 3, day, 3600_000), { allowed: false, count: 3, retry_after_s: 82_801 });
-    assert.equal(await c.peek('dev', day, 3600_000), 3);
+    assert.deepEqual(await c.peek('dev', day, 3600_000), { count: 3, retry_after_s: 82_801 });
+    assert.deepEqual(await c.peek('none', day, 3600_000), { count: 0, retry_after_s: 86_400 }, 'peek counts nothing');
+    assert.equal((await c.take('none', 3, day, 3600_000)).count, 1);
     assert.equal((await c.take('other', 3, day, 3600_000)).allowed, true);
     assert.equal((await c.take('dev', 3, day, day + 1000)).count, 1);
   });

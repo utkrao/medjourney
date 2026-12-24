@@ -124,6 +124,18 @@ describe('in-memory PlanStore (WP-11 table rules)', () => {
     }
   });
 
+  test('commitCompose writes version 1, its trace and the run end together, or nothing', async () => {
+    const store = createMemoryStore();
+    await store.beginCompose(begin());
+    const t = trace({ id: 'trc_E01_example' });
+    await assert.rejects(store.commitCompose({ version: version({ ai_trace_id: 'trc_SYN_other' }), trace: t, run: { id: 'run_SYN_one', ended_at: T0, last_seq: 11 } }), /names its trace/);
+    await assert.rejects(store.commitCompose({ version: version(), trace: { ...t, attempts: 9 }, run: { id: 'run_SYN_one', ended_at: T0, last_seq: 11 } }), /attempts_range/);
+    assert.deepEqual([await store.getVersion('iti_SYN_one', 1), await store.getTrace('trc_E01_example'), (await store.getRun('run_SYN_one'))?.state], [null, null, 'RUNNING'], 'nothing written');
+    await store.commitCompose({ version: version(), trace: t, run: { id: 'run_SYN_one', ended_at: T0, last_seq: 11 } });
+    assert.deepEqual([(await store.getVersion('iti_SYN_one', 1))?.n, (await store.getTrace('trc_E01_example'))?.run_id, (await store.getRun('run_SYN_one'))?.last_seq, (await store.getItinerary('pln_SYN_one'))?.current_version_n], [1, 'run_SYN_one', 11, 1]);
+    await assert.rejects(store.commitCompose({ version: version({ id: 'ver_SYN_b' }), trace: { ...t, id: 'trc_SYN_b' }, run: { id: 'run_SYN_one', ended_at: T0, last_seq: 11 } }), /a run ends once/);
+  });
+
   test('claimIdempotencyKey stores a JSON response once', async () => {
     const store = createMemoryStore();
     const rec = { scope_hash: 'dh_SYN', route: 'POST /x', key: 'k', request_hash: 'h', response_status: 202, response_ref: { run_id: 'run_SYN_one' }, run_id: null, created_at: T0, expires_at: '2027-07-02T04:30:05Z' };

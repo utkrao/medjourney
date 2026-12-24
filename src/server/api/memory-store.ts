@@ -135,6 +135,25 @@ export function createMemoryStore(): PlanStore {
       (itinerary as ItineraryRecord).current_version_n = version.n;
     },
 
+    async commitCompose({ version, trace, run }) {
+      // Check all three before writing any: one transaction.
+      const r = runs.get(run.id);
+      rule(r !== undefined && r.state === 'RUNNING', 'a run ends once');
+      const ended: RunRecord = { ...(r as RunRecord), state: 'DONE', ended_at: run.ended_at, last_seq: run.last_seq, result: 'VERSION_CREATED' };
+      checkRun(ended);
+      const itinerary = itineraries.get(version.itinerary_id);
+      rule(itinerary !== undefined && itinerary.plan_session_id === ended.plan_session_id, 'itinerary_versions_itinerary_id_fkey (the run\'s own itinerary)');
+      checkVersion(version);
+      rule(version.n === (versions.get(version.itinerary_id) ?? []).length + 1, 'itinerary_versions_itinerary_n_uq (the next version is current + 1)');
+      checkTrace(trace);
+      rule(!traces.has(trace.id) && trace.run_id === run.id && trace.plan_session_id === ended.plan_session_id, 'ai_traces: the run\'s own trace, once');
+      rule(version.ai_trace_id === trace.id, 'the version names its trace');
+      (versions.get(version.itinerary_id) as VersionRecord[]).push(copy(version));
+      (itinerary as ItineraryRecord).current_version_n = version.n;
+      traces.set(trace.id, copy(trace));
+      runs.set(run.id, ended);
+    },
+
     async getVersion(itineraryId, n) {
       const v = (versions.get(itineraryId) ?? []).find((x) => x.n === n);
       return v === undefined ? null : copy(v);
