@@ -9,7 +9,7 @@
 // Bengali is not written in the catalogue yet (every BN cell is a placeholder, FA-8), so
 // only English is available.
 
-import type { AssumptionCode, Confidence, ItemKey, LabelCode, MissingField, NoticeCode, VisaRoute, WarningCode } from '../contracts/types/common.ts';
+import type { AssumptionCode, Confidence, ItemFlag, ItemKey, LabelCode, MissingField, NoticeCode, VisaRoute, WarningCode } from '../contracts/types/common.ts';
 
 /** Catalogue §1, §3, §3a, §4, §5 and the visa lines of §6: table rows, by template ID. */
 export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze({
@@ -197,6 +197,36 @@ export const CATALOGUE_INLINE: Readonly<Record<string, string>> = Object.freeze(
   'note_visa_fee.v1': 'Paid on the official visa website. Fee to be checked.',
   // Disclaimer (G-4; PRD-2 §11.8)
   'dsc_ai_draft.v1': "This is a draft plan. MedJourney doesn't provide medical advice. Your hospital's doctors decide whether treatment is appropriate, when you can travel and when you can fly home.",
+  // Item flags (catalogue §4 "Flags"; WP-16 part 2: the PlanDiff `flags` text, T-042b)
+  'flg_unscheduled.v1': 'Date not set',
+  'flg_needs_coordinator.v1': 'Needs our team',
+  'flg_unselected.v1': 'Not chosen yet',
+  'flg_to_be_confirmed_by_hospital.v1': 'To be confirmed by your hospital',
+  'flg_conflict.v1': 'Needs attention',
+  'flg_visa_rejected.v1': 'Visa refused',
+  'flg_stale_data.v1': 'Needs re-checking',
+});
+
+/** Item flag → its words (catalogue §4 "Flags"): the PlanDiff `flags` before_text and after_text (API §6). */
+export const FLAG_TEMPLATES: Readonly<Record<ItemFlag, string>> = Object.freeze({
+  CONFLICT: 'flg_conflict.v1',
+  NEEDS_COORDINATOR: 'flg_needs_coordinator.v1',
+  UNSCHEDULED: 'flg_unscheduled.v1',
+  UNSELECTED: 'flg_unselected.v1',
+  VISA_REJECTED: 'flg_visa_rejected.v1',
+  TO_BE_CONFIRMED_BY_HOSPITAL: 'flg_to_be_confirmed_by_hospital.v1',
+  STALE_DATA: 'flg_stale_data.v1',
+});
+
+/** Label code → its chip words (catalogue §3 label table, `lbl_*`): the PlanDiff `label_code` text (API §6). */
+export const LABEL_CHIPS: Readonly<Record<LabelCode, string>> = Object.freeze({
+  BALANCED: 'Balanced',
+  EARLIEST: 'Earliest dates',
+  LOWEST_COST: 'Lowest estimate',
+  ACCREDITATION: 'Accreditation you asked for',
+  PATIENT_CHOICE: 'Your chosen hospital',
+  LOGISTICS_ONLY: 'Travel and stay only',
+  CUSTOM: 'Changed by you',
 });
 
 /** The English master of a template ID. Throws for an ID the catalogue doesn't have. */

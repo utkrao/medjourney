@@ -12,7 +12,7 @@ import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import type { HandlerContext } from './context.ts';
 import { ApiError, canonicalJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, unknownFields, type FieldError, type ResponseContext } from './http.ts';
 import type { IdempotencyRecord, VersionRecord } from './store.ts';
-import type { PlanDiff } from './types.ts';
+import { planDiff } from './diff.ts';
 import { NOT_EDITABLE, planSessionView, planView } from './views.ts';
 
 const ITEM_ID = /^it_[A-Z]_[a-z0-9_]+$/;
@@ -97,22 +97,8 @@ export async function lockItem(hc: HandlerContext, request: Request, url: URL, r
   const planOption = plan.options.find((o) => o.option_id === option.option_id) as RenderedPlan['options'][number];
   for (const it of planOption.items) if (changed.has(it.item_id)) it.locked = locked;
   Object.assign(plan, { version: n, parent_version: current.n, created_at: at, created_by: 'USER', ai_trace_id: null, validation: { passed: true, attempts: 0, checks_run: [], failures: [] } });
-  const diff: PlanDiff = {
-    schema_version: 'PlanDiff.v1',
-    plan_id: session.id,
-    from_version: current.n,
-    to_version: n,
-    created_at: at,
-    created_by: 'USER',
-    rule_context: 'USER_EDIT',
-    cause: { action: 'SET_LOCK', via: 'UI', option_id: option.option_id, item_id: route.item, locked },
-    undoable: true,
-    // One `locked` change per item whose lock changed, in the version's item order (§6). No rendered text shows a lock.
-    changes: planOption.items.filter((it) => changed.has(it.item_id)).map((it) => ({ option_id: option.option_id, item_id: it.item_id, milestone_id: null, field: 'locked', before: !locked, after: locked, before_text: null, after_text: null, moved_by: null })),
-    totals: [],
-    warnings_added: [],
-    warnings_removed: [],
-  };
+  const diff = planDiff({ parent: current.plan, child: plan, cause: { action: 'SET_LOCK', via: 'UI', option_id: option.option_id, item_id: route.item, locked }, created_at: at, undoable: true });
+
   const version: VersionRecord = { id: hc.newId('ver'), itinerary_id: (itinerary as NonNullable<typeof itinerary>).id, n, parent_n: current.n, created_by: 'USER', diff, ai_trace_id: null, review_state: current.review_state, plan, working_set: current.working_set ?? null, created_at: at };
   const turns = sessionView.chat.turns_today;
   const response = planView(planSessionView({ session, current: version, activeRunId: null, chatTurnsToday: turns, chatTurnsLimit: hc.config.chat_turns_per_plan_per_day }), version) as unknown as Record<string, unknown>;
