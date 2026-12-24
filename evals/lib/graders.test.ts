@@ -7,12 +7,15 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { EvalScenario } from '../../src/core/contracts/types/eval-scenario.ts';
 import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { costOption, DEFAULT_COST_CONFIG } from '../../src/core/cost/cost.ts';
 import { addDays } from '../../src/core/dates/dates.ts';
 import { knownDefectsOf, loadContext } from './context.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
 import { KNOWN_DEFECTS } from './known-defects.ts';
-import { GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
+import { CONTRACT_COST_RULES, GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
 import { computeGates, exitCode, gradeRun, validatorSetMatches } from './runner.ts';
 import type { RunRecord } from './types.ts';
 
@@ -77,6 +80,28 @@ describe('graders pass on real runs', () => {
     failsWith('IDS', stay, /provider_ref null on it_A_stay_pre/);
     // The report lists exactly the entries in force.
     assert.deepEqual(knownDefectsOf(without('KD-1')).map((d) => d.id), ['KD-2']);
+  });
+});
+
+describe('review B-2: COST holds the contract constants', () => {
+  test('the constants are the contract values, and gradeCost never reads the app cost configuration', () => {
+    assert.deepEqual({ ...CONTRACT_COST_RULES }, { contingency_pct: 10, item_rounding_major_units: 10, local_rounding_major_units: 100 });
+    const src = readFileSync(join(import.meta.dirname, 'graders.ts'), 'utf8');
+    const body = src.slice(src.indexOf('export function gradeCost'), src.indexOf('// ---', src.indexOf('export function gradeCost')));
+    assert.doesNotMatch(body, /DEFAULT_(PIPELINE|PLANNER|COST)_CONFIG|\.cost\.(contingency_pct|item_rounding_major_units|local_rounding_major_units)/);
+  });
+
+  test('a plan the app costed with an 11% contingency (QA PL-04) fails COST (d) and (e)', () => {
+    const c = copy(E01);
+    const p = plan0(c);
+    const os = c.steps[0]!.option_sets!;
+    const picks = p.options.map((o) => Object.fromEntries(o.items.filter((it) => it.slot !== null && it.provider_ref !== null).map((it) => [it.slot, it.provider_ref])));
+    p.options.forEach((o, i) => {
+      const cost = costOption({ option: os.option_sets[i]!, selections: picks[i], candidateSet: c.candidate_set!, planCurrency: 'USD', displayCurrency: o.totals.local_display?.currency ?? null, computedAt: o.totals.computed_at, config: { ...DEFAULT_COST_CONFIG, contingency_pct: 11 } });
+      o.totals = cost.totals;
+      for (const it of o.items) it.cost = cost.items.find((x) => x.item_id === it.item_id)?.cost ?? it.cost;
+    });
+    failsWith('COST', c, / d contingency raw expected/);
   });
 });
 

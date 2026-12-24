@@ -627,11 +627,19 @@ export function localRounded(minor: number, from: string, to: string, rate: stri
   return Number((direction === 'down' || exact ? q : q + 1n) * stepMinor);
 }
 
+/**
+ * The cost constants COST grades against, held here from the contract text, never read from the
+ * app's configuration (T-027 decision 8; review B-2): contracts README §6.2 `contingency_pct` 10,
+ * §6.3 items round outward to 10 units of the plan currency, Q11 local display outward to 100.
+ * A change to the app's cost settings therefore fails COST instead of moving the expectation.
+ */
+export const CONTRACT_COST_RULES = Object.freeze({ contingency_pct: 10, item_rounding_major_units: 10, local_rounding_major_units: 100 });
+
 export function gradeCost(r: RunRecord): GraderResult {
   const m: string[] = [];
   let ran = false;
   const cs = r.candidate_set;
-  const planner = DEFAULT_PIPELINE_CONFIG.planner;
+  const rules = CONTRACT_COST_RULES;
   for (const { step, plan } of plansOf(r)) {
     const os = step.option_sets;
     if (os === null || cs === null || plan.options.length === 0) continue;
@@ -640,7 +648,7 @@ export function gradeCost(r: RunRecord): GraderResult {
     plan.options.forEach((o, i) => {
       const t = o.totals;
       const cur = t.currency;
-      const itemStep = stepOf(cur, planner.cost.item_rounding_major_units);
+      const itemStep = stepOf(cur, rules.item_rounding_major_units);
       const osOption = os.option_sets.find((x) => x.option_set_id === o.option_id);
       const tag = `COST: plan ${step.index} ${o.option_id}`;
       const excluded = new Set(t.excluded_item_ids);
@@ -668,7 +676,7 @@ export function gradeCost(r: RunRecord): GraderResult {
       const bl = base.reduce((s, it) => s + (it.cost?.low_minor ?? 0), 0);
       const bh = base.reduce((s, it) => s + (it.cost?.high_minor ?? 0), 0);
       const cont = o.items.find((it) => it.type === 'CONTINGENCY');
-      const pct = planner.cost.contingency_pct;
+      const pct = rules.contingency_pct;
       if (cont?.cost !== undefined && cont.cost !== null && (cont.cost.raw_low_minor !== Math.floor((bl * pct) / 100) || cont.cost.raw_high_minor !== Math.ceil((bh * pct) / 100))) m.push(`${tag} d contingency raw expected ${Math.floor((bl * pct) / 100)}-${Math.ceil((bh * pct) / 100)} got ${cont.cost.raw_low_minor}-${cont.cost.raw_high_minor}`);
       // (e) totals.
       const hospital = o.items.find((it) => it.type === 'HOSPITAL_TREATMENT');
@@ -692,7 +700,7 @@ export function gradeCost(r: RunRecord): GraderResult {
         if (fx === undefined) m.push(`${tag} g no FX rate ${ld.fx_rate_id}`);
         else {
           const inverse = fx.base === ld.currency;
-          const major = planner.cost.local_rounding_major_units;
+          const major = rules.local_rounding_major_units;
           for (const [name, plain, local] of [['excl_hospital', t.excl_hospital, ld.excl_hospital], ['incl_indicative_hospital', t.incl_indicative_hospital, ld.incl_indicative_hospital], ['pay_to_hospital_direct', t.pay_to_hospital_direct, ld.pay_to_hospital_direct]] as const) {
             const exp = plain === null ? null : { low_minor: localRounded(plain.low_minor, cur, ld.currency, fx.rate, inverse, 'down', major), high_minor: localRounded(plain.high_minor, cur, ld.currency, fx.rate, inverse, 'up', major) };
             if (!isDeepStrictEqual(exp, local)) m.push(`${tag} g ${name} expected ${JSON.stringify(exp)} got ${JSON.stringify(local)}`);
