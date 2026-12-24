@@ -363,7 +363,15 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     const n = turnNoticeData(outcome.code, render, 'CHAT_REPLY');
     return end([noticeRow(hc, t, run.run_id, turnN, at(), n, true, created?.n ?? t.base)], [], doneFor(outcome.reason), trace);
   }
-  if (outcome.kind === 'notice') return created === null ? noticeEnd(outcome.code, 'NOTICE_SHOWN', true, trace) : end([], [], doneFor('NOTICE_SHOWN'), trace);
+  if (outcome.kind === 'notice') {
+    if (created === null) return noticeEnd(outcome.code, 'NOTICE_SHOWN', true, trace);
+    // Review X-1 (T-045, Major): a show_notice after a stored change is still shown, EMERGENCY above all (an ALERT with
+    // India's number; the model is the second line behind the lexicon, C-18). §2.8 CHAT ends the model phase with one
+    // notice after the change blocks; only the fallback notice is left out once a change stands (§4 P5 step 8). Its
+    // NOTICE row is written (text as shown, T05-m6), and the turn ends VERSION_CREATED: the change stands.
+    const n = turnNoticeData(outcome.code, render, 'CHAT_REPLY');
+    return end([noticeRow(hc, t, run.run_id, turnN, at(), n, true, created.n)], [{ type: 'notice', data: n }], doneFor('NOTICE_SHOWN'), trace);
+  }
   if (outcome.kind === 'fallback') return created === null ? noticeEnd('COORDINATOR_FALLBACK', 'FALLBACK', true, trace) : end([], [], doneFor('FALLBACK'), trace);
   const version = created?.n ?? t.base;
   const row: PlanMessageRecord = { id: hc.newId('pmsg'), plan_session_id: t.session.id, run_id: run.run_id, turn_n: turnN, role: 'ASSISTANT', text_redacted: null, redaction_counts: null, screen_result: null, text: outcome.unresolved, text_shown: outcome.shown, notice_code: null, notice_template_id: null, model_called: true, based_on_version_n: version, created_at: at() };

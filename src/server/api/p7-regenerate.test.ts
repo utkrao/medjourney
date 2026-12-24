@@ -257,3 +257,25 @@ describe('P5 chat change through P7 (API §4 P5 request_plan_change; the E29 ord
   });
 });
 
+
+describe('review X-1 (T-045, Major): a show_notice after a stored chat change is never dropped', () => {
+  for (const code of ['EMERGENCY', 'CLINICAL_QUESTION'] as const) {
+    test(`${code}: request_plan_change stores version 2, then show_notice(${code}) → the notice after the change block, its NOTICE row, done VERSION_CREATED`, async () => {
+      const { h, cookie } = await planned([
+        { route: 'chat', response: toolCall('request_plan_change', { change_type: 'CHEAPER', option_set_id: 'opt_A', slot: 'STAY_RECOVERY', constraints: ['LOWER_COST'] }) },
+        regen(T03),
+        { route: 'chat', response: toolCall('show_notice', { code }) },
+      ]);
+      const list = await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'Can you find a cheaper stay?' }, { cookie }));
+      const k = kinds(list).filter((x) => x !== 'warning');
+      assert.deepEqual(k, ['message', 'tool:STARTED', 'tool:STARTED', 'plan_changed', 'option', 'tool:FINISHED', 'tool:FINISHED', `notice:${code}`, 'done'], 'the notice ends the model phase after the change block (§2.8 CHAT)');
+      const notice = list.find((e) => e.type === 'notice')?.data as { code: string; presentation: string; scope: string; text: string };
+      assert.deepEqual([notice.scope, notice.presentation], ['TURN', code === 'EMERGENCY' ? 'ALERT' : 'CHAT_REPLY']);
+      if (code === 'EMERGENCY') assert.match(notice.text, /call 0000-0000\./, "India's number reaches the person");
+      assert.deepEqual([done(list).result, done(list).version, done(list).model_called], ['VERSION_CREATED', 2, true], 'the change stands');
+      const rows = await h.store.listMessages(PLAN, { afterTurn: null, limit: 9 });
+      assert.deepEqual(rows.map((r) => [r.role, r.notice_code, r.model_called, r.based_on_version_n]), [['USER', null, false, 1], ['NOTICE', code, true, 2]]);
+      assert.equal(rows[1]?.text_shown, notice.text, 'the NOTICE row keeps the text as shown (T05-m6)');
+    });
+  }
+});
