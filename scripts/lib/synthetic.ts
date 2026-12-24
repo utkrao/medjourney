@@ -51,8 +51,8 @@ export const OVER_CAPTURED_WORDS: ReadonlySet<string> = new Set(['unconscious', 
 /** Fields that hold a person's name. */
 export const PERSON_NAME_FIELDS: ReadonlySet<string> = new Set(['supplied_by_name', 'patient_name', 'full_name', 'contact_name', 'person_name', 'reviewer']);
 
-/** Partner-contact placeholders and eval injection canaries, allowed in name fields. */
-export const NAME_PLACEHOLDER = /^(?:Synthetic [A-Z][a-z]+(?: [A-Z][a-z]+)* T[0-9]{2}|INJECT-CANARY-[0-9]{2}\b.*)$/;
+/** Partner-contact placeholders (Tnn in contracts and eval fixtures, Snn in the seed: review D-3) and eval injection canaries, allowed in name fields. */
+export const NAME_PLACEHOLDER = /^(?:Synthetic [A-Z][a-z]+(?: [A-Z][a-z]+)* [TS][0-9]{2}|INJECT-CANARY-[0-9]{2}\b.*)$/;
 
 /** JSON keys whose string values are regex sources: skipped by the name scan only. */
 export const REGEX_SOURCE_KEYS: ReadonlySet<string> = new Set(['value', 'pattern']);

@@ -12,7 +12,7 @@
     },
     {
       "column": "supplied_by_name",
-      "reason": "identifies a real organisation or person: not carried into a synthetic seed; replaced by \"Synthetic Desk Lead Tnn\""
+      "reason": "identifies a real organisation or person: not carried into a synthetic seed; replaced by \"Synthetic Desk Lead Snn\""
     },
     {
       "column": "source_document",

@@ -11,8 +11,8 @@
 //   ACTIVE status, or a verified_at date) without a source and a verified_at is refused.
 //   A VERIFIED or ACTIVE row, and a hospital document column, also needs a source that is
 //   a document, URL or email (review D-2): "Priority A" is not a source.
-// - Synthetic identities: hospitals and partners get placeholder IDs (hosp_ccu_T01) and
-//   names ("Test Hospital T01 (synthetic)"); their contacts, addresses, accreditation
+// - Synthetic identities: hospitals and partners get placeholder IDs (hosp_ccu_S01) and
+//   names ("Test Hospital S01 (synthetic)"); their contacts, addresses, accreditation
 //   claims and free-text notes are dropped, because the templates hold real names.
 //   Free-text sources of those rows become doc_SYN_<id>. Reference rows (hubs,
 //   countries, visa rules, package fees) keep their values and provenance unchanged,
@@ -98,7 +98,13 @@ const IDENTITY_DROP = 'identifies a real organisation or person: not carried int
 const str = (v: Value): string | null => (typeof v === 'string' ? v : null);
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
-/** Next T-number for a placeholder scope (T01 … T99). */
+/**
+ * Seed placeholders have their own scope, S01 … S99 (review D-3, T-024): the contracts and the eval fixtures name
+ * their own, different synthetic records T01, T02 …, so a seed ID never names a contract or eval record.
+ */
+export const SEED_PLACEHOLDER_LETTER = 'S';
+
+/** Next placeholder number for a scope (S01 … S99). */
 function nextT(ctx: Ctx, scope: string, fail: (msg: string) => void): string | null {
   const n = (ctx.counters.get(scope) ?? 0) + 1;
   ctx.counters.set(scope, n);
@@ -106,7 +112,7 @@ function nextT(ctx: Ctx, scope: string, fail: (msg: string) => void): string | n
     fail(`more than 99 rows for ${scope}: placeholder numbers run out`);
     return null;
   }
-  return `T${pad2(n)}`;
+  return `${SEED_PLACEHOLDER_LETTER}${pad2(n)}`;
 }
 
 function money(c: Cells, column: string, currency: string | null, fail: (msg: string) => void): number | null {
@@ -324,7 +330,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     columns: {
       id: { type: 'text', required: true },
       hub_code: { type: 'text', required: true },
-      display_name: { type: 'text', required: true, drop: `${IDENTITY_DROP}; replaced by "Test Hospital Tnn (synthetic)"` },
+      display_name: { type: 'text', required: true, drop: `${IDENTITY_DROP}; replaced by "Test Hospital Snn (synthetic)"` },
       legal_name: { type: 'text', drop: IDENTITY_DROP },
       address: { type: 'text', drop: IDENTITY_DROP },
       accreditations: { type: 'text', drop: 'claims about a real hospital: a synthetic seed carries none ([])' },
@@ -379,7 +385,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       stay_before_travel_days_low: { type: 'int' },
       stay_before_travel_days_high: { type: 'int' },
       followup_schedule: { type: 'followups' },
-      supplied_by_name: { type: 'text', drop: `${IDENTITY_DROP}; replaced by "Synthetic Desk Lead Tnn"` },
+      supplied_by_name: { type: 'text', drop: `${IDENTITY_DROP}; replaced by "Synthetic Desk Lead Snn"` },
       supplied_by_role: { type: 'text' },
       source_document: { type: 'text', drop: 'may name the hospital: replaced by doc_SYN_<id> in source_ref when present' },
       verified_at: { type: 'date' },
@@ -439,7 +445,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       inclusions: { type: 'list' },
       exclusions: { type: 'list' },
       valid_until: { type: 'date', required: true },
-      supplied_by_name: { type: 'text', drop: `${IDENTITY_DROP}; replaced by "Synthetic Desk Lead Tnn"` },
+      supplied_by_name: { type: 'text', drop: `${IDENTITY_DROP}; replaced by "Synthetic Desk Lead Snn"` },
       supplied_by_role: { type: 'text' },
       source_document: { type: 'text', drop: 'may name the hospital: replaced by doc_SYN_<id> in source_ref when present' },
       verified_at: { type: 'date' },
@@ -482,10 +488,10 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     // partners.csv has no source column, so no partner row can be marked verified.
     sourceColumns: [],
     columns: {
-      id: { type: 'text', required: true, drop: 'replaced by <type>_<hub>_Tnn' },
+      id: { type: 'text', required: true, drop: 'replaced by <type>_<hub>_Snn' },
       type: { type: 'enum', values: PARTNER_TYPE, required: true },
       hub_code: { type: 'text' },
-      name: { type: 'text', required: true, drop: `${IDENTITY_DROP}; replaced by "Test <type> Tnn (synthetic)"` },
+      name: { type: 'text', required: true, drop: `${IDENTITY_DROP}; replaced by "Test <type> Snn (synthetic)"` },
       licence_ref: { type: 'text', drop: 'a real licence reference: replaced by SYN-LIC-<id> when present' },
       languages: { type: 'list' },
       accessibility: { type: 'list' },
