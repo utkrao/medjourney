@@ -231,6 +231,16 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     });
   }
 
+  // C-43 (review L-5; contracts v1.5.1 §6.1): a chosen hospital outside the considered set (not verified, not
+  // publishable, in another hub, not offering the procedure, or unknown) is unplaced too, so the Q17 notice tells the
+  // user and the trace names it (H-1); before, it was dropped silently. Request order, each ID once.
+  {
+    const considered = new Set(hospitals.map((h) => h.id));
+    const requested = [...new Set(request.preferences?.hospital_ids ?? [])];
+    const unplaced = new Set([...labels.unplacedPreferred, ...requested.filter((id) => !considered.has(id))]);
+    labels = { ...labels, unplacedPreferred: requested.filter((id) => unplaced.has(id)) };
+  }
+
   // Provisional totals.
   for (const f of finals) f.built.option.provisional_totals = f.cost.provisional_totals;
 
