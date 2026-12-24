@@ -1,0 +1,202 @@
+// In-memory PlanStore (WP-16 part 1; REPLAN option A). Not persistent: everything is lost when the process ends,
+// like Phase A. It enforces the WP-11 table rules a write could break, so a handler that the Postgres store would
+// refuse fails here too:
+// - ID formats (pln_, iti_, run_, trc_), enums and the CHECKs of plan_sessions, plan_runs, itinerary_versions,
+//   idempotency_keys, ai_traces and consent_records;
+// - foreign keys the handlers rely on (a run, version, trace or consent names an existing session or itinerary);
+// - one RUNNING run per session (plan_runs_one_running_uq), version n = current + 1 with parent n − 1 and a diff
+//   exactly when n > 1, and C-12: every item's cost.margin_minor is null (itinerary_items_margin_null_c12);
+// - append-only: versions, traces and consents have no update path; a run ends once.
+// Records are deep-copied in and out, so no caller can change a stored row.
+
+import type { IsoDateTime } from '../../core/contracts/types/common.ts';
+import { StoreConstraintError, type AiTraceRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
+
+const copy = <T>(value: T): T => structuredClone(value);
+
+const ID = { plan: /^pln_[A-Za-z0-9_]+$/, itinerary: /^iti_[A-Za-z0-9_]+$/, run: /^run_[A-Za-z0-9_]+$/, trace: /^trc_[A-Za-z0-9_]+$/, option: /^opt_[A-Z]$/ };
+const RUN_KINDS = ['COMPOSE', 'CHAT', 'REGENERATE', 'REQUEST_CHANGE'];
+const RUN_STATES: readonly RunState[] = ['RUNNING', 'DONE', 'CANCELLED', 'FAILED'];
+const TRACE_STAGES = ['INTAKE', 'COMPOSE', 'REGENERATE', 'COPILOT', 'CHAT'];
+const CONSENT_TYPES = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10'];
+
+function rule(ok: boolean, name: string): void {
+  if (!ok) throw new StoreConstraintError(`refused by ${name}`);
+}
+
+function checkSession(s: PlanSessionRecord): void {
+  rule(ID.plan.test(s.id), 'plan_sessions_id_format');
+  rule(s.language === 'en' || s.language === 'bn', 'plan_sessions_language');
+  rule(s.inputs !== null && typeof s.inputs === 'object' && !Array.isArray(s.inputs), 'plan_sessions_inputs_object');
+  rule(Number.isSafeInteger(s.chat_turns) && s.chat_turns >= 0, 'plan_sessions_chat_turns_non_negative');
+  rule(s.price_variant === null || /^([A-C]|-)$/.test(s.price_variant), 'plan_sessions_price_variant');
+  rule((s.user_id === null) === (s.claimed_at === null), 'plan_sessions_claim_consistent');
+  rule((s.user_id === null) === (s.expires_at !== null), 'plan_sessions_anonymous_expires');
+  rule(s.user_id !== null || s.anon_device_hash !== null, 'plan_sessions_anonymous_has_device');
+}
+
+function checkRun(r: RunRecord): void {
+  rule(ID.run.test(r.id), 'plan_runs_id_format');
+  rule(RUN_KINDS.includes(r.kind), 'plan_runs_kind');
+  rule(RUN_STATES.includes(r.state), 'plan_runs_state');
+  rule((r.state === 'RUNNING') === (r.ended_at === null), 'plan_runs_ended_when_not_running');
+  rule(Number.isSafeInteger(r.last_seq) && r.last_seq >= 0, 'plan_runs_last_seq_non_negative');
+}
+
+function checkVersion(v: VersionRecord): void {
+  rule(Number.isSafeInteger(v.n) && v.n >= 1, 'itinerary_versions_n_positive');
+  rule((v.n === 1 && v.parent_n === null) || (v.n > 1 && v.parent_n === v.n - 1), 'itinerary_versions_parent');
+  rule(['AI', 'USER', 'COORDINATOR'].includes(v.created_by), 'itinerary_versions_created_by');
+  rule((v.n === 1) === (v.diff === null), 'itinerary_versions_diff_after_first');
+  rule(v.plan.version === v.n && v.plan.parent_version === v.parent_n && v.plan.created_by === v.created_by, 'the stored plan is the version it is filed as');
+  for (const o of v.plan.options) {
+    rule(ID.option.test(o.option_id), 'itinerary_options_id_format');
+    for (const it of o.items) rule(it.cost === null || it.cost.margin_minor === null || it.cost.margin_minor === undefined, 'itinerary_items_margin_null_c12 (C-12)');
+  }
+}
+
+function checkTrace(t: AiTraceRecord): void {
+  rule(ID.trace.test(t.id), 'ai_traces_id_format');
+  rule(TRACE_STAGES.includes(t.stage), 'ai_traces_stage');
+  rule(Number.isSafeInteger(t.attempts) && t.attempts >= 0 && t.attempts <= 3, 'ai_traces_attempts_range');
+  for (const n of [t.latency_ms, t.input_tokens, t.output_tokens, t.cache_read_tokens, t.cache_creation_tokens, t.cost_minor]) rule(n === null || (Number.isSafeInteger(n) && n >= 0), 'ai_traces_counts_non_negative');
+  rule(/^[A-Z]{3}$/.test(t.cost_currency), 'ai_traces_cost_currency_format');
+  rule(t.erased_at === null || (t.output === null && t.inputs_hash === null && t.refusal === null && t.plan_session_id === null && t.run_id === null), 'ai_traces_erased_has_no_content');
+  for (const o of [t.engine_versions, t.flags, t.validation]) rule(o !== null && typeof o === 'object' && !Array.isArray(o), 'ai_traces_*_object');
+}
+
+function checkConsent(c: ConsentRecord): void {
+  rule(c.subject_user_id !== null || c.plan_session_id !== null, 'consent_records_has_subject');
+  rule(CONSENT_TYPES.includes(c.type), 'consent_type');
+  rule(c.withdrawn_at === null || c.withdrawn_at >= c.granted_at, 'consent_records_withdrawn_after_grant');
+}
+
+function checkKey(k: IdempotencyRecord): void {
+  rule(k.expires_at > k.created_at, 'idempotency_keys_expiry');
+  rule(k.response_ref === null || (typeof k.response_ref === 'object' && !Array.isArray(k.response_ref)), 'idempotency_keys_response_ref_object');
+}
+
+/** A PlanStore that keeps everything in this process. */
+export function createMemoryStore(): PlanStore {
+  const sessions = new Map<string, PlanSessionRecord>();
+  const itineraries = new Map<string, ItineraryRecord>();
+  const versions = new Map<string, VersionRecord[]>(); // by itinerary ID, in n order
+  const runs = new Map<string, RunRecord>();
+  const keys = new Map<string, IdempotencyRecord>();
+  const traces = new Map<string, AiTraceRecord>();
+  const consents: ConsentRecord[] = [];
+  const keyOf = (scope: string, route: string, key: string) => JSON.stringify([scope, route, key]);
+  const live = (k: IdempotencyRecord | undefined, now: IsoDateTime): IdempotencyRecord | null => (k !== undefined && k.expires_at > now ? k : null);
+
+  return {
+    async beginCompose(input: BeginComposeInput): Promise<ClaimResult> {
+      const { session, itinerary, consent, run, idempotency } = input;
+      const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      // Check every row before writing any: one transaction.
+      checkSession(session);
+      rule(!sessions.has(session.id), 'plan_sessions_pkey');
+      rule(ID.itinerary.test(itinerary.id) && !itineraries.has(itinerary.id), 'itineraries_id_format / pkey');
+      rule(itinerary.plan_session_id === session.id && itinerary.current_version_n === null, 'itineraries_plan_session_id_fkey (a new itinerary has no version)');
+      checkConsent(consent);
+      rule(consent.plan_session_id === session.id, 'consent_records: the C8 record names the new session');
+      checkRun(run);
+      rule(run.plan_session_id === session.id && run.state === 'RUNNING' && !runs.has(run.id), 'plan_runs_plan_session_id_fkey / pkey');
+      checkKey(idempotency);
+      rule(idempotency.run_id === run.id, 'idempotency_keys: a stream route names its run');
+      sessions.set(session.id, copy(session));
+      itineraries.set(itinerary.id, copy(itinerary));
+      versions.set(itinerary.id, []);
+      consents.push(copy(consent));
+      runs.set(run.id, copy(run));
+      keys.set(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key), copy(idempotency));
+      return { created: true };
+    },
+
+    async getSession(planId) {
+      const s = sessions.get(planId);
+      return s === undefined ? null : copy(s);
+    },
+
+    async getItinerary(planSessionId) {
+      const found = [...itineraries.values()].find((i) => i.plan_session_id === planSessionId);
+      return found === undefined ? null : copy(found);
+    },
+
+    async appendVersion(version) {
+      const itinerary = itineraries.get(version.itinerary_id);
+      rule(itinerary !== undefined, 'itinerary_versions_itinerary_id_fkey');
+      checkVersion(version);
+      const list = versions.get(version.itinerary_id) ?? [];
+      rule(version.n === list.length + 1, 'itinerary_versions_itinerary_n_uq (the next version is current + 1)');
+      rule(!list.some((v) => v.id === version.id), 'itinerary_versions_pkey');
+      list.push(copy(version));
+      versions.set(version.itinerary_id, list);
+      (itinerary as ItineraryRecord).current_version_n = version.n;
+    },
+
+    async getVersion(itineraryId, n) {
+      const v = (versions.get(itineraryId) ?? []).find((x) => x.n === n);
+      return v === undefined ? null : copy(v);
+    },
+
+    async listVersions(itineraryId, page) {
+      const all = [...(versions.get(itineraryId) ?? [])].reverse();
+      return all.filter((v) => page.before === null || v.n < page.before).slice(0, page.limit).map(copy);
+    },
+
+    async getRun(runId) {
+      const r = runs.get(runId);
+      return r === undefined ? null : copy(r);
+    },
+
+    async activeRun(planSessionId) {
+      const r = [...runs.values()].find((x) => x.plan_session_id === planSessionId && x.state === 'RUNNING');
+      return r === undefined ? null : copy(r);
+    },
+
+    async finishRun(runId, end) {
+      const r = runs.get(runId);
+      rule(r !== undefined, 'plan_runs_pkey (no such run)');
+      rule((r as RunRecord).state === 'RUNNING', 'a run ends once');
+      const next: RunRecord = { ...(r as RunRecord), ...end };
+      checkRun(next);
+      rule(end.state !== 'RUNNING', 'plan_runs_state');
+      runs.set(runId, next);
+    },
+
+    async getIdempotencyKey(scopeHash, route, key, now) {
+      const k = live(keys.get(keyOf(scopeHash, route, key)), now);
+      return k === null ? null : copy(k);
+    },
+
+    async claimIdempotencyKey(record) {
+      const existing = live(keys.get(keyOf(record.scope_hash, record.route, record.key)), record.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      checkKey(record);
+      keys.set(keyOf(record.scope_hash, record.route, record.key), copy(record));
+      return { created: true };
+    },
+
+    async insertTrace(trace) {
+      checkTrace(trace);
+      rule(!traces.has(trace.id), 'ai_traces_pkey');
+      rule(trace.plan_session_id === null || sessions.has(trace.plan_session_id), 'ai_traces_plan_session_id_fkey');
+      rule(trace.run_id === null || runs.has(trace.run_id), 'ai_traces_run_id_fkey');
+      traces.set(trace.id, copy(trace));
+    },
+
+    async getTrace(id) {
+      const t = traces.get(id);
+      return t === undefined ? null : copy(t);
+    },
+
+    async listTraces(planSessionId) {
+      return [...traces.values()].filter((t) => t.plan_session_id === planSessionId).map(copy);
+    },
+
+    async listConsents(planSessionId) {
+      return consents.filter((c) => c.plan_session_id === planSessionId).map(copy);
+    },
+  };
+}
