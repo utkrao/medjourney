@@ -9,6 +9,8 @@
 //   currency has is an error.
 // - No source, no row (templates README rule 1): a row marked verified (a VERIFIED or
 //   ACTIVE status, or a verified_at date) without a source and a verified_at is refused.
+//   A VERIFIED or ACTIVE row, and a hospital document column, also needs a source that is
+//   a document, URL or email (review D-2): "Priority A" is not a source.
 // - Synthetic identities: hospitals and partners get placeholder IDs (hosp_ccu_T01) and
 //   names ("Test Hospital T01 (synthetic)"); their contacts, addresses, accreditation
 //   claims and free-text notes are dropped, because the templates hold real names.
@@ -125,6 +127,25 @@ function range(c: Cells, currency: string | null, fail: (msg: string) => void): 
 }
 
 const PROVENANCE_PLACEHOLDER = (id: string, present: Value): string | null => (present === null ? null : `doc_SYN_${id}`);
+
+/** Document file types a written source can be (templates README rule 1: "a document, URL or email"). */
+const DOCUMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'eml', 'msg', 'png', 'jpg', 'jpeg', 'heic', 'htm', 'html'];
+const SOURCE_FORMS: readonly RegExp[] = [
+  /^https?:\/\/[^\s]+$/i, // a URL
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/, // an email address
+  new RegExp(`^\\S.*\\.(?:${DOCUMENT_EXTENSIONS.join('|')})$`, 'i'), // a file name (or relative path) with a document extension
+  /^doc_[A-Za-z0-9_]+$/, // a documents record ID
+];
+
+/**
+ * Review D-2 (T-027): a source must be a document, URL or email (templates README rule 1), not just any text such as
+ * "Priority A". Several sources may be joined with ";" or "|"; each one must have a source form. Exported so the
+ * WP-19 import builds on the same rule.
+ */
+export function isSourceReference(text: string): boolean {
+  const parts = text.split(/[;|]/).map((p) => p.trim());
+  return parts.length > 0 && parts.every((p) => p !== '' && SOURCE_FORMS.some((re) => re.test(p)));
+}
 
 export const TABLE_SPECS: readonly TableSpec[] = [
   {
@@ -664,6 +685,13 @@ export function convertTable(spec: TableSpec, text: string, ctx: Ctx): { file: S
       }
       if (source === undefined || verifiedAt === null) {
         fail(`marked verified (${marker}) without ${source === undefined ? `a source in ${spec.sourceColumns.join(' or ')}` : 'a verified_at date'}: no source, no row (templates README rule 1)`);
+        continue;
+      }
+      // Review D-2: a row the planner treats as verified (a VERIFIED or ACTIVE status), and any hospital document
+      // column, needs a source that is a document, URL or email. A VERIFY reference row may cite research text: it is
+      // shown with [VERIFY] and never treated as verified.
+      if ((markedByStatus || source === 'source_document') && !isSourceReference(str(cells[source] ?? null) as string)) {
+        fail(`marked verified (${marker}), but ${source} is not a document, URL or email: no source, no row (templates README rule 1)`);
         continue;
       }
     }
