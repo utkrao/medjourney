@@ -13,7 +13,8 @@
 //    ≤ 2 retries (block R). Still failing: CHANGE_FAILED; the call itself failing: COORDINATOR_FALLBACK (TURN).
 // 4. Apply: the slot's candidates become the re-ranked list, the composition takes the model's pick and reason codes;
 //    cost engine; rules in USER_EDIT with T05-m5 (an outcome not present in the parent that would BLOCK under AI_DRAFT
-//    is a BLOCK: CHANGE_FAILED, no version); checkRegenerationApplied (AC-D4); the label rule (§2.11); render.
+//    is a BLOCK: CHANGE_FAILED, no version); checkRegenerationApplied (AC-D4); the label rule (§2.11; not on NEED_UNMET,
+//    review X-4); render.
 // 5. Store the version and the REGENERATE trace, then `plan_changed` → `option` → `warning`* → (`notice` PLAN)? →
 //    `tool_status` FINISHED (after the change block, T05-n1). Nothing shown is ever taken back.
 
@@ -136,7 +137,9 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { se
   const draft = costAndRules({ os, cs: ws.candidateSet, request: req, picks, config: hc.config.pipeline, computedAt: clock, context: 'AI_DRAFT' }).runs;
   const parentRuns = costAndRules({ os: ws.optionSets, cs: ws.candidateSet, request: req, picks: picksOf(ws.optionSets, ws.composition), config: hc.config.pipeline, computedAt: clock, context: 'AI_DRAFT' }).runs;
   if (t05m5Blocks(runs, draft, parentRuns).length > 0) return await failChange(hc, run, { trace, code: 'CHANGE_FAILED', presentation: p.presentation, status, where, modelCalled });
-  comp = relabelAfterUserChange(os, comp, target.optionIndex, costs);
+  // Review X-4 (contracts v1.5.2 §7.2, §7.5 step 7): a NEED_UNMET version changes a flag (and may add a notice), not a
+  // provider, a date or a cost, so labels and reason codes stay; only a re-chosen provider relabels (§2.11).
+  if (rr.outcome !== 'NEED_UNMET') comp = relabelAfterUserChange(os, comp, target.optionIndex, costs);
   const { plan } = renderUserVersion({ plan: current.plan, os, comp, cs: ws.candidateSet, request: req, config: hc.config.pipeline, clock, costs, runs, editedItemIds: new Set() });
   carryUserMarks(current.plan, plan, marks);
   Object.assign(plan, { ai_trace_id: trace?.id ?? null, validation: trace === null ? { passed: true, attempts: 0, checks_run: [], failures: [] } : { passed: true, attempts: trace.attempts, checks_run: ['V0', 'V1', 'V2', 'V3', 'V4', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V13', 'V15'], failures: (trace.validation['failures'] as RenderedPlan['validation']['failures']) ?? [] } });

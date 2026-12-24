@@ -330,3 +330,26 @@ describe('review X-3 (T-045): the resolved chat reply is checked with the 30-cha
     assert.equal(h.transport.calls.filter((c) => c.route === 'chat').length, 2, 'one retry with block R');
   });
 });
+
+describe('review X-4 (T-045; contracts v1.5.2 §7.2, §7.5 step 7): a NEED_UNMET version keeps labels and reason codes', () => {
+  test('a wheelchair cab nobody has, and a step-free stay nobody has: only the flag (and the stay notice) change; the option keeps its label, headline and every reason code', async () => {
+    const cabs = clone(csE01);
+    for (const t of cabs.transfer_operators) t.wheelchair_vehicle = false;
+    const stays = clone(csE01);
+    for (const s of stays.stays) Object.assign(s.accessibility, { step_free: false, accessible_room: false });
+    for (const [cs, item, body] of [
+      [cabs, 'it_A_transfer', { base_version: 1, change_type: 'ACCESSIBILITY', constraints: ['WHEELCHAIR_VEHICLE'] }],
+      [stays, 'it_A_stay_recovery', { base_version: 1, change_type: 'ACCESSIBILITY', constraints: [] }],
+    ] as const) {
+      const { h, regenerate } = await plannedOn(cs);
+      await events(await regenerate(item, body));
+      const [v1, v2] = [await h.store.getVersion('iti_E01_example', 1), await h.store.getVersion('iti_E01_example', 2)];
+      const a1 = v1?.plan.options[0];
+      const a2 = v2?.plan.options[0];
+      assert.deepEqual([a2?.label_code, a2?.explain.reason_codes, v2?.plan.rendered.options[0]?.headline], [a1?.label_code, a1?.explain.reason_codes, v1?.plan.rendered.options[0]?.headline], `${item}: no "Changed by you"`);
+      for (const it of a2?.items ?? []) assert.deepEqual(it.explain.reason_codes, a1?.items.find((x) => x.item_id === it.item_id)?.explain.reason_codes, `${item}: ${it.item_id} keeps its reason codes`);
+      assert.ok(a2?.items.find((x) => x.item_id === item)?.flags.includes('NEEDS_COORDINATOR'));
+      assert.equal(a1?.label_code, 'BALANCED');
+    }
+  });
+});
