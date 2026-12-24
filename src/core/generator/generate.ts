@@ -21,6 +21,9 @@
 // hospital keeps an option, each new option keeps its hospital's locked items with fixed_by LOCKED_BY_USER, and step 5
 // runs the rules with the §7.3 exception (runRulesWithPins). A BLOCK resting on a lock throws LockedItemBlockError.
 // Without `locked` (every P1), nothing changes.
+// API P10 recompute (T-042c): with `layout`, the options are the parent version's (same hospitals, labels and order), so
+// a new window or new travellers rebuild every option's skeleton, items and costs while labels are not re-assigned
+// (the caller re-checks them with V16, contracts §7.2); a layout hospital no longer considered throws (P10 recomposes).
 
 import type { CandidateSet, CandidateSetCountry, CandidateSetFlightEstimate } from '../contracts/types/candidate-set.ts';
 import {
@@ -66,6 +69,10 @@ export type GenerateInput = {
   config?: PlannerConfig;
   /** PC-7 (README §7.3): the parent version's locked items, per parent option (API P10 recompose). Absent or empty: none. */
   locked?: readonly LockedOption[];
+  /** API P10 recompute: the parent's options, in order (label and hospital); labels are kept, not assigned. */
+  layout?: readonly { label: LabelCode; hospital_id: string | null }[];
+  /** Step 5's rule context: AI_DRAFT (compose, the default) or USER_EDIT (API P10 recompute, a user version, §2.11). */
+  rule_context?: 'AI_DRAFT' | 'USER_EDIT';
 };
 
 export type GenerateResult = {
@@ -194,6 +201,10 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   const budgetMinor = request.budget === undefined ? null : majorToMinor(request.budget.max, request.budget.currency);
   const optionLow = (c: OptionCost) => (request.budget === undefined ? null : optionLowForBudget(c.totals, request.budget.currency, cs.fx_rates));
 
+  const layout = input.layout;
+  if (layout !== undefined && (layout.length === 0 || layout.some((l) => (l.hospital_id === null) !== (hospitals.length === 0) || (l.hospital_id !== null && !hospitals.some((h) => h.id === l.hospital_id))))) {
+    throw new GeneratorInputError('the recompute layout names a hospital that is no longer considered (P10 recomposes)');
+  }
   if (hospitals.length === 0) {
     const plan = planFor(null);
     const built = buildOption({ ctx, plan, optionId: optionId(0), label: 'LOGISTICS_ONLY', rank: 1, hospitalReasons: [] });
@@ -214,7 +225,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     });
     const scores = balancedScores(metrics);
     const priority: LabelCode = request.preferences?.priority ?? 'BALANCED';
-    const assigned = assignLabels({ metrics, scores, priority, preferred: placed });
+    const assigned = layout === undefined ? assignLabels({ metrics, scores, priority, preferred: placed }) : { options: layout.map((l) => ({ label: l.label, hospitalId: l.hospital_id as string })), skipped: [], unplacedPreferred: [] };
     labels = { skipped: assigned.skipped, unplacedPreferred: assigned.unplacedPreferred };
     const datesTie = isFullTie(metrics, (m) => m.firstAppointmentDay);
     const costTie = isFullTie(metrics, (m) => m.inclMidpoint);
@@ -325,7 +336,8 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     const option = f.built.option;
     const facts = buildOptionRuleFacts({ optionSets, option, candidateSet: cs, request, activeHubs: config.active_hubs, optionLowMinor: optionLow(f.cost), config: config.rules });
     const pinned = pinsOf.get(option.option_set_id);
-    const run = pinned === undefined ? runRules(facts, 'AI_DRAFT', config.rules) : runRulesWithPins(facts, config.rules, pinned);
+    const context = input.rule_context ?? 'AI_DRAFT';
+    const run = pinned !== undefined && context === 'AI_DRAFT' ? runRulesWithPins(facts, config.rules, pinned) : runRules(facts, context, config.rules);
     if (run.blocked.length > 0 && pinned !== undefined) {
       // PC-7: a BLOCK on an option holding locks is the lock's (the generator alone never emits one): the caller refuses.
       for (const r of run.results) if (r.outcome === 'BLOCK') lockBlocks.push({ option_id: option.option_set_id, rule: r.rule, codes: [...r.codes] });

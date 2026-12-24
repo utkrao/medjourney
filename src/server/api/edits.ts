@@ -41,12 +41,16 @@ export function replayJson(k: IdempotencyRecord, requestHash: string, ctx: Respo
   return jsonResponse(k.response_status ?? 200, k.response_ref, ctx);
 }
 
-/** The checks every change shares after access (API §4 P7–P11): read-only, C8, base_version, the one-run lock. */
-export async function editableChecks(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
+/**
+ * The checks every change shares after access (API §4 P7–P11): read-only, C8, base_version, the one-run lock. `undo`:
+ * P11 may undo a NOTICE_ONLY or COORDINATOR_FALLBACK version that P10 recomposed (API §4 P10: Undo returns to the plan).
+ */
+export async function editableChecks(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number; undo?: boolean }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
   const view = await hc.viewOf(p.session);
   const { current } = view;
-  if (p.session.user_id !== null && view.sessionView.journey_id !== null) throw new ApiError('PLAN_READ_ONLY', { reason: 'JOURNEY_REQUESTED' });
-  if (current !== null && NOT_EDITABLE.includes(current.plan.outcome)) throw new ApiError('PLAN_READ_ONLY', { reason: 'NOT_EDITABLE_OUTCOME' });
+  if (view.sessionView.journey_id !== null) throw new ApiError('PLAN_READ_ONLY', { reason: 'JOURNEY_REQUESTED' });
+  const recomposedNotice = p.undo === true && current?.diff?.cause.action === 'RECOMPOSE';
+  if (current !== null && NOT_EDITABLE.includes(current.plan.outcome) && !recomposedNotice) throw new ApiError('PLAN_READ_ONLY', { reason: 'NOT_EDITABLE_OUTCOME' });
   if (p.session.consent_c8_at === null) throw new ApiError('CONSENT_REQUIRED', { consent: { type: 'C8', reason: 'MISSING' } });
   if (current === null || current.n !== p.base) throw new ApiError('VERSION_CONFLICT', current === null ? {} : { current_version: current.n });
   const active = await hc.deps.store.activeRun(p.session.id);
@@ -55,7 +59,7 @@ export async function editableChecks(hc: HandlerContext, p: { session: Awaited<R
 }
 
 /** editableChecks plus the burst limit of P8, P9 and P11 (429 BURST). */
-export async function editableCurrent(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number; device: string }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
+export async function editableCurrent(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number; device: string; undo?: boolean }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
   const checked = await editableChecks(hc, p);
   const nowMs = hc.deps.now();
   const burst = await hc.deps.rates.take(`burst:${p.device}`, hc.config.burst_writes_per_minute, MINUTE_MS, nowMs);
@@ -209,7 +213,9 @@ export async function editItem(hc: HandlerContext, request: Request, url: URL, r
   const optionIndex = current.plan.options.findIndex((o) => o.option_id === optionId);
   const item = current.plan.options[optionIndex]?.items.find((it) => it.item_id === edit.item_id);
   const clock = hc.nowIso();
-  const common = { plan: current.plan, os: ws.optionSets, comp: ws.composition, cs: ws.candidateSet, request: session.inputs, config: hc.config.pipeline, clock };
+  // The request the version answers (P10 may have changed it since P1; T-042c).
+  const answers = current.plan.inputs_snapshot;
+  const common = { plan: current.plan, os: ws.optionSets, comp: ws.composition, cs: ws.candidateSet, request: answers, config: hc.config.pipeline, clock };
 
   let result: ReturnType<typeof moveItemDate>;
   if (edit.kind === 'ADD_ITEM') {
@@ -230,7 +236,7 @@ export async function editItem(hc: HandlerContext, request: Request, url: URL, r
   }
   if (result.refusal !== null) throw refusalOf(result.refusal);
   // X-5: a rule BLOCK in USER_EDIT on any option refuses every kind (the engine checks it for REMOVE and ADD only).
-  const check = costAndRules({ os: result.optionSets, cs: ws.candidateSet, request: session.inputs, picks: picksOf(result.optionSets, result.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
+  const check = costAndRules({ os: result.optionSets, cs: ws.candidateSet, request: answers, picks: picksOf(result.optionSets, result.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
   if (check.runs.some((r) => r.blocked.length > 0)) throw new ApiError('EDIT_BLOCKED');
   const plan = result.plan;
   // §4 P9: no resulting date before today (the clock's date in the plan's time zone is the hub's; ISO dates compare as strings).
@@ -293,16 +299,18 @@ export async function undo(hc: HandlerContext, request: Request, url: URL, route
   const existing = await hc.deps.store.getIdempotencyKey(scope, keyRoute, key, hc.nowIso());
   if (existing !== null) return replayJson(existing, requestHash, ctx);
 
-  const { itinerary, current, sessionView } = await editableCurrent(hc, { session, base, device: scope });
+  const { itinerary, current, sessionView } = await editableCurrent(hc, { session, base, device: scope, undo: true });
   if (!sessionView.undo.available || itinerary === null || current.parent_n === null) throw new ApiError('UNDO_NOT_AVAILABLE');
   const parent = await hc.deps.store.getVersion(itinerary.id, current.parent_n);
   const ws = parent?.working_set;
   if (parent === null || ws == null) throw new ApiError('UNDO_NOT_AVAILABLE');
   const clock = hc.nowIso();
   // Content copied (option sets, composition, costs); only the rule runs are fresh, for the warnings.
-  const { runs } = costAndRules({ os: ws.optionSets, cs: ws.candidateSet, request: session.inputs, picks: picksOf(ws.optionSets, ws.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
+  // The parent's own answers come back with its content (an undone P10 restores the request it changed).
+  const answers = parent.plan.inputs_snapshot;
+  const { runs } = costAndRules({ os: ws.optionSets, cs: ws.candidateSet, request: answers, picks: picksOf(ws.optionSets, ws.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
   if (runs.some((r) => r.blocked.length > 0)) throw new ApiError('EDIT_BLOCKED');
-  const { plan } = renderUserVersion({ plan: parent.plan, os: ws.optionSets, comp: ws.composition, cs: ws.candidateSet, request: session.inputs, config: hc.config.pipeline, clock, costs: ws.costs, runs, editedItemIds: new Set() });
+  const { plan } = renderUserVersion({ plan: parent.plan, os: ws.optionSets, comp: ws.composition, cs: ws.candidateSet, request: answers, config: hc.config.pipeline, clock, costs: ws.costs, runs, editedItemIds: new Set() });
   // The restored version's own marks (locks, edited_by), item by item.
   for (const o of plan.options) for (const it of o.items) {
     const was = parent.plan.options.find((x) => x.option_id === o.option_id)?.items.find((x) => x.item_id === it.item_id);

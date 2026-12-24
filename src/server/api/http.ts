@@ -58,6 +58,8 @@ export type ErrorExtra = {
   limit_value?: number;
   consent?: { type: string; reason: 'MISSING' | 'OUTDATED' | 'WITHDRAWN' };
   reason?: string;
+  /** EDIT_BLOCKED: the rules that block (codes and IDs, never a value). */
+  blocked_by?: { rule_ref: string; code: string | null; option_id: string | null; item_id: string | null }[];
 };
 
 /** A §2.6 error. The message is for logs and names codes only. */

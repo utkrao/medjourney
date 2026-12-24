@@ -81,6 +81,24 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
     });
   }
   if (first.run_kind === 'CHAT') problems.push(...chatOrderProblems(events));
+  if (first.run_kind === 'REQUEST_CHANGE') {
+    // API §2.8 REQUEST_CHANGE (P10 recompute, T-042c): progress* → notice* → (plan_changed → option+ → warning*)? → done.
+    const rank: Record<string, number> = { progress: 0, notice: 1, plan_changed: 2, option: 3, warning: 4, done: 5, error: 5 };
+    let last = -1;
+    for (const e of events) {
+      const r = rank[e.type];
+      if (r === undefined) problems.push(`${e.type} is not a REQUEST_CHANGE event`);
+      else if (r < last) problems.push(`${e.type} at seq ${e.seq} comes after a later kind`);
+      else last = r;
+    }
+    const changed = events.filter((e) => e.type === 'plan_changed').length;
+    const options = events.filter((e) => e.type === 'option');
+    if (changed > 1) problems.push('more than one plan_changed');
+    if ((changed === 1) !== (options.length > 0)) problems.push('a plan_changed is followed by its options, and options come only after one');
+    options.forEach((o, i) => {
+      if (o.data['index'] !== i + 1 || o.data['count'] !== options.length) problems.push(`option ${i + 1}: index ${String(o.data['index'])} of ${String(o.data['count'])}`);
+    });
+  }
   return problems;
 }
 

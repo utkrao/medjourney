@@ -75,7 +75,7 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { se
   const ws = current.working_set as WorkingSet;
   const render = hc.config.pipeline.render;
   const where = { request_id: p.requestId, plan_id: p.session.id, run_id: run.run_id };
-  const rr = rerankSlot({ candidateSet: ws.candidateSet, optionSets: ws.optionSets, optionSetId: target.optionId, slot: target.slot, changeType: target.changeType, constraints: target.constraints, currentPick: target.currentPick, locked: false, stayPreferences: p.session.inputs.preferences?.stay });
+  const rr = rerankSlot({ candidateSet: ws.candidateSet, optionSets: ws.optionSets, optionSetId: target.optionId, slot: target.slot, changeType: target.changeType, constraints: target.constraints, currentPick: target.currentPick, locked: false, stayPreferences: current.plan.inputs_snapshot.preferences?.stay });
   if (rr.outcome === 'REFUSED') throw refusalError(rr.reason);
   const status = (state: 'STARTED' | 'FINISHED' | 'FAILED') => run.emit('tool_status', { tool: 'regenerate_item', state, option_id: target.optionId, slot: target.slot });
 
@@ -130,7 +130,7 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { se
 
   // Cost, USER_EDIT rules with T05-m5, the label rule, render.
   const clock = hc.nowIso();
-  const req = p.session.inputs;
+  const req = current.plan.inputs_snapshot; // the request the version answers (P10 may have changed it)
   const picks = picksOf(os, comp);
   const { costs, runs } = costAndRules({ os, cs: ws.candidateSet, request: req, picks, config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
   const draft = costAndRules({ os, cs: ws.candidateSet, request: req, picks, config: hc.config.pipeline, computedAt: clock, context: 'AI_DRAFT' }).runs;
@@ -330,8 +330,8 @@ export async function endRun(hc: HandlerContext, run: RunHandle, done: DoneData,
   run.emit('done', done);
 }
 
-/** §2.5 for P7: re-attach (live) or rebuild the terminal event (buffer gone). */
-async function reattach(hc: HandlerContext, key: IdempotencyRecord, requestHash: string, ctx: ResponseContext): Promise<Response> {
+/** §2.5 for a stream route with a stored terminal event (P7, P10): re-attach (live) or rebuild the terminal event (buffer gone). */
+export async function reattach(hc: HandlerContext, key: IdempotencyRecord, requestHash: string, ctx: ResponseContext): Promise<Response> {
   if (key.request_hash !== requestHash) throw new ApiError('IDEMPOTENCY_KEY_REUSED');
   const live = hc.runs.get(key.run_id as string);
   if (live !== null) return hc.sseResponse(live.subscribe(0), ctx, live.plan_id, live.run_id);

@@ -205,7 +205,7 @@ export type PlanStore = {
    * `done` event the stream will send). Nothing is written if any part is refused, so no version exists without its
    * trace and no event is sent before both are stored (API §2.8: nothing shown is ever taken back).
    */
-  commitCompose(p: { version: VersionRecord; trace: AiTraceRecord; run: { id: string; ended_at: IsoDateTime; last_seq: number } }): Promise<void>;
+  commitCompose(p: { version: VersionRecord; trace: AiTraceRecord; run: { id: string; ended_at: IsoDateTime; last_seq: number; /** P10 recompose: its `done` data, for a replay once the buffer is gone. */ terminal?: Record<string, unknown> | null } }): Promise<void>;
   getVersion(itineraryId: string, n: number): Promise<VersionRecord | null>;
   /** Newest first; `before` (exclusive) pages back. */
   listVersions(itineraryId: string, page: { before: number | null; limit: number }): Promise<VersionRecord[]>;

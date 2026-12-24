@@ -20,21 +20,23 @@ import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { compareIsoDates } from '../../core/dates/dates.ts';
 import { ulid } from '../../core/ids/ids.ts';
 import { canRender } from '../../core/render/render.ts';
-import { faultTrace, PipelineCancelledError, runPlanPipeline, type PipelineControl, type PipelineDeps, type PipelineResult, type TraceSoFar } from '../planner/pipeline.ts';
+import { faultTrace, PipelineCancelledError, runPlanPipeline, type PipelineControl, type PipelineDeps, type PipelineExtras, type PipelineResult, type Retrieval, type TraceSoFar } from '../planner/pipeline.ts';
 import { ApiStartupError, assertStartable, type ApiConfig } from './config.ts';
 import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } from './device.ts';
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
 import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
 import type { FlagStore, RateCounter } from './limits.ts';
 import { createRunRegistry, type RunHandle, type Timers } from './runs.ts';
-import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord } from './store.ts';
+import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord, VersionRecord } from './store.ts';
 import { composeTraceRow } from './traces.ts';
-import type { PlanEvent } from './types.ts';
+import type { PlanDiff, PlanEvent } from './types.ts';
+import { planDiff } from './diff.ts';
 import { planSessionView, planView, versionListItem } from './views.ts';
 import type { HandlerContext } from './context.ts';
 import { editItem, lockItem, undo } from './edits.ts';
 import { regenerateItem } from './regenerate.ts';
 import { chatHistoryList, chatTurn } from './chat.ts';
+import { requestChanges } from './request-changes.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg';
@@ -85,6 +87,7 @@ type Route =
   | { id: 'P6'; plan: string }
   | { id: 'P7'; plan: string; item: string }
   | { id: 'P9'; plan: string }
+  | { id: 'P10'; plan: string }
   | { id: 'P11'; plan: string }
   | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
@@ -100,6 +103,7 @@ function match(method: string, path: string): Route | null {
   if (parts.length === 2 && a === 'versions') return method === 'GET' ? { id: 'P4', plan } : null;
   if (parts.length === 2 && a === 'edits') return method === 'POST' ? { id: 'P9', plan } : null;
   if (parts.length === 2 && a === 'undo') return method === 'POST' ? { id: 'P11', plan } : null;
+  if (parts.length === 2 && a === 'request-changes') return method === 'POST' ? { id: 'P10', plan } : null;
   if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'regenerate') return method === 'POST' ? { id: 'P7', plan, item: b } : null;
@@ -347,6 +351,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
 
   /** One generation slot (§2.7 planner.max_concurrent_generations): taken at once; released once, by the request or by the run it is handed to. */
   function takeSlot(): { handOver(): () => void; releaseUnlessHanded(): void } {
+    if (generations >= config.max_concurrent_generations) throw new ApiError('SERVICE_UNAVAILABLE', { retry_after_s: config.unavailable_retry_after_s });
     generations++;
     let held = true;
     let handed = false;
@@ -372,8 +377,11 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
    * checkpoints; then version 1, its trace and the run's end in one transaction; then the version's notices,
    * options and warnings; then `done`. A cancel (P16) ends the stream at once with `done` CANCELLED and stores no
    * version; the trace follows if a model call had started.
+   * P10 recompose (T-042c) runs the same: with `parent` the version is parent + 1 with its PlanDiff (cause RECOMPOSE,
+   * created_by AI), `extras` carries the locked items (PC-7), `retrieval` the candidate set P10 already read, and the
+   * run's `done` is stored with it for a replay.
    */
-  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot>; refund: () => Promise<void> }): Promise<void> {
+  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot>; refund: () => Promise<void>; parent?: VersionRecord | null; cause?: PlanDiff['cause']; extras?: PipelineExtras; retrieval?: Retrieval; storeTerminal?: boolean }): Promise<void> {
     const { run, ids } = p;
     const progress = createProgressTracker();
     let modelCalled = false;
@@ -388,13 +396,14 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     };
     const pipelineDeps: PipelineDeps = {
       ...deps.pipeline,
+      ...(p.retrieval === undefined ? {} : { retrieval: p.retrieval }),
       clock: nowIso,
       newId: (kind) => (kind === 'plan' ? ids.plan : kind === 'itinerary' ? ids.itinerary : kind === 'trace' ? ids.trace : newId('os')),
       control,
     };
     // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles.
     const releaseSlot = p.slot.handOver();
-    const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline)
+    const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline, p.extras ?? {})
       .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, error }))
       .finally(releaseSlot);
     const first = await Promise.race([settled, run.cancelled.then(() => 'cancel' as const)]);
@@ -424,6 +433,18 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     }
 
     const { plan, trace } = first.result;
+    // P10 recompose: the version follows its parent, and the diff says what the new answers changed (API §6).
+    const parent = p.parent ?? null;
+    let diff: PlanDiff | null = null;
+    if (parent !== null) {
+      Object.assign(plan, { version: parent.n + 1, parent_version: parent.n });
+      // A locked item the run kept (PC-7) keeps the user's mark too.
+      for (const o of plan.options) for (const it of o.items) {
+        const was = parent.plan.options.find((x) => x.option_id === o.option_id)?.items.find((x) => x.item_id === it.item_id);
+        if (it.locked && was?.edited_by === 'USER' && was.provider_ref === it.provider_ref) it.edited_by = 'USER';
+      }
+      diff = planDiff({ parent: parent.plan, child: plan, cause: p.cause ?? { action: 'RECOMPOSE', via: 'UI' }, created_at: plan.created_at, undoable: true });
+    }
     if (trace.fallback_reason === 'PROJECTION_ERROR') alert({ code: 'PROJECTION_ERROR', error: new ProjectionAlert(), request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
     // Every payload is built before anything is stored, so a payload that can't be built ends the run with nothing
     // stored, and once the version is stored its events always go out (§2.8: nothing shown is ever taken back).
@@ -441,11 +462,12 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       return;
     }
     const doneSeq = run.nextSeq() + events.length;
+    const done = versionCreatedData(plan, modelCalled);
     try {
       await deps.store.commitCompose({
-        version: { id: newId('ver'), itinerary_id: ids.itinerary, n: 1, parent_n: null, created_by: plan.created_by, diff: null, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, working_set: first.result.workingSet, created_at: plan.created_at },
+        version: { id: newId('ver'), itinerary_id: ids.itinerary, n: plan.version, parent_n: plan.parent_version, created_by: plan.created_by, diff, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, working_set: first.result.workingSet, created_at: plan.created_at },
         trace: composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan, trace, cancelled: false, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }),
-        run: { id: ids.run, ended_at: nowIso(), last_seq: doneSeq },
+        run: { id: ids.run, ended_at: nowIso(), last_seq: doneSeq, ...(p.storeTerminal === true ? { terminal: done as unknown as Record<string, unknown> } : {}) },
       });
     } catch (e) {
       // Nothing was stored, so nothing of the version is shown (§2.8) and no reply is promised (C-13).
@@ -455,7 +477,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     }
     // §2.8: sent only now that the version is stored.
     for (const e of events) run.emit(e.type, e.data);
-    run.emit('done', versionCreatedData(plan, modelCalled));
+    run.emit('done', done);
   }
 
   /** Review J-2: the COMPOSE row of a run a code fault ended after at least one model call. A store failure here is alerted, never thrown. */
@@ -566,6 +588,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     },
     killSwitchOn,
     viewOf,
+    takeSlot,
+    composeRun,
   };
 
   // ---------------------------------------------------------------- dispatch
@@ -599,6 +623,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await lockItem(hc, request, url, route, device, ctx);
           case 'P9':
             return await editItem(hc, request, url, route, device, ctx);
+          case 'P10':
+            return await requestChanges(hc, request, url, route, device, ctx);
           case 'P11':
             return await undo(hc, request, url, route, device, ctx);
           case 'P15':

@@ -43,8 +43,11 @@ export function planSessionView(p: { session: PlanSessionRecord; current: Versio
   const { session, current } = p;
   const notEditable = current !== null && NOT_EDITABLE.includes(current.plan.outcome);
   const readOnly = notEditable;
-  // Undo (API §3): the current version has a parent, was made by a change that can be undone, is not itself an undo.
-  const undoable = current !== null && current.parent_n !== null && current.diff !== null && current.diff.undoable && current.diff.cause.action !== 'UNDO' && !readOnly;
+  // Undo (API §3): the current version has a parent, was made by a change that can be undone, is not itself an undo, and
+  // the plan is not read-only, except a NOTICE_ONLY or COORDINATOR_FALLBACK version P10 recomposed: "Undo returns to the
+  // plan" (API §4 P10 screens and kill switch; T-042c).
+  const recomposedNotice = notEditable && current?.diff?.cause.action === 'RECOMPOSE';
+  const undoable = current !== null && current.parent_n !== null && current.diff !== null && current.diff.undoable && current.diff.cause.action !== 'UNDO' && (!readOnly || recomposedNotice);
   // Chat needs a version to talk about. Review J-11 (API v1.2 §3): with none (a P1 cancelled before version 1) the reason is
   // NO_VERSION, so READ_ONLY now always comes with read_only true. The first reason that applies, in the contract's order.
   const chatReason = session.consent_c8_at === null ? 'C8_MISSING' : readOnly ? 'READ_ONLY' : p.chatTurnsToday >= p.chatTurnsLimit ? 'LIMIT_REACHED' : current === null ? 'NO_VERSION' : null;

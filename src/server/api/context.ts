@@ -4,7 +4,10 @@
 import type { ApiAlert, IdPrefix, PlannerApiDeps } from './api.ts';
 import type { ApiConfig } from './config.ts';
 import type { ResponseContext } from './http.ts';
-import type { RunRegistry } from './runs.ts';
+import type { RunHandle, RunRegistry } from './runs.ts';
+import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
+import type { PipelineExtras, Retrieval } from '../planner/pipeline.ts';
+import type { PlanDiff } from './types.ts';
 import type { PlanSessionRecord, VersionRecord, ItineraryRecord } from './store.ts';
 import type { PlanSessionView } from './types.ts';
 
@@ -27,4 +30,24 @@ export type HandlerContext = {
   killSwitchOn(where: { request_id: string; plan_id: string; run_id: string }): Promise<boolean>;
   /** The session's itinerary, current version and `plan_session` block. */
   viewOf(session: PlanSessionRecord): Promise<{ itinerary: ItineraryRecord | null; current: VersionRecord | null; sessionView: PlanSessionView }>;
+  /** One generation slot (API §2.7 planner.max_concurrent_generations; 503 above it), for a compose run (P1, P10 recompose). */
+  takeSlot(): GenerationSlot;
+  /** The COMPOSE run of P1, also P10's recompose (a parent version, locked items, the candidate set already read). */
+  composeRun(p: {
+    run: RunHandle;
+    request: PlanRequest;
+    ids: { plan: string; itinerary: string; trace: string; run: string };
+    startedMs: number;
+    requestId: string;
+    slot: GenerationSlot;
+    refund: () => Promise<void>;
+    parent?: VersionRecord | null;
+    cause?: PlanDiff['cause'];
+    extras?: PipelineExtras;
+    retrieval?: Retrieval;
+    storeTerminal?: boolean;
+  }): Promise<void>;
 };
+
+/** A generation slot: handed to a run, or released by the request that took it. */
+export type GenerationSlot = { handOver(): () => void; releaseUnlessHanded(): void };

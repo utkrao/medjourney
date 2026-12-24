@@ -150,7 +150,7 @@ export function createMemoryStore(): PlanStore {
       // Check all three before writing any: one transaction.
       const r = runs.get(run.id);
       rule(r !== undefined && r.state === 'RUNNING', 'a run ends once');
-      const ended: RunRecord = { ...(r as RunRecord), state: 'DONE', ended_at: run.ended_at, last_seq: run.last_seq, result: 'VERSION_CREATED' };
+      const ended: RunRecord = { ...(r as RunRecord), state: 'DONE', ended_at: run.ended_at, last_seq: run.last_seq, result: 'VERSION_CREATED', ...(run.terminal === undefined ? {} : { terminal: run.terminal }) };
       checkRun(ended);
       const itinerary = itineraries.get(version.itinerary_id);
       rule(itinerary !== undefined && itinerary.plan_session_id === ended.plan_session_id, 'itinerary_versions_itinerary_id_fkey (the run\'s own itinerary)');
