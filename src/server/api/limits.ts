@@ -10,6 +10,8 @@ export type RateCounter = {
   take(key: string, limit: number, windowMs: number, nowMs: number): Promise<{ allowed: boolean; count: number; retry_after_s: number }>;
   /** Hits so far in the key's current window, and the seconds until it ends. Counts nothing. */
   peek(key: string, windowMs: number, nowMs: number): Promise<{ count: number; retry_after_s: number }>;
+  /** Gives back one hit taken at `takenAtMs`, if that hit is still in the key's current window (review J-5). */
+  refund(key: string, takenAtMs: number, windowMs: number): Promise<void>;
 };
 
 export function createMemoryRateCounter(): RateCounter {
@@ -30,6 +32,11 @@ export function createMemoryRateCounter(): RateCounter {
     async peek(key, windowMs, nowMs) {
       const w = current(key, windowMs, nowMs);
       return { count: w.count, retry_after_s: left(w.start, windowMs, nowMs) };
+    },
+    async refund(key, takenAtMs, windowMs) {
+      const w = windows.get(key);
+      // A hit from an earlier window is gone already: refunding it would wrongly free one of today's.
+      if (w !== undefined && takenAtMs >= w.start && takenAtMs < w.start + windowMs && w.count > 0) windows.set(key, { start: w.start, count: w.count - 1 });
     },
   };
 }

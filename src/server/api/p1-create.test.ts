@@ -386,6 +386,67 @@ describe('review J-1: the generation cap holds under simultaneous requests', () 
   });
 });
 
+describe('review J-5: daily-plan accounting', () => {
+  test('two simultaneous requests with the same device and key make one run and use one daily plan', async () => {
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: 3 }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 3 }] });
+    const first = await h.create();
+    const cookie = cookieOf(first);
+    await checkedEvents(first);
+    const key = '01JFZ8Q4W5T7RS9ABCDEF12345';
+    const pair = await Promise.all([h.create(bodyE01(), { cookie, 'idempotency-key': key }), h.create(bodyE01(), { cookie, 'idempotency-key': key })]);
+    assert.deepEqual(pair.map((r) => r.status), [200, 200]);
+    assert.equal(pair[0]?.headers.get('mj-run-id'), pair[1]?.headers.get('mj-run-id'), 'one run');
+    const [a, b] = await Promise.all(pair.map(checkedEvents));
+    assert.deepEqual(a, b);
+    assert.equal(h.transport.calls.length, 2, 'one model call for the pair');
+    // Plans used: the first and the pair (one) = 2 of 3, so a third plan is allowed (the old code counted the pair twice: 429).
+    const third = await h.create(bodyE01(), { cookie });
+    assert.equal(third.status, 200);
+    await checkedEvents(third);
+  });
+
+  test('a run that fails on our side (stream error, retryable) gives its daily plan back; a user cancel does not', async () => {
+    let failures = 2;
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: 1 }), recordings: [{ route: 'compose', response: endTurn(compE01), times: 2 }], retrieval: (inner) => ({ ...inner, countryConfig: async (r) => { if (failures-- > 0) throw new Error('synthetic retrieval outage'); return inner.countryConfig(r); } }) });
+    const first = await h.create();
+    const cookie = cookieOf(first);
+    assert.deepEqual((await checkedEvents(first)).map((e) => e.type), ['error']);
+    await h.api.idle();
+    const second = await h.create(bodyE01(), { cookie });
+    assert.deepEqual((await checkedEvents(second)).map((e) => e.type), ['error'], 'limit 1: allowed only because the first failed run gave its plan back');
+    await h.api.idle();
+    const ok = await h.create(bodyE01(), { cookie });
+    assert.equal(ok.status, 200, 'the two failed runs used no plan (old code: 429)');
+    await checkedEvents(ok);
+    assert.equal((await h.create(bodyE01(), { cookie })).status, 429, 'the plan that was made counts');
+  });
+
+  test('a 5xx before the stream opens (a store fault at beginCompose) gives the daily plan back', async () => {
+    const store = createMemoryStore();
+    let outage = true;
+    const flaky = { ...store, beginCompose: async (input: Parameters<typeof store.beginCompose>[0]) => { if (outage) { outage = false; throw new Error('synthetic store outage'); } return store.beginCompose(input); } };
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: 1 }), recordings: [{ route: 'compose', response: endTurn(compE01) }], store: flaky });
+    const device = { cookie: `mj_device=${'B'.repeat(43)}` };
+    const failed = await h.create(bodyE01(), device);
+    assert.deepEqual([failed.status, ((await failed.json()) as { error: { code: string } }).error.code], [500, 'INTERNAL_ERROR']);
+    const ok = await h.create(bodyE01(), device);
+    assert.equal(ok.status, 200);
+    await checkedEvents(ok);
+  });
+
+  test('a cancelled run still counts (the patient chose to stop)', async () => {
+    const held = gate();
+    const h = apiHarness({ config: configWith({ anon_plans_per_device_per_day: 1 }), recordings: [{ route: 'compose', response: endTurn(compE01) }], llm: (inner) => ({ ...inner, compose: async (r) => { await held.wait; return inner.compose(r); } }) });
+    const res = await h.create();
+    const cookie = cookieOf(res);
+    assert.equal((await h.post(`/api/v1/plans/pln_SYN_1/runs/${res.headers.get('mj-run-id')}/cancel`, {}, { cookie })).status, 202);
+    await checkedEvents(res);
+    held.open();
+    await h.api.idle();
+    assert.equal((await h.create(bodyE01(), { cookie })).status, 429);
+  });
+});
+
 describe('P1 idempotency (API §2.5)', () => {
   test('the same key and body re-attach to the same run from seq 1; another body with that key is 422 IDEMPOTENCY_KEY_REUSED', async () => {
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });

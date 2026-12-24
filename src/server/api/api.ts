@@ -100,6 +100,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
   const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
   const pending = new Set<Promise<void>>();
+  /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
+  const inflight = new Map<string, Promise<void>>();
   let generations = 0;
   const nowIso = () => isoAt(deps.now());
   const alert = (a: Omit<ApiAlert, 'error'> & { error: unknown }) => {
@@ -218,14 +220,31 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     const route = `POST ${BASE}`;
     const requestHash = sha256Text(canonicalJson(body));
     const knownToken = readDeviceToken(request);
-    // §2.5: the same key and body re-attach before any other check (a replay never counts against a limit).
-    if (knownToken !== null) {
+    const p = { request: planRequest, body, key, route, requestHash, knownToken };
+    if (knownToken === null) return startPlan(p, ctx); // a new device has no key stored or in flight
+    // Review J-5: a request with the same device and key as one still in flight waits for it, then finds its stored
+    // key and re-attaches (one run, one daily plan). The entry is set before any await, so two can't both miss it.
+    const flight = JSON.stringify([deviceHash(deps.deviceKey, knownToken), route, key]);
+    for (let waiting = inflight.get(flight); waiting !== undefined; waiting = inflight.get(flight)) await waiting;
+    let landed: () => void = () => {};
+    inflight.set(flight, new Promise<void>((resolve) => { landed = resolve; }));
+    try {
+      // §2.5: the same key and body re-attach before any other check (a replay never counts against a limit).
       const existing = await deps.store.getIdempotencyKey(deviceHash(deps.deviceKey, knownToken), route, key, nowIso());
       if (existing !== null) {
         if (existing.request_hash !== requestHash) throw new ApiError('IDEMPOTENCY_KEY_REUSED');
-        return reattach(existing, ctx);
+        return await reattach(existing, ctx);
       }
+      return await startPlan(p, ctx);
+    } finally {
+      inflight.delete(flight);
+      landed();
     }
+  }
+
+  /** P1 after the key lookup: the §4 checks, the daily count, the slot, the session and the run. */
+  async function startPlan(p: { request: PlanRequest; body: Record<string, unknown>; key: string; route: string; requestHash: string; knownToken: string | null }, ctx: ResponseContext): Promise<Response> {
+    const { request: planRequest, body, key, route, requestHash, knownToken } = p;
     // §4 P1 checks, in the contract's order.
     if (!canRender(planRequest.language)) throw new ApiError('LANGUAGE_NOT_AVAILABLE', { fields: [{ path: '/request/language', reason: 'CONSTRAINT' }] });
     const consent = body['consent'] as { c8_text_version: string } | undefined;
@@ -246,10 +265,16 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     // gives it back when its pipeline settles. (A hung model call keeps it until WP-13's run budget and abort signal,
     // a hard gate before the first live call: API §12.)
     const slot = takeSlot();
+    // Review J-5: this request's daily plan is given back if no run of its own starts (a duplicate, a 5xx before the
+    // stream opens) or if its run fails on our side (failRun). A user's cancel still counts.
+    const refund = () => deps.rates.refund(dailyKey, nowMs, DAY_MS);
+    let counted = false;
+    let started = false;
     try {
       // Counted only now: a 503 never uses up one of the patient's plans for the day.
       const daily = await deps.rates.take(dailyKey, config.anon_plans_per_device_per_day, DAY_MS, nowMs);
       if (!daily.allowed) throw limited(daily.retry_after_s);
+      counted = true;
 
       const at = isoAt(nowMs);
       const ids = { plan: newId('pln'), itinerary: newId('iti'), trace: newId('trc'), run: newId('run') };
@@ -261,18 +286,27 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
         idempotency: { scope_hash: device, route, key, request_hash: requestHash, response_status: 200, response_ref: null, run_id: ids.run, created_at: at, expires_at: isoAt(nowMs + KEY_TTL_MS) },
       });
       if (!claim.created) {
+        counted = false;
+        await refund(); // another request made this run (a duplicate only the store saw)
         if (claim.existing.request_hash !== requestHash) throw new ApiError('IDEMPOTENCY_KEY_REUSED');
         return await reattach(claim.existing, ctx);
       }
       const run = runs.start({ plan_id: ids.plan, run_id: ids.run, kind: 'COMPOSE' });
+      started = true; // from here the run owns the refund (failRun)
       const stream = run.subscribe(0); // subscribed before the run emits anything
-      const work = composeRun({ run, request: planRequest, ids, startedMs: nowMs, requestId: ctx.requestId, slot }).catch((e: unknown) => {
+      const work = composeRun({ run, request: planRequest, ids, startedMs: nowMs, requestId: ctx.requestId, slot, refund }).catch(async (e: unknown) => {
         alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: ids.plan, run_id: ids.run });
-        if (!run.ended()) run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
+        if (!run.ended()) {
+          run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
+          await refund();
+        }
       });
       pending.add(work);
       void work.finally(() => pending.delete(work));
       return sseResponse(stream, { ...ctx, setCookie: knownToken === null ? deviceCookie(deviceToken, DEVICE_COOKIE_DAYS) : null }, ids.plan, ids.run);
+    } catch (e) {
+      if (counted && !started) await refund(); // a 5xx (or any refusal) after the count: no plan was made
+      throw e;
     } finally {
       slot.releaseUnlessHanded();
     }
@@ -306,7 +340,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
    * options and warnings; then `done`. A cancel (P16) ends the stream at once with `done` CANCELLED and stores no
    * version; the trace follows if a model call had started.
    */
-  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot> }): Promise<void> {
+  async function composeRun(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; itinerary: string; trace: string; run: string }; startedMs: number; requestId: string; slot: ReturnType<typeof takeSlot>; refund: () => Promise<void> }): Promise<void> {
     const { run, ids } = p;
     const progress = createProgressTracker();
     let modelCalled = false;
@@ -352,7 +386,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       // trace is still written (tokens, latency, the fault's name), because §2.12 wants one COMPOSE row per run.
       alert({ code: 'PIPELINE_ERROR', error: first.error, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
       await writeFaultTrace(p, faultTrace(first.error), first.error);
-      await failRun(run);
+      await failRun(run, p.refund);
       return;
     }
 
@@ -370,7 +404,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       ];
     } catch (e) {
       alert({ code: 'PIPELINE_ERROR', error: e, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
-      await failRun(run);
+      await failRun(run, p.refund);
       return;
     }
     const doneSeq = run.nextSeq() + events.length;
@@ -383,7 +417,7 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     } catch (e) {
       // Nothing was stored, so nothing of the version is shown (§2.8) and no reply is promised (C-13).
       alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
-      await failRun(run);
+      await failRun(run, p.refund);
       return;
     }
     // §2.8: sent only now that the version is stored.
@@ -401,11 +435,13 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     }
   }
 
-  async function failRun(run: RunHandle): Promise<void> {
+  /** A run that fails on our side: FAILED, a stream `error` (retryable), and its daily plan given back (review J-5). */
+  async function failRun(run: RunHandle, refund: () => Promise<void>): Promise<void> {
     try {
       await deps.store.finishRun(run.run_id, { state: 'FAILED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'INTERNAL_ERROR' });
     } finally {
       if (!run.ended()) run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
+      await refund();
     }
   }
 

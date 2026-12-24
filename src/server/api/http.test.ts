@@ -95,6 +95,22 @@ describe('rate counter and flag store (API §2.7, §2.10)', () => {
     assert.equal((await c.take('dev', 3, day, day + 1000)).count, 1);
   });
 
+  test('review J-5: refund gives back one hit of the current window, never one of a later window, never below 0', async () => {
+    const c = createMemoryRateCounter();
+    const day = 86_400_000;
+    await c.take('dev', 3, day, 1000);
+    await c.take('dev', 3, day, 2000);
+    await c.refund('dev', 2000, day);
+    assert.equal((await c.peek('dev', day, 3000)).count, 1);
+    await c.refund('dev', 1000, day);
+    await c.refund('dev', 1000, day);
+    assert.equal((await c.peek('dev', day, 3000)).count, 0, 'never below 0');
+    await c.take('dev', 3, day, day + 5000); // a new window
+    await c.refund('dev', 2000, day); // a hit of the old window
+    assert.equal((await c.peek('dev', day, day + 6000)).count, 1);
+    await c.refund('none', 1000, day);
+  });
+
   test('the flag store starts from the configured kill switch and changes at run time', async () => {
     const f = createMemoryFlagStore(false);
     assert.equal(await f.killSwitch(), false);
