@@ -20,6 +20,7 @@
 
 import type { CandidateSet, CandidateSetHospital } from '../contracts/types/candidate-set.ts';
 import {
+  ITEM_FLAGS,
   NOTICE_CODES,
   WARNING_CODES,
   type AssumptionCode,
@@ -41,6 +42,7 @@ import type { RenderedPlan, RenderedPlanItem, RenderedPlanRenderedItem, Rendered
 import { findFxRate, weakestConfidence, type CostedItem, type OptionCost } from '../cost/cost.ts';
 import { compareIsoDates, daysBetween } from '../dates/dates.ts';
 import { twelveMonthsBefore } from '../generator/candidates.ts';
+import { staleRecordIds } from '../generator/stale.ts';
 import { convertRangeOutward, roundRangeOutward } from '../money/money.ts';
 import type { RuleRun } from '../rules/run.ts';
 import { ASSUMPTION_TEMPLATES, confidenceTemplate, HEADLINE_TEMPLATES, missingTemplate, NOTICE_TEMPLATES, statusTemplate, text, titleTemplate, visaRouteTemplate } from './catalogue.ts';
@@ -188,6 +190,8 @@ type Ctx = {
   items: Map<string, { item: OptionSetsItem; costed: CostedItem }>;
   milestones: Map<string, OptionSetsOptionSet['milestones'][number]>;
   hubCity: string;
+  /** Stale protocols, packages and rate cards (generator/stale.ts). */
+  stale: ReadonlySet<string>;
 };
 
 function costedOf(ctx: Ctx, itemId: string): { item: OptionSetsItem; costed: CostedItem } {
@@ -450,7 +454,7 @@ function renderedItem(ctx: Ctx, item: OptionSetsItem, costed: CostedItem, confid
   };
 }
 
-function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsItem, costed: CostedItem, confidence: Confidence, reasons: readonly string[]): RenderedPlanItem {
+function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsItem, costed: CostedItem, confidence: Confidence, reasons: readonly string[], stale: boolean): RenderedPlanItem {
   const fare = item.type === 'FLIGHT' ? ctx.cs.flight_estimates.find((f) => item.source_record_ids.includes(f.id)) : undefined;
   const sources = item.source_record_ids.length > 0 ? item.source_record_ids : costed.price_record_ids;
   return {
@@ -460,7 +464,8 @@ function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsI
     type: item.type,
     provider_ref: costed.provider_ref,
     status: 'ESTIMATED',
-    flags: [...item.flags],
+    // STALE_DATA follows the final pick's records, not the generator's rank-1 pick (review G-2).
+    flags: ITEM_FLAGS.filter((f) => (f === 'STALE_DATA' ? stale : item.flags.includes(f))),
     confidence,
     source_ref: item.type === 'CONTINGENCY' ? 'config' : sources.join(';'),
     last_verified_at: fare === undefined ? null : fare.fetched_at.slice(0, 10),
@@ -478,10 +483,18 @@ function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsI
 // ---------------------------------------------------------------------------------
 // Plan-level lists
 
-/** Warnings and notices of the final plan, from the final rule runs (the model's picks), as the generator derives them (WP-05 step 5). */
-export function planSignals(os: OptionSets, runs: readonly RuleRun[]): { warnings: OptionSetsWarning[]; notices: NoticeCode[] } {
+/**
+ * Warnings and notices of the final plan, from the final rule runs (the model's picks), as the generator derives them (WP-05 step 5).
+ * `staleItems` (option ID → item IDs resting on a stale record, from the final picks; review G-2) replaces the generator's
+ * rank-1 STALE_DATA warnings and notice when given.
+ */
+export function planSignals(os: OptionSets, runs: readonly RuleRun[], staleItems?: ReadonlyMap<string, readonly string[]>): { warnings: OptionSetsWarning[]; notices: NoticeCode[] } {
   const warnings: OptionSetsWarning[] = [];
   const notices = new Set<NoticeCode>(os.screen.notices);
+  if (staleItems !== undefined) {
+    notices.delete('STALE_DATA');
+    if ([...staleItems.values()].some((ids) => ids.length > 0)) notices.add('STALE_DATA');
+  }
   os.option_sets.forEach((option, i) => {
     const run = runs[i];
     if (run === undefined) throw new RenderError(`no rule run for ${option.option_set_id}`);
@@ -499,8 +512,14 @@ export function planSignals(os: OptionSets, runs: readonly RuleRun[]): { warning
         }
       }
     }
-    // Warnings the generator raises outside the rules (e.g. STALE_DATA on an item) travel as they are.
-    for (const w of os.warnings) if (w.option_id === option.option_set_id && (w.rule_ref === null || w.rule_ref === undefined)) warnings.push({ ...w });
+    // Warnings the generator raises outside the rules (e.g. STALE_DATA on an item) travel as they are,
+    // except STALE_DATA when the final picks are given: then it follows them (review G-2).
+    for (const w of os.warnings) {
+      if (w.option_id !== option.option_set_id || (w.rule_ref !== null && w.rule_ref !== undefined)) continue;
+      if (staleItems !== undefined && w.code === 'STALE_DATA') continue;
+      warnings.push({ ...w });
+    }
+    for (const id of staleItems?.get(option.option_set_id) ?? []) warnings.push({ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: option.option_set_id, item_id: id });
   });
   for (const w of os.warnings) if (w.option_id === undefined || w.option_id === null) warnings.push({ ...w });
   return { warnings, notices: NOTICE_CODES.filter((c) => notices.has(c)) };
@@ -582,7 +601,7 @@ function assumptionSources(code: AssumptionCode, ctx: Ctx, residenceId: RecordId
       pushUnique(out, [residenceId, cs.hub?.id]);
       break;
     case 'STALE_DATA_PRESENT':
-      pushUnique(out, all.flatMap((x) => [...x.item.source_record_ids, ...x.costed.price_record_ids]).filter((id) => isStale(cs, id)));
+      pushUnique(out, all.flatMap((x) => [...x.item.source_record_ids, ...x.costed.price_record_ids]).filter((id) => ctx.stale.has(id)));
       break;
     case 'FX_CONVERTED':
       pushUnique(out, all.map((x) => x.costed.cost?.fx_rate_id));
@@ -593,11 +612,6 @@ function assumptionSources(code: AssumptionCode, ctx: Ctx, residenceId: RecordId
       break;
   }
   return out;
-}
-
-function isStale(cs: CandidateSet, id: string): boolean {
-  const lists: readonly (readonly { id: string; valid_until?: string | null }[])[] = [cs.procedure_protocols, cs.hospital_packages, cs.rate_cards];
-  return lists.some((l) => l.some((r) => r.id === id && typeof r.valid_until === 'string' && r.valid_until < cs.as_of));
 }
 
 function visaLines(visa: RenderedPlan['visa']): string[] {
@@ -664,7 +678,7 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
   if (input.costs.length !== os.option_sets.length || input.runs.length !== os.option_sets.length) throw new RenderError('one cost and one rule run per option');
   if (cs.hub === null) throw new RenderError('a plan needs the hub record');
 
-  const ctx: Ctx = { cs, os, config, costs: new Map(), totals: new Map(), items: new Map(), milestones: new Map(), hubCity: cs.hub.city };
+  const ctx: Ctx = { cs, os, config, costs: new Map(), totals: new Map(), items: new Map(), milestones: new Map(), hubCity: cs.hub.city, stale: staleRecordIds(cs) };
   os.option_sets.forEach((option, i) => {
     const cost = input.costs[i] as OptionCost;
     if (cost.option_id !== option.option_set_id) throw new RenderError(`cost ${cost.option_id} is not for ${option.option_set_id}`);
@@ -679,7 +693,11 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
   });
 
   const residenceId = cs.countries.find((c) => c.iso2 === request.origin.country)?.id ?? null;
-  const signals = planSignals(os, input.runs);
+  // Review G-2: STALE_DATA follows the records of the final picks (the model may pick rank 2 or 3).
+  const isStaleItem = (item: OptionSetsItem, costed: CostedItem) => [...item.source_record_ids, ...costed.price_record_ids].some((id) => ctx.stale.has(id));
+  const staleItems = new Map(os.option_sets.map((o) => [o.option_set_id, o.items.filter((it) => isStaleItem(it, costedOf(ctx, it.item_id).costed)).map((it) => it.item_id)]));
+  const anyStale = [...staleItems.values()].some((ids) => ids.length > 0);
+  const signals = planSignals(os, input.runs, staleItems);
   const options: RenderedPlan['options'] = [];
   const renderedOptions: RenderedPlan['rendered']['options'] = [];
   for (const option of os.option_sets) {
@@ -691,7 +709,7 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
     for (const item of option.items) {
       const { costed } = costedOf(ctx, item.item_id);
       const confidence = itemConfidence(cs, item, costed);
-      items.push(structuredItem(ctx, option, item, costed, confidence, item.slot === null ? [] : (reasonsBySlot.get(item.slot) ?? [])));
+      items.push(structuredItem(ctx, option, item, costed, confidence, item.slot === null ? [] : (reasonsBySlot.get(item.slot) ?? []), isStaleItem(item, costed)));
       renderedItems.push(renderedItem(ctx, item, costed, confidence));
     }
     const headlineId = HEADLINE_TEMPLATES[option.label_code];
@@ -740,7 +758,11 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
   const visa = visaBlock(os, cs);
   const limit = String(cs.visa_rule?.attendant_limit ?? config.attendant_limit_default);
   const assumptionSlots = { LIMIT: limit, TIER: tierWord(os.package_tier), HUB_CITY: cs.hub.city };
-  const assumptions = comp.assumptions.map((a) => {
+  // STALE_DATA_PRESENT follows the final records too (README §6.4, review G-2): added when the model's picks rest
+  // on a stale record and the composition lacks it; dropped when no final record is stale.
+  const codes = comp.assumptions.map((a) => a.code).filter((code) => code !== 'STALE_DATA_PRESENT' || anyStale);
+  if (anyStale && !codes.includes('STALE_DATA_PRESENT')) codes.push('STALE_DATA_PRESENT');
+  const assumptions = codes.map((code) => ({ code })).map((a) => {
     const id = ASSUMPTION_TEMPLATES[a.code];
     return { code: a.code, template_id: id, text_template: text(id), source_ids: assumptionSources(a.code, ctx, residenceId) };
   });

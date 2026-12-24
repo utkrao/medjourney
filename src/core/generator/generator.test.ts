@@ -14,6 +14,7 @@ import { DEFAULT_PLANNER_CONFIG, GeneratorInputError, type PlannerConfig } from 
 import { generateOptionSets, type GenerateResult } from './generate.ts';
 import { assignLabels, balancedScores, type HospitalMetrics } from './labels.ts';
 import { followupOffsetDays } from './options.ts';
+import { monthsBefore, staleRecordIds } from './stale.ts';
 
 const REQUEST = readContract('examples/PlanRequest.E01.json') as PlanRequest;
 const CS = readContract('examples/CandidateSet.E01.json') as CandidateSet;
@@ -272,6 +273,32 @@ describe('Wave-4, Complete, interpreters, accessibility, stale data, budget, ass
     assert.deepEqual(item(t02, 'hospital_treatment')?.flags, ['STALE_DATA']);
     assert.ok(os.warnings.some((w) => w.code === 'STALE_DATA' && w.item_id === item(t02, 'hospital_treatment')?.item_id));
     assert.ok(os.screen.notices.includes('STALE_DATA') && os.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+  });
+
+  it('review G-2: a stale rate card on a slot pick (rank 1) is flagged STALE_DATA, with the warning, the notice and STALE_DATA_PRESENT', () => {
+    const { optionSets: os } = gen((_r, cs) => { (cs.rate_cards.find((c) => c.id === 'rc_stay_ccu_T01_dbl') as { valid_until: string }).valid_until = '2027-06-30'; });
+    const a = os.option_sets.find((o) => o.hospital_id === 'hosp_ccu_T01');
+    for (const key of ['stay_pre', 'stay_recovery']) {
+      assert.ok(item(a, key)?.flags.includes('STALE_DATA'), key);
+      assert.ok(os.warnings.some((w) => w.code === 'STALE_DATA' && w.item_id === item(a, key)?.item_id), key);
+    }
+    assert.ok(os.screen.notices.includes('STALE_DATA') && os.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+  });
+
+  it('review G-2: a record last verified more than 6 months before as_of is stale; exactly 6 months is not', () => {
+    const at = (verified: string) => gen((_r, cs) => { (cs.procedure_protocols[1] as { verified_at: string }).verified_at = verified; }).optionSets;
+    const old = at('2026-12-31'); // as_of 2027-07-01: 6 months before is 2027-01-01
+    assert.deepEqual(item(old.option_sets.find((o) => o.hospital_id === 'hosp_ccu_T02'), 'hospital_treatment')?.flags, ['STALE_DATA']);
+    assert.ok(old.screen.notices.includes('STALE_DATA') && old.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+    const edge = at('2027-01-01');
+    assert.ok(!edge.screen.notices.includes('STALE_DATA') && !edge.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+  });
+
+  it('monthsBefore clamps to the month length; staleRecordIds reads valid_until and verified_at', () => {
+    assert.deepEqual(['2027-07-01', '2027-08-31', '2028-08-31', '2027-03-15'].map((d) => monthsBefore(d, 6)), ['2027-01-01', '2027-02-28', '2028-02-29', '2026-09-15']);
+    const cs = clone(CS);
+    (cs.rate_cards[0] as { verified_at: string }).verified_at = '2026-01-01';
+    assert.deepEqual([...staleRecordIds(cs)], [cs.rate_cards[0]?.id]);
   });
 
   it('budget: IN_BUDGET only where the low total fits; D8 WARN becomes a warning; no BUDGET_NOT_GIVEN', () => {

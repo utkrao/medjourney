@@ -206,3 +206,36 @@ describe('request screen', () => {
     assert.equal(screenTreatment(request, cs.treatment), null);
   });
 });
+
+describe('review G-2: STALE_DATA follows the final picks, not the rank-1 picks', () => {
+  test('the model picks a rank-2 stay whose rate card is stale: flag, warning, notice and STALE_DATA_PRESENT are added', () => {
+    const set = clone(cs);
+    (set.rate_cards.find((c) => c.id === 'rc_stay_ccu_T04_dbl') as { valid_until: string }).valid_until = '2027-06-30';
+    const c = clone(comp);
+    for (const s of (c.options[0] as PlanComposition['options'][number]).selections) if (s.slot === 'STAY_PRE') Object.assign(s, { candidate_id: 'stay_ccu_T04', reason_codes: [] });
+    const plan = renderPlan(input({ candidateSet: set, composition: c }));
+    const stay = plan.options[0]?.items.find((it) => it.item_key === 'stay_pre');
+    assert.deepEqual(stay?.flags, ['STALE_DATA']);
+    assert.ok(plan.warnings.some((w) => w.code === 'STALE_DATA' && w.item_id === stay?.item_id));
+    assert.ok(!plan.options[0]?.items.find((it) => it.item_key === 'stay_recovery')?.flags.includes('STALE_DATA'), 'the recovery stay is still the fresh rank-1 pick');
+    assert.ok(plan.notices.some((n) => n.code === 'STALE_DATA'));
+    assert.equal(plan.assumptions.at(-1)?.code, 'STALE_DATA_PRESENT');
+    assert.ok(plan.assumptions.at(-1)?.source_ids.includes('rc_stay_ccu_T04_dbl'));
+  });
+
+  test('the generator flagged a stale rank-1 pick but the model picked a fresh one: the flag, warning, notice and assumption are dropped', () => {
+    const o = clone(os);
+    const a = o.option_sets[0] as OptionSets['option_sets'][number];
+    const stayPre = a.items.find((it) => it.item_key === 'stay_pre') as OptionSets['option_sets'][number]['items'][number];
+    stayPre.flags = ['STALE_DATA'];
+    o.warnings.push({ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: a.option_set_id, item_id: stayPre.item_id });
+    o.screen.notices = ['STALE_DATA'];
+    const c = clone(comp);
+    c.assumptions.push({ code: 'STALE_DATA_PRESENT' });
+    const plan = renderPlan(input({ optionSets: o, composition: c }));
+    assert.deepEqual(plan.options[0]?.items.find((it) => it.item_key === 'stay_pre')?.flags, []);
+    assert.ok(!plan.warnings.some((w) => w.code === 'STALE_DATA'));
+    assert.ok(!plan.notices.some((n) => n.code === 'STALE_DATA'));
+    assert.ok(!plan.assumptions.some((x) => x.code === 'STALE_DATA_PRESENT'));
+  });
+});
