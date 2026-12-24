@@ -12,7 +12,7 @@ import { pairsOf } from './codes.ts';
 import { normaliseEnumCase } from './schema-checks.ts';
 import { checkMissingInfo } from './structure.ts';
 import { buildRetryMessage } from './retry.ts';
-import { checkPlaceholders, hasBareBracket, optionLettersIn, stripPlaceholders } from './text-checks.ts';
+import { checkPlaceholders, hasBareBracket, K1_BRACKETS, optionLettersIn, stripPlaceholders } from './text-checks.ts';
 import { validateComposition } from './validator.ts';
 
 const E27_PAIRS = [
@@ -281,6 +281,22 @@ describe('V4 placeholders and the text checks', () => {
     assert.equal(hasBareBracket('We will write to [document_number] and [NAME].'), false);
     // Chat replies (API P5, WP-16 part 2) run V4 through the same function.
     assert.deepEqual(checkPlaceholders('Our team replies [REPLY_TIME].', '/reply', new Set(), null).map((f) => f.code), ['BARE_BRACKET']);
+  });
+
+  test('review L-3 / X-3 (contracts v1.5.1): look-alike brackets are V4:BARE_BRACKET too; fullwidth round brackets stay text', () => {
+    for (const q of ['Should we reply ［REPLY_TIME］?', 'Do you prefer ｛a｝?', 'Is ⟦EMERGENCY NUMBER⟧ right?', 'Is 【the stay】 fine?', 'Is 〔this〕 fine?', 'Is ⦃a⦄ fine?', 'Is ﹛a﹜ fine?']) {
+      const c = compositionE01();
+      c['clarifying_questions'] = [q];
+      assert.deepEqual(validate(c).pairs, ['V4:BARE_BRACKET'], q);
+    }
+    const c = compositionE01();
+    c['clarifying_questions'] = ['Is a stay near {{hospital:hosp_ccu_T01}} fine （with a kitchen）?'];
+    assert.deepEqual(validate(c).pairs, [], 'fullwidth round brackets are text, as ASCII ones are');
+    assert.equal([...K1_BRACKETS].length, 30, 'the set is the contract\'s 30 characters');
+    for (const ch of K1_BRACKETS) assert.equal(hasBareBracket(`a ${ch} b`), true, `U+${ch.codePointAt(0)?.toString(16)}`);
+    // The NFKC backstop: a compatibility form of an ASCII bracket the list does not name still counts.
+    assert.ok(!K1_BRACKETS.includes('\uFE37') && hasBareBracket('a \uFE37 b'), 'U+FE37 (vertical curly) is not listed; NFKC maps it to {');
+    assert.equal(hasBareBracket('We will write to [contact].'), false, 'V11 tokens stay V11 alone');
   });
 
   test('a Bengali digit is a digit (V7), and a Bengali number word counts only in a Bengali run', () => {

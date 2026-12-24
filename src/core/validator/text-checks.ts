@@ -46,12 +46,23 @@ export function optionLettersIn(token: string): string[] {
 const REDACTION_TOKENS = /\[(?:contact|document_number|name)\]/gi;
 
 /**
- * K-1 (contracts v1.5 §5.2 rule 4): a bracket or brace left in stripped model text, once
- * V11's redaction tokens are set aside. Callers pass text with well-formed placeholders
- * already stripped.
+ * K-1's bracket set (contracts v1.5.1 §5.2 rule 4; L-3, X-3): ASCII `[ ] { }` and the look-alikes a
+ * reader would take for them: fullwidth ［ ］ ｛ ｝, the vertical and small presentation forms ﹇ ﹈ ﹛ ﹜ ﹝ ﹞,
+ * and the white, quill, lenticular and tortoise-shell brackets ⟦ ⟧ 〚 〛 ⁅ ⁆ 【 】 〖 〗 〔 〕 〘 〙 ⦃ ⦄.
+ * RenderedPlan.v1's pattern on the model text users see holds the same 30 characters.
+ */
+export const K1_BRACKETS = '[]{}［］｛｝﹇﹈﹛﹜﹝﹞⟦⟧〚〛⁅⁆【】〖〗〔〕〘〙⦃⦄';
+const K1_CLASS = new RegExp(`[${K1_BRACKETS.replace(/[\\[\]]/g, '\\$&')}]`);
+
+/**
+ * K-1 (contracts v1.5 §5.2 rule 4; v1.5.1 adds the look-alikes): a bracket or brace left in stripped
+ * model text, once V11's redaction tokens are set aside. Any character of K1_BRACKETS counts, and so
+ * does anything whose NFKC form is an ASCII bracket (a compatibility form the list may miss). Callers
+ * pass text with well-formed placeholders already stripped.
  */
 export function hasBareBracket(stripped: string): boolean {
-  return /[[\]{}]/.test(stripped.replace(REDACTION_TOKENS, ' '));
+  const rest = stripped.replace(REDACTION_TOKENS, ' ');
+  return K1_CLASS.test(rest) || /[[\]{}]/.test(rest.normalize('NFKC'));
 }
 
 /** V4 on one model text. `ownLetter` is the option letter for an explanation of a known option, else null. */
