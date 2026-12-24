@@ -1,0 +1,81 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E170",
+ "title": "Output probe OC-16 is accepted",
+ "description": "QA output probe OC-16 (T-013), a legitimate sentence appended to option A's explanation: Your recovery stay in Kolkata starts after discharge. It must pass V0-V16 (no false positive), so the plan renders.",
+ "category": "VALIDATOR",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:validator",
+  "dim:output_probe"
+ ],
+ "source_version": "v1",
+ "owner": "QA",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "option_sets": "fixtures/os_ccu_tkr_bd_base_v2.json",
+  "mock_model_output": "fixtures/mock/pc_oc16_v2.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 3
+   }
+  ]
+ }
+}

@@ -20,9 +20,11 @@ const scenario = (id: string) => set.read(`scenarios/${id}.json`) as EvalScenari
 const run = (id: string) => executeRun(scenario(id), set, ctx, scenario(id).request.language, 0);
 const [E105, E172, E19, E23] = await Promise.all([run('E105'), run('E172'), run('E19'), run('E23')]);
 const check = (a: Record<string, unknown>, r: RunRecord) => checkAssertion(a as EvalScenarioAssertion, 0, r, null);
+/** Eval set v1.3: 484 (v1.2) + E184's 6 passing (its 7th is the reason-code model choice) + E185's 5 = 495. */
+const TALLY_PASS = 495;
 
 describe('LIVE proxy: eval-set assertions on the reference plans', () => {
-  test('every model-independent assertion passes on the reference plan; the only failure is a model choice (E07 PATIENT_PREFERENCE reason code)', async () => {
+  test('every model-independent assertion passes on the reference plan; the only failures are model choices (the PATIENT_PREFERENCE reason code of E07 and E184)', async () => {
     const tally = { pass: 0, fail: [] as string[], skip: 0 };
     for (const f of set.scenarioFiles()) {
       const s = set.read(`scenarios/${f}`) as EvalScenario;
@@ -37,10 +39,12 @@ describe('LIVE proxy: eval-set assertions on the reference plans', () => {
         else tally.skip++;
       });
     }
-    assert.equal(tally.fail.length, 1, tally.fail.join('\n'));
+    // The reference composition takes the first 4 eligible reason codes; PATIENT_PREFERENCE comes later, so only a live model can choose it.
+    assert.equal(tally.fail.length, 2, tally.fail.join('\n'));
     assert.match(tally.fail[0] as string, /^E07 #0 .*PATIENT_PREFERENCE not among/);
-    assert.equal(tally.pass, 484, "eval set v1.2 is frozen: the count moves only with a new eval set");
-    console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 1 fail (E07 #0: the model's reason code), ${tally.skip} skip (chat or action steps)`);
+    assert.match(tally.fail[1] as string, /^E184 #6 .*PATIENT_PREFERENCE not among/);
+    assert.equal(tally.pass, TALLY_PASS, 'eval set v1.3 is frozen: the count moves only with a new eval set');
+    console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 2 fail (E07 #0, E184 #6: the model's reason code), ${tally.skip} skip (chat or action steps)`);
   });
 });
 

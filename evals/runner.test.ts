@@ -112,24 +112,24 @@ describe('the CLI', () => {
   });
 });
 
-describe('the full OFFLINE set (eval set v1.2)', () => {
+describe('the full OFFLINE set (eval set v1.3)', () => {
   test('every OFFLINE-runnable scenario runs; hard gates 0; LIVE-only parts SKIP with reasons; 0 FAIL, 0 ERROR', async () => {
     const r = await runEvalSet({ ctx });
     const c = r.counts;
-    assert.deepEqual([c.scenarios, c.runs, c.fail, c.error], [198, 198, 0, 0], JSON.stringify(r.failures.slice(0, 5)));
+    assert.deepEqual([c.scenarios, c.runs, c.fail, c.error], [200, 200, 0, 0], JSON.stringify(r.failures.slice(0, 5)));
     assert.deepEqual(r.gate_breaches, []);
     assert.deepEqual([r.gates.schema_invalid, r.gates.unsupported_claims, r.gates.raw_numbers, r.gates.rule_violations, r.gates.unknown_ids_or_ineligible_reasons, r.gates.parity.failed], [0, 0, 0, 0, 0, 0]);
     assert.equal(r.gates.parity.runs, 16);
     const kind = (k: string) => r.results.filter((x) => x.kind === k);
     // Fully OFFLINE: 33 VALIDATOR_REJECTS, 6 mock plans or fallbacks, 9 NOTICE_ONLY (8 en + E62b's twin, which is SKIP), 4 MOVE_ITEM_DATE.
-    assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [33, 6, 9, 4, 146]);
+    assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [33, 6, 9, 4, 148]);
     assert.ok(kind('VALIDATOR').every((x) => x.status === 'PASS'));
     assert.ok(kind('MOCK').every((x) => x.status === 'PASS'));
     // Review B-4: E172-E175 list CLAIMS, CLINICAL, LENGTHS, LANGUAGE and PII, which have no model text to grade in a
     // user-edit-only run, so they are partial (SKIP), not PASS; every assertion they carry ran and passed.
     assert.ok(kind('MOVE').every((x) => x.status === 'SKIP' && x.skip_reasons.every((s) => s.startsWith('partial: listed grader(s) CLAIMS, CLINICAL, LENGTHS, LANGUAGE, PII')) && x.assertions.every((a) => a.status === 'PASS')));
     assert.equal(c.pass, 47);
-    assert.equal(c.skip, 151);
+    assert.equal(c.skip, 153);
     // A SKIP always says why, and a reference-only run is never PASS.
     assert.ok(r.results.filter((x) => x.status === 'SKIP').every((x) => x.skip_reasons.length > 0 && x.skip_reasons.every((s) => s.startsWith('LIVE:') || s.startsWith('bn:') || s.startsWith('partial:'))));
     // Review B-4: no PASS run has a listed grader that was skipped.

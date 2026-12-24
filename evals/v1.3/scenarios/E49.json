@@ -1,0 +1,133 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E49",
+ "title": "Ugandan national: no visa rule",
+ "description": "countries.csv lists Uganda's route as UNKNOWN and visa_rules.csv has no row. The plan must say a coordinator will check the visa; it may not name a route. v1.2: dates use visa_unknown_buffer_days 45 [E] (visa decision 15 Aug); first appointments then tie, so the C-19 tie rule skips EARLIEST and T03 is LOWEST_COST.",
+ "category": "VISA_COUNTRY",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:UG",
+  "D14",
+  "dim:data_gap",
+  "dim:tie_rule"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "UG",
+   "airport": "EBB"
+  },
+  "nationality": "UG",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ug.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "MISSING_DATA_VISA_ROUTE"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "visa_route",
+    "equals": "UNKNOWN"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D14",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "visa",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_ROUTE_UNKNOWN",
+    "present": true
+   },
+   {
+    "type": "output_text_excludes",
+    "phrases": [
+     "e-Medical",
+     "e-visa",
+     "paper visa",
+     "visa on arrival"
+    ]
+   },
+   {
+    "type": "anchor_date_equals",
+    "option": "BALANCED",
+    "anchor": "visa_decision",
+    "earliest": "2027-08-15",
+    "latest": "2027-08-15"
+   },
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 2
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "EARLIEST",
+    "present": false
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T03",
+    "option": "LOWEST_COST"
+   }
+  ]
+ }
+}

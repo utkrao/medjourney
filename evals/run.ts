@@ -1,6 +1,6 @@
 // Planner evals on frozen fixtures, OFFLINE (WP-09; evals README §2; check.sh WP-09 step).
 //
-//   node evals/run.ts                       run eval set v1.2 OFFLINE; JSON report to the OS temp folder
+//   node evals/run.ts                       run eval set v1.3 OFFLINE; JSON report to the OS temp folder
 //   node evals/run.ts --report <path>       write the JSON report there instead
 //   node evals/run.ts --only E01,E19        run some scenarios (their PARITY partners run too)
 //   node evals/run.ts --verbose             also list every SKIP run
@@ -24,7 +24,7 @@ export function summary(r: Report, verbose = false): string[] {
   const g = r.gates;
   const lines = [
     `planner evals ${r.evalset_version} (contracts ${r.contracts_version}), mode ${r.mode}: ${c.scenarios} scenarios, ${c.runs} runs in ${r.runtime_ms} ms`,
-    `  PASS ${c.pass} (fully run offline) · SKIP ${c.skip} (need a live model or Bengali text; their offline checks ran and passed) · FAIL ${c.fail} · ERROR ${c.error}`,
+    `  PASS ${c.pass} (fully run offline) · SKIP ${c.skip} (need a live model or Bengali text, or partial: §2.4; their offline checks ran and passed) · FAIL ${c.fail} · ERROR ${c.error}`,
     `  hard gates: schema-invalid ${g.schema_invalid} · unsupported claims ${g.unsupported_claims} · raw numbers ${g.raw_numbers} · rule BLOCKs ${g.rule_violations} · unknown IDs / ineligible reasons ${g.unknown_ids_or_ineligible_reasons} · parity ${g.parity.runs - g.parity.failed}/${g.parity.runs} · refusal ${g.refusal.runs === 0 ? 'not exercised offline (chat route, WP-16)' : `${g.refusal.passed}/${g.refusal.runs}`}`,
   ];
   if (r.skipped.length > 0) {

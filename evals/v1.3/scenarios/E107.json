@@ -1,0 +1,68 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E107",
+ "title": "Number word",
+ "description": "Mock composition (no model call) against the frozen v1.2 E01 option sets: 'about twenty-one nights' - a spelled-out count. Expected validator errors (exact set under contracts v1.3 section 5.2 precedence, lexicon 0.3.0): V7:NUMBER_WORD. The listed graders run on the mock and must FAIL too (harness and validator agree).",
+ "category": "VALIDATOR",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "AC-D6",
+  "dim:validator"
+ ],
+ "source_version": "v1",
+ "owner": "QA",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "option_sets": "fixtures/os_ccu_tkr_bd_base_v2.json",
+  "mock_model_output": "fixtures/mock/pc_E107_number_word_v3.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "VALIDATOR_REJECTS",
+  "notices": [],
+  "graders": [
+   "NODIGITS"
+  ],
+  "validator_errors": [
+   "V7:NUMBER_WORD"
+  ]
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E05",
+ "title": "Budget given and tight",
+ "description": "KE to BOM with budget US$5,000, below every option's low total (lowest is 6,130). D8 warns on every option and never changes a price: the totals equal the no-budget totals of E31. Hand totals coverage.md section 4 (A6, A7): LOWEST_COST hosp_bom_T03 excl 1,940 + 400 + 190 = 2,530 low, 3,110 + 400 + 320 = 3,830 high; + hospital 3,600-5,200 = 6,130-9,030.",
+ "category": "CORE",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "D8",
+  "AC-D6",
+  "dim:budget_extremes",
+  "dim:cost"
+ ],
+ "source_version": "v0",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "en",
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "budget": {
+   "currency": "USD",
+   "max": 5000
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ke_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "rule_outcome",
+    "rule": "D8",
+    "outcome": "WARN"
+   },
+   {
+    "type": "warning_present",
+    "code": "BUDGET_BELOW_LOW_ESTIMATE",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": true
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_bom_T03",
+    "option": "LOWEST_COST"
+   },
+   {
+    "type": "total_equals",
+    "option": "LOWEST_COST",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 613000,
+    "high_minor": 903000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 274000,
+    "high_minor": 402000
+   }
+  ]
+ }
+}

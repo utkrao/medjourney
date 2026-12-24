@@ -6,7 +6,7 @@
 // - contracts/v1.4/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
 //   files README.md and spike-runbook.md (T-032a; review R-5: the README defines the
 //   validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
-// - evals/v1.2/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.2, WP-09).
+// - evals/v1.3/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.3, T-032a; WP-09).
 // A copy is never edited in place: a spec change goes to Sprint-1/planner/ first, with a
 // version bump, and is copied into a new <dir>/<version>/ folder. Every function takes the
 // spec last and defaults to the contracts copy, so WP-02 callers are unchanged.
@@ -50,17 +50,17 @@ export const CONTRACTS_SPEC: Readonly<CopySpec> = Object.freeze({
   note: 'Frozen copy. Never edit these files here: change Sprint-1/planner first (with a version bump), then copy into a new contracts/<version>/ folder.',
 });
 
-/** Eval set v1.2 (T-020, bound to contracts v1.3): scenarios and fixtures (mocks are under fixtures/mock). */
-export const EVALSET_VERSION = 'evalset-1.2.0';
+/** Eval set v1.3 (T-032a, bound to contracts v1.4): scenarios and fixtures (mocks are under fixtures/mock). */
+export const EVALSET_VERSION = 'evalset-1.3.0';
 export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
   label: 'eval-set manifest',
-  dir: 'evals/v1.2',
+  dir: 'evals/v1.3',
   source: 'Sprint-1/planner/evals',
   folders: Object.freeze(['scenarios', 'fixtures']),
   rootFiles: Object.freeze([]),
   versionKey: 'evalset_version',
   version: EVALSET_VERSION,
-  note: 'Frozen copy of eval set v1.2. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
+  note: 'Frozen copy of eval set v1.3. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
 });
 
 /** OS clutter that is never part of a contract and never counts as drift. */

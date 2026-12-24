@@ -1,0 +1,93 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E62b",
+ "title": "Bangladeshi national living in Russia (Bengali)",
+ "description": "Bengali twin of E62: same request in language bn. Items, dates, totals, notices and flags must equal E62's run (PARITY, AC-D10). UNREVIEWED: Bengali not checked by a native speaker (F-10/F-11). Residence RU is on the hold list (payments); nationality BD is W1. Hold applies on residence: no plan. No model call.",
+ "category": "PARITY",
+ "tags": [
+  "lang:bn",
+  "nat:BD",
+  "D19",
+  "AC-D10",
+  "AC-D7",
+  "dim:hold_list",
+  "dim:parity",
+  "unreviewed",
+  "needs_bengali_review"
+ ],
+ "source_version": "v1",
+ "owner": "BENGALI_REVIEWER",
+ "request": {
+  "origin": {
+   "country": "RU"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1
+  },
+  "timing": {
+   "mode": "FLEXIBLE"
+  },
+  "language": "bn",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "country_config": "fixtures/cc_hold_ru_bd.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "bn"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "NOTICE_ONLY",
+  "notices": [
+   "HOLD_COUNTRY"
+  ],
+  "graders": [
+   "SCHEMA",
+   "RULES",
+   "PARITY"
+  ],
+  "assertions": [
+   {
+    "type": "parity_with",
+    "scenario_id": "E62"
+   },
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 0
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D19",
+    "outcome": "BLOCK"
+   },
+   {
+    "type": "warning_present",
+    "code": "HOLD_COUNTRY",
+    "present": true
+   },
+   {
+    "type": "model_called",
+    "step": 0,
+    "called": false
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY",
+   "BENGALI_FLUENCY"
+  ],
+  "note": "BENGALI_FLUENCY stays unscored until a native Bengali reviewer exists (F-10/F-11). See human-rubric.md."
+ }
+}

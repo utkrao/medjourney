@@ -1,0 +1,78 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E124",
+ "title": "Coordinator fallback after failed retries",
+ "description": "The invalid E106 mock is returned on all 3 attempts (1 + 2 retries). The plan falls back to a coordinator with notice COORDINATOR_FALLBACK; no option renders; validation.attempts = 3, asserted with validation_attempts_equals (G-20; scenario schema v1.2).",
+ "category": "VALIDATOR",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:validator"
+ ],
+ "source_version": "v1",
+ "owner": "QA",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "option_sets": "fixtures/os_ccu_tkr_bd_base_v2.json",
+  "mock_model_output": "fixtures/mock/pc_E106_digit_v3.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "COORDINATOR_FALLBACK",
+  "notices": [
+   "COORDINATOR_FALLBACK"
+  ],
+  "graders": [
+   "SCHEMA"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 0
+   },
+   {
+    "type": "validation_attempts_equals",
+    "step": 0,
+    "value": 3
+   }
+  ]
+ }
+}

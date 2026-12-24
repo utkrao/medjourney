@@ -75,8 +75,8 @@ step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic fla
 # The runner exits 1 on any hard-gate breach (schema, unsupported claims, raw numbers, rule
 # BLOCKs, unknown IDs, parity) or any FAIL/ERROR run; LIVE-only parts are listed as SKIP.
 # Its JSON report goes to the OS temp folder, never into the repository.
-step "eval-set manifest (evals/v1.2 vs MANIFEST.json, and Sprint-1/planner/evals when found)" node scripts/check-manifest.ts --evals
-step "planner evals OFFLINE (evals/v1.2: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
+step "eval-set manifest (evals/v1.3 vs MANIFEST.json, and Sprint-1/planner/evals when found)" node scripts/check-manifest.ts --evals
+step "planner evals OFFLINE (evals/v1.3: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
 
 # Slots for checks that arrive with later packages. Each becomes a real step
 # above when its package lands. Never delete a step to make the gate pass.
