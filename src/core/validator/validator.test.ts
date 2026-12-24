@@ -10,6 +10,7 @@ import { clone, readContract } from '../test-support/contracts.ts';
 import { compositionE01, deps, optionSetsE01, validate } from '../test-support/validator-deps.ts';
 import { pairsOf } from './codes.ts';
 import { normaliseEnumCase } from './schema-checks.ts';
+import { checkMissingInfo } from './structure.ts';
 import { buildRetryMessage } from './retry.ts';
 import { checkPlaceholders, hasBareBracket, optionLettersIn, stripPlaceholders } from './text-checks.ts';
 import { validateComposition } from './validator.ts';
@@ -197,6 +198,18 @@ describe('V2, V3, V13 and V14 under the §5.2 precedence', () => {
     c['assumptions'] = c['assumptions'].filter((a: { code: string }) => a.code !== 'VISA_ROUTE');
     c['assumptions'].push({ code: 'WAVE4_BOOK_OWN_FLIGHTS' });
     assert.deepEqual(validate(c).pairs, ['V14:ASSUMPTION_NOT_ALLOWED', 'V14:MANDATORY_ASSUMPTION_MISSING']);
+  });
+});
+
+describe('V14 missing-information allow-list (contracts v1.5, Q13)', () => {
+  test('a field off the allow-list is V14:MISSING_INFO_NOT_ALLOWED at its path; allowed fields pass', () => {
+    const c = compositionE01();
+    c['missing_info'] = [{ field: 'budget' }, { field: 'attendant_count' }, { field: 'travel_dates' }];
+    const allowed = ['hospital_choice', 'budget', 'stay_preferences'];
+    assert.deepEqual(checkMissingInfo(c as never, allowed).map((f) => `${f.check}:${f.code} ${f.path}`), ['V14:MISSING_INFO_NOT_ALLOWED /missing_info/1/field', 'V14:MISSING_INFO_NOT_ALLOWED /missing_info/2/field']);
+    c['missing_info'] = [{ field: 'budget' }];
+    assert.deepEqual(checkMissingInfo(c as never, allowed), []);
+    assert.equal(buildRetryMessage(checkMissingInfo({ ...c, missing_info: [{ field: 'procedure' }] } as never, allowed)).split('\n')[1], 'V14 MISSING_INFO_NOT_ALLOWED at missing_info[0].field');
   });
 });
 

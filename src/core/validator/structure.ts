@@ -1,4 +1,5 @@
-// V2 (options), V3 (selections), V13 (reason codes) and V14 (assumption codes), with
+// V2 (options), V3 (selections), V13 (reason codes) and V14 (assumption codes and, v1.5,
+// missing-information fields), with
 // the precedence of contracts README §5.2 (X-M8). WP-07.
 //
 // §5.2 rules applied here:
@@ -108,5 +109,18 @@ export function checkAssumptions(comp: PlanComposition, optionSets: OptionSets):
   for (const code of optionSets.assumption_codes.mandatory) {
     if (!given.has(code)) failures.push(failure('V14', 'MANDATORY_ASSUMPTION_MISSING', '/assumptions'));
   }
+  return failures;
+}
+
+/**
+ * V14, contracts v1.5 (Q13): every missing-information field is on the generator's allow-list
+ * (OptionSets.missing_info_fields.allowed, computed from the request by generator/missing-info.ts).
+ */
+export function checkMissingInfo(comp: PlanComposition, allowed: readonly string[]): Failure[] {
+  const ok = new Set(allowed);
+  const failures: Failure[] = [];
+  comp.missing_info.forEach((m, k) => {
+    if (!ok.has(m.field)) failures.push(failure('V14', 'MISSING_INFO_NOT_ALLOWED', `/missing_info/${k}/field`));
+  });
   return failures;
 }
