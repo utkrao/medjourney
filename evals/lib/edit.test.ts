@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import type { EvalScenario, EvalScenarioActionStep } from '../../src/core/contracts/types/eval-scenario.ts';
 import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.ts';
 import { loadContext } from './context.ts';
-import { moveItemDate, optionIndex, relabelAfterUserChange, stayNights } from './edit.ts';
+import { addItem, moveItemDate, NOT_REMOVABLE, optionIndex, relabelAfterUserChange, removeItem, stayNights, type ItemEditStep } from './edit.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
 import { planRuleRuns } from './graders.ts';
@@ -132,5 +132,93 @@ describe('contracts v1.4: labels after a user change (§7.2, PC-6) and CONFLICT 
     const kept = structuredClone(os);
     relabelAfterUserChange(kept, comp, 0, costs); // still dearer than LOWEST_COST: keeps PATIENT_CHOICE
     assert.equal(kept.option_sets[0]!.label_code, 'PATIENT_CHOICE');
+  });
+});
+
+describe('PC-10 (contracts v1.5 §7.4): REMOVE_ITEM and ADD_ITEM on E01, checked by hand', () => {
+  const input = (step: ItemEditStep, from: { plan: RenderedPlan; os: NonNullable<typeof step0.option_sets>; comp: NonNullable<typeof step0.composition> } = { plan: step0.plan as RenderedPlan, os: step0.option_sets as NonNullable<typeof step0.option_sets>, comp: step0.composition as NonNullable<typeof step0.composition> }) => ({
+    step,
+    plan: from.plan,
+    os: from.os,
+    comp: from.comp,
+    cs: base.candidate_set as NonNullable<typeof base.candidate_set>,
+    request: base.request,
+    config: pipelineConfig('A'),
+    clock: '2027-07-01T05:00:00Z',
+    origin: { os: step0.option_sets as NonNullable<typeof step0.option_sets>, plan: step0.plan as RenderedPlan },
+  });
+  const remove = (key: string, option = 'opt_A') => removeItem(input({ kind: 'action', action: 'REMOVE_ITEM', option, item_key: key }));
+
+  test('remove the transfer from option A: item, slot and pick gone; contingency 110–190 → 100–180; total without hospital US$1,620–2,490 → 1,540–2,340; CUSTOM; D6 N/A', () => {
+    const r = remove('transfer');
+    assert.equal(r.refusal, null);
+    const p = r.plan;
+    assert.deepEqual([p.version, p.parent_version, p.created_by, p.ai_trace_id], [2, 1, 'USER', null]);
+    assert.equal(item(p, 'opt_A', 'transfer'), undefined);
+    assert.equal(r.optionSets.option_sets[0]?.slots.some((s) => s.slot === 'TRANSFER'), false);
+    assert.equal(r.composition.options[0]?.selections.some((s) => s.slot === 'TRANSFER'), false);
+    // Base without hospital and fee: 210+90+490+70+0+250 = 1,110 … 310+180+900+140+0+370 = 1,900; without the cab 1,040 … 1,760.
+    assert.deepEqual([item(p, 'opt_A', 'contingency')?.cost?.low_minor, item(p, 'opt_A', 'contingency')?.cost?.high_minor], [10000, 18000]);
+    assert.deepEqual(p.options[0]?.totals.excl_hospital, { low_minor: 154000, high_minor: 234000 });
+    assert.deepEqual([p.options[0]?.totals.incl_indicative_hospital?.low_minor, p.options[0]?.totals.incl_indicative_hospital?.high_minor], [534000, 754000]);
+    assert.equal(p.options[0]?.label_code, 'CUSTOM', 'the BALANCED option changed: CUSTOM (§7.2)');
+    assert.deepEqual(p.options.slice(1).map((o) => o.label_code), ['EARLIEST', 'LOWEST_COST']);
+    assert.deepEqual(item(p, 'opt_B', 'transfer'), item(step0.plan as RenderedPlan, 'opt_B', 'transfer'), 'other options untouched');
+    assert.equal(outcomes(p, r.optionSets)('D6'), 'NOT_APPLICABLE', 'vector D6-P2: no pickup, nothing to match');
+    assert.deepEqual(p.required_confirmations.find((c) => c.code === 'FLIGHT_DETAILS_FOR_PICKUP')?.item_ids, ['it_B_transfer', 'it_C_transfer']);
+    assert.deepEqual(r.changes.map((c) => `${c.item_id} ${c.field} ${c.after === null ? 'null' : 'set'}`), ['it_A_contingency cost set', 'it_A_transfer provider_ref null', 'it_A_transfer cost null']);
+    assert.ok(!p.rendered.options[0]?.why_lines.some((l) => l.includes('Cab')), 'no "Why this?" line names the removed cab');
+  });
+
+  test('add the transfer back: the rank-1 cab, edited_by USER, the step-0 totals again; D6 FLAG unchanged under USER_EDIT (vector D6-F4); no "Why this?" line without the model', () => {
+    const r1 = remove('transfer');
+    const r2 = addItem(input({ kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: 'transfer' }, { plan: r1.plan, os: r1.optionSets, comp: r1.composition }));
+    assert.equal(r2.refusal, null);
+    const t = item(r2.plan, 'opt_A', 'transfer');
+    assert.deepEqual([r2.plan.version, t?.provider_ref, t?.edited_by, t?.dates.start], [3, 'cab_ccu_T01', 'USER', '2027-07-15']);
+    assert.deepEqual(r2.plan.options[0]?.totals.excl_hospital, (step0.plan as RenderedPlan).options[0]?.totals.excl_hospital);
+    assert.equal(r2.plan.options[0]?.label_code, 'CUSTOM', 'still a changed option; Undo (P11) is what restores the label');
+    assert.equal(outcomes(r2.plan, r2.optionSets)('D6'), 'FLAG');
+    assert.deepEqual(t?.explain.reason_codes, []);
+    assert.deepEqual(r2.changes.map((c) => `${c.item_id} ${c.field} ${c.before === null ? 'from null' : 'changed'}`).sort(), ['it_A_contingency cost changed', 'it_A_transfer cost from null', 'it_A_transfer provider_ref from null']);
+  });
+
+  test('an added transfer follows its anchor: remove it, move the flight +1, add it back → pickup on the new arrival day (D6 still FLAG, not PICKUP_MISMATCH)', () => {
+    const r1 = remove('transfer');
+    const moved = moveItemDate({ step: { kind: 'action', action: 'MOVE_ITEM_DATE', option: 'opt_A', item_key: 'flight_out', date_field: 'start', offset_days: 1 } as EvalScenarioActionStep, plan: r1.plan, os: r1.optionSets, comp: r1.composition, cs: base.candidate_set as NonNullable<typeof base.candidate_set>, request: base.request, config: pipelineConfig('A'), clock: '2027-07-01T05:00:00Z' });
+    const r2 = addItem(input({ kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: 'transfer' }, { plan: moved.plan, os: moved.optionSets, comp: moved.composition }));
+    assert.equal(item(r2.plan, 'opt_A', 'transfer')?.dates.start, '2027-07-16');
+    assert.equal(outcomes(r2.plan, r2.optionSets)('D6'), 'FLAG');
+  });
+
+  test('limits: what cannot be removed, and why (§7.4 table); a locked item; ADD_ITEM refusals', () => {
+    const reasons = Object.fromEntries(['hospital_treatment', 'hospital_consult', 'visa', 'flight_out', 'stay_pre', 'stay_recovery', 'package_fee', 'contingency'].map((k) => [k, remove(k).refusal]));
+    assert.deepEqual(reasons, { hospital_treatment: 'HOSPITAL_DECIDES', hospital_consult: 'HOSPITAL_DECIDES', visa: 'REQUIRED_BY_RULES', flight_out: 'NEEDED_FOR_DATES', stay_pre: 'NEEDED_FOR_DATES', stay_recovery: 'NEEDED_FOR_DATES', package_fee: 'SET_BY_CODE', contingency: 'SET_BY_CODE' });
+    assert.equal(NOT_REMOVABLE['interpreter'], 'REQUIRED_BY_RULES', 'D5 requires an interpreter the generator planned');
+    const refusedPlan = remove('visa');
+    assert.equal(refusedPlan.plan, step0.plan, 'a refused edit makes no version');
+    const locked = structuredClone(step0.plan as RenderedPlan);
+    locked.options[0]!.items.find((i) => i.item_key === 'transfer')!.locked = true;
+    assert.equal(removeItem(input({ kind: 'action', action: 'REMOVE_ITEM', option: 'opt_A', item_key: 'transfer' }, { plan: locked, os: step0.option_sets as never, comp: step0.composition as never })).refusal, 'ITEM_LOCKED');
+    const add = (key: string, candidate_id?: string) => addItem(input({ kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: key, ...(candidate_id === undefined ? {} : { candidate_id }) })).refusal;
+    assert.equal(add('transfer'), 'ALREADY_PRESENT');
+    assert.equal(add('care_physio'), 'NOT_IN_OPTION', 'Essential plans have no care items: change the package instead (P10)');
+    const r1 = remove('transfer');
+    assert.equal(addItem(input({ kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: 'transfer', candidate_id: 'cab_ccu_T99' }, { plan: r1.plan, os: r1.optionSets, comp: r1.composition })).refusal, 'CANDIDATE_NOT_LISTED');
+  });
+
+  test('a rule BLOCK after the edit refuses it (EDIT_BLOCKED): a wheelchair traveller and a cab without a wheelchair vehicle (vector D10-F4; the real top 3 is D10-filtered)', () => {
+    const r1 = remove('transfer');
+    const os = structuredClone(r1.optionSets);
+    os.travellers.mobility = ['WHEELCHAIR']; // D10 reads the generator's travellers
+    const origin = structuredClone(step0.option_sets as NonNullable<typeof step0.option_sets>);
+    const cs = base.candidate_set as NonNullable<typeof base.candidate_set>;
+    const plainCab = cs.transfer_operators.find((c) => !c.wheelchair_vehicle);
+    assert.ok(plainCab !== undefined, 'E01 has a cab without a wheelchair vehicle');
+    const slot = origin.option_sets[0]!.slots.find((s) => s.slot === 'TRANSFER')!;
+    slot.candidates = [{ ...slot.candidates[0]!, candidate_id: plainCab.id, rank: 1 }];
+    const r = addItem({ ...input({ kind: 'action', action: 'ADD_ITEM', option: 'opt_A', item_key: 'transfer' }, { plan: r1.plan, os, comp: r1.composition }), origin: { os: origin, plan: step0.plan as RenderedPlan } });
+    assert.equal(r.refusal, 'EDIT_BLOCKED');
+    assert.equal(r.plan, r1.plan);
   });
 });
