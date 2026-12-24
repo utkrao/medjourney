@@ -187,7 +187,8 @@ describe('§8 indexes and checks', () => {
   });
 
   test("AC-K1: flight_bookings status TICKETED requires payment_id (and a PNR and ticket numbers)", () => {
-    const k = table('flight_bookings').constraints.find((c) => c.kind === 'check' && c.body.includes("'ticketed'"));
+    // By name: B-10's status list also mentions 'ticketed'.
+    const k = table('flight_bookings').constraints.find((c) => c.kind === 'check' && c.name === 'flight_bookings_ticketed_needs_payment' && c.body.includes("'ticketed'"));
     assert.ok(k !== undefined);
     for (const part of ['payment_id is not null', 'pnr is not null', 'ticket_numbers is not null']) assert.ok(k.body.includes(part), part);
   });
@@ -195,13 +196,57 @@ describe('§8 indexes and checks', () => {
   test('AC-L2: no invoice line refers to a hospital item (type tied to the item by a composite foreign key) or a hospital supplier', () => {
     const k = table('invoice_lines').constraints;
     const fk = k.find((c) => c.kind === 'foreign-key' && c.references === 'itinerary_items');
-    assert.deepEqual(fk?.columns, ['item_version_id', 'item_id', 'item_type']);
+    // B-10 adds the item's payee to the key (was item_version_id, item_id, item_type).
+    assert.deepEqual(fk?.columns, ['item_version_id', 'item_id', 'item_type', 'item_pay_to']);
     const noHospital = k.find((c) => c.kind === 'check' && c.body.includes('item_type not in'));
     assert.ok(noHospital !== undefined);
     for (const type of ['hospital_consult', 'hospital_treatment']) assert.ok(noHospital.body.includes(`'${type}'`), type);
-    assert.ok(k.some((c) => c.kind === 'check' && c.body.includes("supplier_ref !~ '^hosp_'")));
+    assert.ok(k.some((c) => c.kind === 'check' && c.body.includes("supplier_ref !~* '^hosp_'")));
     // The composite key needs a matching unique constraint on the item.
-    assert.ok(table('itinerary_items').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'version_id,id,type'));
+    assert.ok(table('itinerary_items').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'version_id,id,type,pay_to'));
+  });
+
+  test('review B-10 (T-030), AC-L2: the item payee and the supplier type are tied in by composite keys; only MEDJOURNEY items, never a HOSPITAL partner', () => {
+    const k = table('invoice_lines').constraints;
+    const itemFk = k.find((c) => c.name === 'invoice_lines_item_fk');
+    assert.match(itemFk?.body ?? '', /match full/, 'all four item columns set, or none: a null payee cannot skip the key');
+    assert.ok(k.find((c) => c.name === 'invoice_lines_item_paid_to_medjourney')?.body.includes("item_pay_to = 'medjourney'"));
+    const supplierFk = k.find((c) => c.name === 'invoice_lines_supplier_fk');
+    assert.deepEqual([supplierFk?.kind, supplierFk?.references, supplierFk?.columns], ['foreign-key', 'partner_orgs', ['supplier_ref', 'supplier_type']]);
+    assert.match(supplierFk?.body ?? '', /match full/);
+    assert.ok(k.find((c) => c.name === 'invoice_lines_supplier_not_hospital')?.body.includes("supplier_type <> 'hospital'"));
+    assert.equal(column('invoice_lines', 'supplier_type')?.type, 'partner_type');
+    assert.equal(column('invoice_lines', 'item_pay_to')?.type, 'pay_to');
+    assert.ok(table('partner_orgs').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'id,type'));
+  });
+
+  test('review B-10 (T-030), AC-K1: closed flight status list, typed booking state, the payment of the same journey, no blank PNR', () => {
+    const fb = table('flight_bookings').constraints;
+    const status = fb.find((c) => c.name === 'flight_bookings_status');
+    assert.ok(status !== undefined);
+    for (const v of ['requested', 'ticketed', 'confirmed', 'cancelled']) assert.ok(status.body.includes(`'${v}'`), v);
+    const pay = fb.find((c) => c.name === 'flight_bookings_payment_fk');
+    assert.deepEqual([pay?.references, pay?.columns], ['payment_records', ['payment_id', 'journey_id']]);
+    assert.ok(table('payment_records').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'id,journey_id'));
+    assert.equal(column('flight_bookings', 'payment_id')?.references, null, 'only the composite key, so another journey\'s payment is refused');
+    assert.ok(fb.find((c) => c.name === 'flight_bookings_ticketed_needs_payment')?.body.includes("btrim(pnr) <> ''"));
+    assert.equal(column('booking_records', 'state')?.type, 'item_status');
+  });
+
+  test('every foreign key points at the primary key or a unique constraint of its target, column for column', () => {
+    const problems: string[] = [];
+    for (const t of full.tables.values()) {
+      for (const k of t.constraints.filter((c) => c.kind === 'foreign-key')) {
+        const m = /references ([a-z_][a-z0-9_]*)(?: \(([^)]*)\))?/.exec(k.body);
+        const target = full.tables.get(m?.[1] ?? '');
+        if (target === undefined) continue;
+        const cols = (m?.[2] ?? '').split(',').map((x) => x.trim()).filter((x) => x !== '');
+        const keys = target.constraints.filter((c) => c.kind === 'primary-key' || c.kind === 'unique').map((c) => c.columns.join());
+        const wanted = cols.length === 0 ? (target.constraints.find((c) => c.kind === 'primary-key')?.columns.join() ?? '') : cols.join();
+        if (!keys.includes(wanted)) problems.push(`${t.name}.${k.name ?? k.columns.join()} → ${target.name} (${wanted})`);
+      }
+    }
+    assert.deepEqual(problems, []);
   });
 
   test('review D-1 (T-027): a PASS_THROUGH invoice line with neither a supplier nor an item is refused', () => {

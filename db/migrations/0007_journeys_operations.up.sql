@@ -187,35 +187,44 @@ create table invoice_lines (
   invoice_id text not null references invoices (id),
   kind text not null,
   supplier_ref text,
+  supplier_type partner_type,
   amount_minor bigint not null,
   margin_minor bigint,
   item_version_id text,
   item_id text,
   item_type item_type,
+  item_pay_to pay_to,
   constraint invoice_lines_kind check (kind in ('FEE', 'PASS_THROUGH', 'REFUND')),
   constraint invoice_lines_amount_non_negative check (amount_minor >= 0),
   -- C-12: no margin figure until the founder sets a margin policy. A later migration
   -- drops this constraint when the policy exists.
   constraint invoice_lines_margin_null_c12 check (margin_minor is null),
   -- AC-L2 (Data Model §8): a hospital line can't be added to a MedJourney invoice (D3).
-  -- The item's type is copied here and tied to the item by the composite foreign key
-  -- below, so the CHECK sees the item's real type; a supplier that is a hospital is
-  -- refused as well.
-  constraint invoice_lines_item_fk foreign key (item_version_id, item_id, item_type)
-    references itinerary_items (version_id, id, type),
+  -- The item's type and payee are copied here and tied to the item by the composite
+  -- foreign key below (MATCH FULL: all four set or none), so the CHECKs see the item's
+  -- real type and pay_to (B-10, T-030): only an item the patient pays to MedJourney can be
+  -- invoiced, so a non-hospital item marked HOSPITAL_DIRECT (or OFFICIAL_PORTAL,
+  -- USER_ARRANGED) is refused too. The supplier is typed the same way: a partner_orgs row
+  -- and its type, never a HOSPITAL partner. [VERIFY in WP-14]
+  constraint invoice_lines_item_fk foreign key (item_version_id, item_id, item_type, item_pay_to)
+    references itinerary_items (version_id, id, type, pay_to) match full,
   constraint invoice_lines_item_complete check (
-    (item_version_id is null and item_id is null and item_type is null)
-    or (item_version_id is not null and item_id is not null and item_type is not null)),
+    (item_version_id is null and item_id is null and item_type is null and item_pay_to is null)
+    or (item_version_id is not null and item_id is not null and item_type is not null and item_pay_to is not null)),
   constraint invoice_lines_no_hospital_item check (
     item_type is null or item_type not in ('HOSPITAL_CONSULT', 'HOSPITAL_TREATMENT', 'FOLLOWUP_VISIT', 'TELECONSULT')),
-  constraint invoice_lines_no_hospital_supplier check (supplier_ref is null or supplier_ref !~ '^hosp_'),
+  constraint invoice_lines_item_paid_to_medjourney check (item_pay_to is null or item_pay_to = 'MEDJOURNEY'),
+  constraint invoice_lines_supplier_fk foreign key (supplier_ref, supplier_type)
+    references partner_orgs (id, type) match full,
+  constraint invoice_lines_supplier_not_hospital check (supplier_type is null or supplier_type <> 'HOSPITAL'),
+  constraint invoice_lines_no_hospital_supplier check (supplier_ref is null or supplier_ref !~* '^hosp_'),
   -- D-1 (T-027): a pass-through line must say whose money it is, through its supplier or
   -- its item, so the two checks above can refuse a hospital either way. An unclassified
   -- PASS_THROUGH line (no supplier, no item) is refused. [VERIFY in WP-14]
   constraint invoice_lines_pass_through_classified check (kind <> 'PASS_THROUGH' or supplier_ref is not null or item_id is not null)
 );
 create index invoice_lines_invoice_idx on invoice_lines (invoice_id);
-comment on table invoice_lines is 'SP. Invoice lines (Data Model v1 section 5): FEE, PASS_THROUGH or REFUND. Amounts in the invoice currency. margin_minor null (C-12). No hospital item or supplier (AC-L2, D3).';
+comment on table invoice_lines is 'SP. Invoice lines (Data Model v1 section 5): FEE, PASS_THROUGH or REFUND. Amounts in the invoice currency. margin_minor null (C-12). No hospital item or supplier (AC-L2, D3): supplier_ref is a partner_orgs ID typed by supplier_type, item_type and item_pay_to are copied from the item (B-10).';
 
 create table payment_records (
   id text primary key,
@@ -227,7 +236,9 @@ create table payment_records (
   status text not null,
   webhook_at timestamptz,
   constraint payment_records_amount_non_negative check (amount_minor >= 0),
-  constraint payment_records_currency_format check (currency ~ '^[A-Z]{3}$')
+  constraint payment_records_currency_format check (currency ~ '^[A-Z]{3}$'),
+  -- B-10: target of flight_bookings (payment_id, journey_id): a ticket's payment is this journey's.
+  constraint payment_records_id_journey_uq unique (id, journey_id)
 );
 create index payment_records_journey_idx on payment_records (journey_id);
 comment on table payment_records is 'SP. Payments collected by MedJourney through the PA-CB gateway (Data Model v1 section 5). Never hospital bills (D3).';
@@ -265,13 +276,21 @@ create table flight_bookings (
   fare_rules_doc_id text references documents (id),
   assistance text[] not null default '{}',
   agent_partner_id text references partner_orgs (id),
-  payment_id text references payment_records (id),
+  payment_id text,
   status text not null,
   constraint flight_bookings_segments_array check (jsonb_typeof(segments) = 'array'),
+  -- B-10 (T-030): a closed status list, so 'Confirmed' or 'ticketed' can't slip past AC-K1.
+  -- item_status values (Data Model §2) plus TICKETED (§8). [VERIFY in WP-25: the travel desk's states]
+  constraint flight_bookings_status check (status in ('REQUESTED', 'QUOTED', 'RESERVED', 'TICKETED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED')),
+  -- B-10: the payment must be this journey's (composite foreign key; payment_records_id_journey_uq).
+  -- Whether that payment was captured when the ticket was issued is the ticketing service's
+  -- check (WP-24/WP-25, audited): SQL can't read another row's current status without a trigger.
+  constraint flight_bookings_payment_fk foreign key (payment_id, journey_id) references payment_records (id, journey_id),
   -- AC-K1 (Data Model §8): TICKETED requires payment_id; PRD-2 AC-K1 also needs a PNR and
-  -- ticket numbers before a ticket is CONFIRMED. Collect before ticketing.
+  -- ticket numbers before a ticket is CONFIRMED. Collect before ticketing. A blank PNR is no
+  -- PNR (B-10; T-027 D-4's first point). [VERIFY in WP-14]
   constraint flight_bookings_ticketed_needs_payment check (
-    status not in ('TICKETED', 'CONFIRMED') or (payment_id is not null and pnr is not null and ticket_numbers is not null))
+    status not in ('TICKETED', 'CONFIRMED') or (payment_id is not null and pnr is not null and btrim(pnr) <> '' and ticket_numbers is not null))
 );
 create index flight_bookings_journey_idx on flight_bookings (journey_id);
 comment on table flight_bookings is 'SP. Flights booked through the IATA-accredited partner agent (D4; Data Model v1 section 5). Needs payment and C9.';
@@ -283,7 +302,8 @@ create table booking_records (
   item_id text not null,
   external_ref text,
   evidence_doc_id text references documents (id),
-  state text not null,
+  -- B-10: the item status enum (Data Model §2), not free text, so 'Confirmed' can't skip the evidence check.
+  state item_status not null,
   constraint booking_records_item_fk foreign key (item_version_id, item_id) references itinerary_items (version_id, id),
   -- Evidence required for CONFIRMED (Data Model §4 transitions).
   constraint booking_records_confirmed_needs_evidence check (state <> 'CONFIRMED' or evidence_doc_id is not null)

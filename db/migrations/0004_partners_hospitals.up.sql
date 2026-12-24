@@ -28,7 +28,9 @@ create table partner_orgs (
   constraint partner_orgs_attributes_object check (jsonb_typeof(attributes) = 'object'),
   constraint partner_orgs_performance_object check (jsonb_typeof(performance) = 'object'),
   constraint partner_orgs_verification_status check (verification_status in ('CANDIDATE', 'IN_REVIEW', 'VERIFIED', 'SUSPENDED')),
-  constraint partner_orgs_verified_needs_source check (verification_status <> 'VERIFIED' or (source_ref is not null and verified_at is not null))
+  constraint partner_orgs_verified_needs_source check (verification_status <> 'VERIFIED' or (source_ref is not null and verified_at is not null)),
+  -- B-10: target of invoice_lines (supplier_ref, supplier_type), so an invoice line names a typed supplier.
+  constraint partner_orgs_id_type_uq unique (id, type)
 );
 comment on table partner_orgs is 'B. Stays, cab operators, interpreters, care providers and the travel agent (Data Model v1 section 3). contact is business contact data, never shown publicly.';
 comment on column partner_orgs.attributes is 'Type-specific facts CandidateSet.v1 needs and Data Model v1 has no column for: stay features and distances to hospitals, cab wheelchair_vehicle, care services, agent iata_accredited.';

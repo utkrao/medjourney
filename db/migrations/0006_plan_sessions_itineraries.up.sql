@@ -212,7 +212,8 @@ create table itinerary_items (
   edited_by text not null default 'AI',
   explain jsonb not null default '{}',
   primary key (version_id, id),
-  constraint itinerary_items_version_id_type_uq unique (version_id, id, type),
+  -- AC-L2 (B-10): target of invoice_lines (item_version_id, item_id, item_type, item_pay_to).
+  constraint itinerary_items_version_id_type_pay_to_uq unique (version_id, id, type, pay_to),
   constraint itinerary_items_option_fk foreign key (version_id, option_id)
     references itinerary_options (version_id, id) on delete cascade,
   constraint itinerary_items_id_format check (id ~ '^it_[A-Z]_[a-z0-9_]+$'),
