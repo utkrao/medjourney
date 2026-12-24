@@ -1,5 +1,5 @@
 // Catalogue template IDs for the notices the input screen can raise
-// (contracts/v1.5.2/safety/notice-templates.md §1, C-10). Code shows only these
+// (contracts/v1.5.3/safety/notice-templates.md §1, C-10). Code shows only these
 // catalogue texts; the model never writes them. A test checks every pair against
 // the catalogue copy.
 

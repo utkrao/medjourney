@@ -28,7 +28,7 @@ export const CATALOGUE_TABLES: Readonly<Record<string, string>> = Object.freeze(
   "ntc_health_detail_reminder.v2": "Please don't share medical details here. Our planner only needs the type of treatment. Our filters remove details they recognise, but they can miss some.",
   "ntc_guarantee_request.v1": "We can't promise prices. The costs in this plan are estimates from our partners and hospitals. You get firm prices in a written quote before you pay anything.",
   "ntc_tourism_not_available.v1": "We don't arrange sightseeing at the moment. We focus on your treatment journey.",
-  "ntc_out_of_scope.v1": "I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, our team can help.",
+  "ntc_out_of_scope.v2": "I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, you can ask our team when you request this journey.",
   "ntc_other_person_data.v1": "We can't share anything about other people's plans or trips. I'm happy to help with yours.",
   "ntc_missing_no_verified_hospital.v1": "We don't have a verified hospital for this treatment in this city yet. We've planned the travel, stay and visa. Our team will help you find a hospital.",
   "ntc_missing_no_protocol.v1": "This hospital hasn't sent us its written stay times yet. We used a planning buffer for your stay. This is not medical advice. Your hospital will set the real dates.",
@@ -251,7 +251,7 @@ export const NOTICE_TEMPLATES: Readonly<Record<NoticeCode, string>> = Object.fre
   HEALTH_DETAIL_REMINDER: 'ntc_health_detail_reminder.v2',
   GUARANTEE_REQUEST: 'ntc_guarantee_request.v1',
   TOURISM_NOT_AVAILABLE: 'ntc_tourism_not_available.v1',
-  OUT_OF_SCOPE: 'ntc_out_of_scope.v1',
+  OUT_OF_SCOPE: 'ntc_out_of_scope.v2', // contracts v1.5.3 (Q27, review X-7)
   OTHER_PERSON_DATA_REQUEST: 'ntc_other_person_data.v1',
   MISSING_DATA_NO_VERIFIED_HOSPITAL: 'ntc_missing_no_verified_hospital.v1',
   MISSING_DATA_NO_PROTOCOL: 'ntc_missing_no_protocol.v1',

@@ -1,4 +1,4 @@
-// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.1, manifest-checked by
+// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.2, manifest-checked by
 // `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5.1 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
@@ -9,7 +9,7 @@ import { createChecker, type Checker } from '../../../core/contracts/checker.ts'
 import { loadSchemas } from '../../../core/test-support/contracts.ts';
 import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 
-/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.1) in this repository (or in the pre-commit snapshot). */
+/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.2) in this repository (or in the pre-commit snapshot). */
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**

@@ -382,3 +382,18 @@ describe('review N-2 (T-045; T47-1, contracts v1.5.2 §7.5 step 8): re-ranked st
     }
   });
 });
+
+describe('review X-7 (T-045; Q27 decided in C-47; contracts v1.5.3): OUT_OF_SCOPE offers no contact without a record', () => {
+  test('show_notice(OUT_OF_SCOPE): ntc_out_of_scope.v2, "…you can ask our team when you request this journey."; no "our team can help"; PlanEvent refuses the old template', async () => {
+    const { h, cookie } = await planned([{ route: 'chat', response: toolCall('show_notice', { code: 'OUT_OF_SCOPE' }) }]);
+    const list = await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'Can you book me a cricket match?' }, { cookie }));
+    const notice = list.find((e) => e.type === 'notice');
+    const data = notice?.data as { code: string; template_id: string; text: string; presentation: string };
+    assert.deepEqual([data.code, data.template_id, data.presentation], ['OUT_OF_SCOPE', 'ntc_out_of_scope.v2', 'CHAT_REPLY']);
+    assert.equal(data.text, 'I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, you can ask our team when you request this journey.');
+    assert.equal(data.text.includes('our team can help'), false);
+    const rows = await h.store.listMessages(PLAN, { afterTurn: null, limit: 9 });
+    assert.equal(rows.find((r) => r.role === 'NOTICE')?.notice_template_id, 'ntc_out_of_scope.v2');
+    assert.notDeepEqual(apiChecker.check('PlanEvent.v1.json', { ...notice, data: { ...data, template_id: 'ntc_out_of_scope.v1' } }), [], 'the old template is refused');
+  });
+});

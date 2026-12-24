@@ -61,7 +61,7 @@ describe('deliberately failing runs', () => {
   });
 
   test('a weakened app validator lets number words and a forbidden claim through: the harness catches both (raw numbers, unsupported claims)', async () => {
-    const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'contracts/v1.5.2/safety/lexicons.v0.json'), 'utf8')) as Lexicon & { categories: Record<string, { entries: unknown[] }> };
+    const raw = JSON.parse(readFileSync(join(REPO_ROOT, 'contracts/v1.5.3/safety/lexicons.v0.json'), 'utf8')) as Lexicon & { categories: Record<string, { entries: unknown[] }> };
     raw.categories['number_words']!.entries = [];
     raw.categories['forbidden_claims']!.entries = [];
     const weak = { ...ctx, appValidator: { ...ctx.validator, lexicon: compileLexicon(raw) } };

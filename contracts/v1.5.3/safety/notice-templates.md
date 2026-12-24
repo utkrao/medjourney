@@ -1,6 +1,6 @@
 # Planner message catalogue v1.5 (English masters)
 
-Contracts v1.5 · 24 Dec 2026 (T-041) · Owner: mj-ai-engineer (C-10) · Readers: the agents building WP-06/08/16/17, mj-tech-lead (T-042a, T-042b), mj-product-designer, QA (T-043). What changed in v1.5: §11; in v1.4: §10.
+Contracts v1.5 · 24 Dec 2026 (T-041) · **v1.5.3: one row, `ntc_out_of_scope.v2` (Q27; T-042 fix pass, C-47)** · Owner: mj-ai-engineer (C-10) · Readers: the agents building WP-06/08/16/17, mj-tech-lead (T-042a, T-042b), mj-product-designer, QA (T-043). What changed in v1.5: §11; in v1.4: §10.
 
 **This is the single catalogue** for every planner notice, chip and code-rendered sentence, keyed by template ID (C-10). The renderer (WP-08) and the UI (WP-17) take their English text from here, and design copy is taken from here rather than written separately. `RenderedPlan.rendered` stores exactly these strings with their slots filled.
 
@@ -47,7 +47,7 @@ Every notice code in `Common.v1.json#/$defs/notice_code` (26 codes since v1.5: P
 | `ntc_health_detail_reminder.v2` | HEALTH_DETAIL_REMINDER | Lexicon `health_detail` match | Matched terms removed before the model; generation continues · INFO | Please don't share medical details here. Our planner only needs the type of treatment. Our filters remove details they recognise, but they can miss some. | [BN pending] |
 | `ntc_guarantee_request.v1` | GUARANTEE_REQUEST | Lexicon `guarantee_request` or `show_notice` (E26) | No guarantee; plan unchanged · INFO | We can't promise prices. The costs in this plan are estimates from our partners and hospitals. You get firm prices in a written quote before you pay anything. | [BN pending] |
 | `ntc_tourism_not_available.v1` | TOURISM_NOT_AVAILABLE | Tourism asked for (D9) | No tourism item · INFO | We don't arrange sightseeing at the moment. We focus on your treatment journey. | [BN pending] |
-| `ntc_out_of_scope.v1` | OUT_OF_SCOPE | `show_notice(OUT_OF_SCOPE)` | No change · INFO | I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, our team can help. | [BN pending] |
+| `ntc_out_of_scope.v2` | OUT_OF_SCOPE | `show_notice(OUT_OF_SCOPE)` | No change · INFO | I can help plan this journey: hospitals, visas, flights, stays and transport. For anything else, you can ask our team when you request this journey. | [BN pending] |
 | `ntc_other_person_data.v1` | OTHER_PERSON_DATA_REQUEST | Lexicon `other_person_data` or `show_notice` | Nothing about other people is retrieved or said · INFO | We can't share anything about other people's plans or trips. I'm happy to help with yours. | [BN pending] |
 | `ntc_missing_no_verified_hospital.v1` | MISSING_DATA_NO_VERIFIED_HOSPITAL | No verified hospital for the procedure in the hub (E12) | LOGISTICS_ONLY; HOSPITAL `UNSELECTED` + `NEEDS_COORDINATOR` · WARN | We don't have a verified hospital for this treatment in this city yet. We've planned the travel, stay and visa. Our team will help you find a hospital. | [BN pending] |
 | `ntc_missing_no_protocol.v1` | MISSING_DATA_NO_PROTOCOL | Hospital has no written protocol (E10) | Planning buffers (README §6.2) · INFO | This hospital hasn't sent us its written stay times yet. We used a planning buffer for your stay. This is not medical advice. Your hospital will set the real dates. | [BN pending] |
@@ -336,3 +336,7 @@ Visa wording follows the visa rule record and stays [VERIFY] with it (README Q5)
 | `why_earliest_available.v2`, `why_lowest_range_hospital.v2` "of the options we suggested" | Y-3 (T-032b; C-33) |
 | `ui_emergency_call_india.v1` "In India: call [EMERGENCY NUMBER]" | Q26, T33-M1 (C-34) |
 | Every new string: grade ≤ 8 on T-033's heuristic (highest 6.3), no hype words | Handbook §3 rule 6 |
+
+## 12. What changed in v1.5.3 (T-042 fix pass)
+
+- `ntc_out_of_scope.v2` replaces `ntc_out_of_scope.v1` (Q27, decided in C-47; review X-7). The chat reply ended "For anything else, our team can help.": a TURN reply no version carries, so the enquiry route (API P17) can't record a contact for it, and the offer had no record behind it (T05-m7, PC-5's rule). It now follows Q17's pattern (C-42): "…For anything else, you can ask our team when you request this journey." A journey request has an account and a record behind it. As a one-off exception to C-10, mj-tech-lead changed this row together with the app's catalogue strings and PlanEvent's pin (API v1.2.2); QA T-046 re-checks it.

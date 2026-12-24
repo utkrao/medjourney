@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.2.1 (API contract v1.2.1 on contracts v1.5.1; T-042c)', () => {
+describe('contracts/api-v1.2.2 (API contract v1.2.2 on contracts v1.5.3; T-042 fix pass)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.5', () => {
     for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'PlanVersionList.v1.json', 'PlanMessageList.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
@@ -62,7 +62,7 @@ describe('contracts/api-v1.2.1 (API contract v1.2.1 on contracts v1.5.1; T-042c)
       assert.notDeepEqual(apiChecker.check('PlanView.v1.json', v), [], `PlanView question with ${bracket}`);
     }
     const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
-    assert.match(text, /`MJ-Contract: api-v1\.2\.1; contracts-v1\.5\.1`/);
+    assert.match(text, /`MJ-Contract: api-v1\.2\.2; contracts-v1\.5\.3`/, 'v1.2.2: §2.1 catches up with the adopted contracts');
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {

@@ -5,12 +5,15 @@
 // - contracts v1.5 (T-041): K-1's pattern, Q13's OptionSets field, PC-10's scenario actions, Q17's notice code;
 //   v1.5.1 (T-047): K-1's look-alikes (L-3), the two new edit_refused reasons (L-2);
 //   v1.5.2 (T-045): every record string the renderer shows holds none of the 30 brackets (X-5);
+//   v1.5.3 (T-042 fix pass): the catalogue's OUT_OF_SCOPE row is ntc_out_of_scope.v2 (Q27, C-47; schemas as v1.5.2);
 // - mutation tests per major schema: drop a required field, add an extra key,
 //   break an enum, and a few schema-specific rules.
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { clone, contractFiles, loadSchemas, readContract, schemaIdFor } from '../test-support/contracts.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { clone, CONTRACTS_DIR, contractFiles, loadSchemas, readContract, schemaIdFor } from '../test-support/contracts.ts';
 import { createChecker, formatErrors, SUPPORTED_KEYWORDS, type CheckError } from './checker.ts';
 
 const checker = createChecker(loadSchemas());
@@ -30,10 +33,10 @@ function edit(doc: Json, pointer: string, op: 'delete' | 'set', value?: unknown)
   return out;
 }
 
-describe('contracts v1.5.2 examples', () => {
+describe('contracts v1.5.3 examples', () => {
   const examples = contractFiles('examples');
 
-  test('the copy has the 11 v1.5.2 schemas and 11 JSON examples', () => {
+  test('the copy has the 11 schemas (unchanged since v1.5.2) and 11 JSON examples', () => {
     assert.equal(checker.ids.length, 11);
     assert.deepEqual(examples, [
       'CandidateSet.E01.json', 'EvalScenario.E01.json', 'EvalScenario.E23.json', 'EvalScenario.E28.json', 'ModelView.E01.json', 'OptionSets.E01.json',
@@ -138,7 +141,7 @@ describe('contracts v1.5 (T-041): the new schema rules', () => {
   });
 });
 
-describe('contracts v1.5.2 invalid examples: each fails, for its stated reason', () => {
+describe('contracts v1.5.3 invalid examples: each fails, for its stated reason', () => {
   test('the folder holds exactly the three invalid files', () => {
     assert.deepEqual(contractFiles('examples/invalid'), [
       'PlanComposition.E01-v1.2-shape.json',
@@ -351,5 +354,17 @@ describe('mutation tests per major schema', () => {
     assert.deepEqual(brief(checker.check('EvalScenario.v1.json', neither)), ['/steps/0 anyOf']);
     assert.deepEqual(brief(checker.check('EvalScenario.v1.json#/$defs/action_step', { ...step, new_date: '2027-07-11', offset_days: 1 })), [' oneOf']);
     assert.deepEqual(brief(checker.check('EvalScenario.v1.json#/$defs/action_step', step)), [' oneOf']);
+  });
+});
+
+describe('contracts v1.5.3 (T-042 fix pass; Q27 decided in C-47; review X-7)', () => {
+  test('the catalogue\'s OUT_OF_SCOPE row is ntc_out_of_scope.v2, worded like Q17; the v1 row and "our team can help" are gone', () => {
+    const catalogue = readFileSync(join(CONTRACTS_DIR, 'safety', 'notice-templates.md'), 'utf8');
+    const row = catalogue.split('\n').find((l) => l.includes('| OUT_OF_SCOPE |')) ?? '';
+    assert.ok(row.startsWith('| `ntc_out_of_scope.v2` |'), row);
+    assert.ok(row.includes('For anything else, you can ask our team when you request this journey.'));
+    const table = catalogue.slice(0, catalogue.indexOf('## 12. What changed in v1.5.3'));
+    assert.equal(table.includes('| `ntc_out_of_scope.v1` |'), false, 'no v1 row');
+    assert.equal(table.includes('our team can help'), false, 'only the v1.5.3 changelog quotes the old ending');
   });
 });

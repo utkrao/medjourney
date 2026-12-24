@@ -1,4 +1,4 @@
-// The renderer's catalogue strings are verbatim copies of contracts/v1.5.2/safety/notice-templates.md (C-10).
+// The renderer's catalogue strings are verbatim copies of contracts/v1.5.3/safety/notice-templates.md (C-10).
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

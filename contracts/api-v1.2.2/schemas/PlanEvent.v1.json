@@ -1,7 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "PlanEvent.v1.json",
- "$comment": "api-v1.2.1 (T-042c, 24 Dec 2026) on planner contracts v1.5.1 (v1.2.1: every no-bracket pattern holds the 30 characters of contracts section 5.2 rule 4). Refs resolve by $id against Sprint-1/planner/schemas (contracts v1.5.1) plus Sprint-2/api/schemas. Keywords: only those already used in Sprint-1/planner/schemas (no oneOf, no not, no else). File names stay *.v1.json until data is persisted (WP-14) or a client outside the repository exists (C-41); the contract version and the frozen copy (app/contracts/api-v1.2) identify the version. Contract: Sprint-2/api/api-contract-v1.md (v1.2 changelog at the top).",
+ "$comment": "api-v1.2.2 (T-042 fix pass, 24 Dec 2026) on planner contracts v1.5.3 (v1.2.2: OUT_OF_SCOPE pinned to ntc_out_of_scope.v2, Q27; v1.2.1: every no-bracket pattern holds the 30 characters of contracts section 5.2 rule 4). Refs resolve by $id against Sprint-1/planner/schemas (contracts v1.5.3) plus Sprint-2/api/schemas. Keywords: only those already used in Sprint-1/planner/schemas (no oneOf, no not, no else). File names stay *.v1.json until data is persisted (WP-14) or a client outside the repository exists (C-41); the contract version and the frozen copy (app/contracts/api-v1.2) identify the version. Contract: Sprint-2/api/api-contract-v1.md (v1.2 changelog at the top).",
  "title": "PlanEvent.v1 - one server-sent event of a planner run (X-M9)",
  "description": "Every SSE event of the planner API (Engine Spec section 1 'Streaming'), one JSON object per SSE data line. The SSE 'event:' field equals type and 'id:' equals seq. Payloads carry codes, IDs, engine values and strings rendered by code from the catalogue. The only model-written text is message.text with role ASSISTANT, sent after V4 and V6-V11 with placeholders resolved by code (G-11, C-18). Hidden model explanations are blanked (client projection, api-contract-v1.md section 2.9). v1.1: every notice, chip and progress text is pinned to its catalogue template per code (T05-m3, T05-M4, PC-3, PC-4).",
  "type": "object",
@@ -1036,7 +1036,7 @@
      "then": {
       "properties": {
        "template_id": {
-        "const": "ntc_out_of_scope.v1"
+        "const": "ntc_out_of_scope.v2"
        },
        "severity": {
         "const": "INFO"
