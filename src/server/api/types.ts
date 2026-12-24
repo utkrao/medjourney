@@ -96,7 +96,7 @@ export type PlanSessionView = {
   journey_id: string | null;
   active_run_id: string | null;
   undo: { available: boolean; restores_version: number | null };
-  chat: { enabled: boolean; disabled_reason: 'C8_MISSING' | 'READ_ONLY' | 'LIMIT_REACHED' | null; turns_today: number; turns_limit: number };
+  chat: { enabled: boolean; disabled_reason: 'C8_MISSING' | 'READ_ONLY' | 'LIMIT_REACHED' | 'NO_VERSION' | null; turns_today: number; turns_limit: number };
 };
 
 /** PlanView.v1: what P2, P3 (and later P8, P9, P11, P14) return. */

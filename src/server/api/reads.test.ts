@@ -85,7 +85,7 @@ describe('P2 · GET /api/v1/plans/{plan_id}', () => {
     const res = await h.create();
     const cookie = cookieOf(res);
     const during = await viewOf(await h.get('/api/v1/plans/pln_SYN_1', { cookie }));
-    assert.deepEqual([during.plan, during.plan_session.active_run_id, during.plan_session.current_version, during.plan_session.chat.disabled_reason], [null, res.headers.get('mj-run-id'), null, 'READ_ONLY']);
+    assert.deepEqual([during.plan, during.plan_session.active_run_id, during.plan_session.current_version, during.plan_session.chat.disabled_reason, during.plan_session.read_only], [null, res.headers.get('mj-run-id'), null, 'NO_VERSION', false], 'review J-11: no version yet is NO_VERSION, never READ_ONLY with read_only false');
     held.open();
     await readEvents(res.body);
     const after = await viewOf(await h.get('/api/v1/plans/pln_SYN_1', { cookie }));
@@ -128,6 +128,7 @@ describe('P4 · GET /api/v1/plans/{plan_id}/versions', () => {
     const res = await h.get('/api/v1/plans/pln_E01_example/versions', { cookie });
     assert.equal(res.headers.get('cache-control'), 'no-store');
     const list = (await res.json()) as VersionList;
+    assert.deepEqual(apiChecker.check('PlanVersionList.v1.json', list), [], 'API v1.2: P4 validates against PlanVersionList.v1');
     assert.deepEqual(list, {
       plan_id: 'pln_E01_example',
       current_version: 2,
@@ -136,7 +137,12 @@ describe('P4 · GET /api/v1/plans/{plan_id}/versions', () => {
         { version: 1, parent_version: null, created_at: '2027-07-01T04:30:05Z', created_by: 'AI', outcome: 'PLAN', review_state: 'PENDING_COORDINATOR', cause_action: null, changes_count: 0, options_changed: [] },
       ],
     });
-    assert.deepEqual(((await (await h.get('/api/v1/plans/pln_E01_example/versions?before=2', { cookie })).json()) as VersionList).versions.map((v) => v.version), [1]);
+    const page = (await (await h.get('/api/v1/plans/pln_E01_example/versions?before=2', { cookie })).json()) as VersionList;
+    assert.deepEqual([page.versions.map((v) => v.version), apiChecker.check('PlanVersionList.v1.json', page)], [[1], []]);
+    // The schema refuses what P4 must never send: a version 1 with a cause, or a parent with no version 1 rule.
+    const bad = structuredClone(list);
+    (bad.versions[1] as { cause_action: string | null }).cause_action = 'SET_LOCK';
+    assert.ok(apiChecker.check('PlanVersionList.v1.json', bad).length > 0);
     for (const before of ['0', 'x', '']) assert.deepEqual(await errorCode(await h.get(`/api/v1/plans/pln_E01_example/versions?before=${before}`, { cookie })), [400, 'VALIDATION_FAILED'], before);
   });
 });
