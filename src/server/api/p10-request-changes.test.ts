@@ -12,7 +12,7 @@ import { clone } from '../../core/test-support/contracts.ts';
 import { endTurn } from '../../llm/test-support/recordings.ts';
 import type { Recording } from '../../llm/replay.ts';
 import { referenceComposition } from '../planner/test-support/harness.ts';
-import { changedPaths, lockedOptions, mergePatch } from './request-changes.ts';
+import { changedPaths, lockedOptions, mergePatch, recompute } from './request-changes.ts';
 import { apiChecker, streamProblems } from './test-support/api-contracts.ts';
 import { configWith } from './test-support/config.ts';
 import { apiHarness, compE01, cookieOf, csE01, E01_IDS, gate, ORIGIN, requestE01, type HarnessOptions } from './test-support/harness.ts';
@@ -322,5 +322,20 @@ describe('review N-6 (T-045): a lock that follows its hospital to another option
     const a = v4.plan.options[0];
     const pinned = a?.items.find((i) => i.item_key === 'flight_out');
     assert.deepEqual([a?.hospital_id, pinned?.item_id, pinned?.dates.start, pinned?.locked, pinned?.edited_by], ['hosp_ccu_T02', 'it_A_flight_out', '2027-07-14', true, 'USER']);
+  });
+});
+
+describe('review N-7 (T-045): in a recompute, `locked` follows the pin result', () => {
+  test('a lock the generator could not keep (its provider no longer retrievable) is shown unlocked and flagged for a coordinator, not locked on an item it replaced', async () => {
+    const { h, lock } = await planned();
+    await lock('it_A_stay_recovery', 1);
+    const v2 = await version(h, 2);
+    const gone = lockedOptions(v2.plan).map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, provider_ref: 'stay_ccu_T99' })) }));
+    const r = recompute({ current: v2, ws: v2.working_set as NonNullable<typeof v2.working_set>, request: merged({ travellers: { attendants: 2 } }), locked: gone, config: configWith().pipeline, clock: '2027-07-01T05:00:00Z' });
+    assert.equal(r.kind, 'VERSION');
+    const item = r.kind === 'VERSION' ? r.plan.options[0]?.items.find((i) => i.item_id === 'it_A_stay_recovery') : undefined;
+    assert.deepEqual([item?.locked, item?.flags.includes('NEEDS_COORDINATOR')], [false, true]);
+    const kept = recompute({ current: v2, ws: v2.working_set as NonNullable<typeof v2.working_set>, request: merged({ travellers: { attendants: 2 } }), locked: lockedOptions(v2.plan), config: configWith().pipeline, clock: '2027-07-01T05:00:00Z' });
+    assert.equal(kept.kind === 'VERSION' ? kept.plan.options[0]?.items.find((i) => i.item_id === 'it_A_stay_recovery')?.locked : null, true, 'a kept lock stays locked');
   });
 });

@@ -160,6 +160,9 @@ export function recompute(p: { current: VersionRecord; ws: WorkingSet; request: 
   if (checkLabels(costed, costed.map((o) => o.option_id)).length > 0 || superlativeTie(costed)) return { kind: 'RECOMPOSE', why: 'V16' };
   const { plan } = renderUserVersion({ plan: p.current.plan, os, comp, cs: ws.candidateSet, request, config, clock: p.clock, costs, runs, editedItemIds: new Set() });
   carryUserMarks(p.current.plan, plan, new Map());
+  // Review N-7: `locked` follows the pin result (fixed_by LOCKED_BY_USER), not the parent: a lock the generator could not
+  // keep is shown unlocked (its item flagged NEEDS_COORDINATOR), never locked on an item it replaced.
+  for (const o of plan.options) for (const it of o.items) it.locked = os.option_sets.find((x) => x.option_set_id === o.option_id)?.items.find((x) => x.item_id === it.item_id)?.fixed_by === 'LOCKED_BY_USER';
   Object.assign(plan, { ai_trace_id: null, validation: { passed: true, attempts: 0, checks_run: [], failures: [] } });
   // Review X-6 (contracts v1.5.2 §7.4): the generator's form of every item, removed ones included, for ADD_ITEM.
   return { kind: 'VERSION', plan, ws: { candidateSet: ws.candidateSet, optionSets: os, composition: comp, costs, generated: structuredClone(generated.optionSets) } };
