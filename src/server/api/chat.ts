@@ -260,6 +260,8 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   const rounds: { calls: ToolCall[]; results: { tool_use_id: string; content: unknown }[] }[] = [];
   let retry: string | null = null;
   let changeReason: NoChangeReason = 'ANSWERED';
+  /** Review X-2: regenerate calls made in this turn, held to planner.chat.max_slots_per_change across every call (§2.7). */
+  let regenerates = 0;
   let transportError: string | null = null;
   let textDropped = false;
   const started = hc.deps.now();
@@ -300,12 +302,19 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
               results.push({ tool_use_id: c.id, content: { changed: false, reason: chosen.reason, changed_item_ids: [], placeholders: [] } });
               continue;
             }
+            if (regenerates >= hc.config.chat_max_slots_per_change) {
+              // Review X-2: past the turn's slot cap, the model is told so; nothing is regenerated or stored.
+              run.emit('tool_status', { tool: 'request_plan_change', state: 'FINISHED', option_id: step.option_id, slot: step.slot });
+              results.push({ tool_use_id: c.id, content: { changed: false, reason: 'SLOT_LIMIT', changed_item_ids: [], placeholders: [] } });
+              continue;
+            }
             const rate = await hc.deps.rates.take(`regen:${t.session.id}`, hc.config.regenerate_per_plan_per_hour, 3_600_000, hc.deps.now());
             if (!rate.allowed) {
               run.emit('tool_status', { tool: 'request_plan_change', state: 'FINISHED', option_id: step.option_id, slot: step.slot });
               results.push({ tool_use_id: c.id, content: { changed: false, reason: 'LIMIT_REACHED', changed_item_ids: [], placeholders: [] } });
               continue;
             }
+            regenerates++;
             const out = await regenerateSlot(hc, run, { session: t.session, current: base, target: chosen.target, via: 'CHAT', requestId: t.requestId, presentation: 'CHAT_REPLY' });
             if (out.kind !== 'CHANGED') {
               run.emit('tool_status', { tool: 'request_plan_change', state: out.kind === 'NO_ALTERNATIVE' ? 'FINISHED' : 'FAILED', option_id: step.option_id, slot: step.slot });

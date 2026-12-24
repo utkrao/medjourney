@@ -279,3 +279,19 @@ describe('review X-1 (T-045, Major): a show_notice after a stored chat change is
     });
   }
 });
+
+describe('review X-2 (T-045): planner.chat.max_slots_per_change holds across every call in one turn', () => {
+  test('three request_plan_change calls in one round with the cap at 1: one regenerate, one version; the other two get {changed: false, reason: SLOT_LIMIT}', async () => {
+    const change = (option: string, slot: string, n: number) => ({ type: 'tool_use', id: `toolu_SYN_000${n}`, name: 'request_plan_change', input: { change_type: 'CHEAPER', option_set_id: option, slot, constraints: ['LOWER_COST'] } });
+    const three: Recording = { route: 'chat', response: { ...toolCall('request_plan_change', {}), content: [change('opt_A', 'STAY_RECOVERY', 1), change('opt_A', 'STAY_PRE', 2), change('opt_B', 'STAY_RECOVERY', 3)] } };
+    const pick = (option: string, slot: string, code: string) => regen({ option_set_id: option, slot, candidate_id: 'stay_ccu_T03', reason_codes: [code], explanation: 'A lower cost stay.' });
+    const { h, cookie } = await planned([three, pick('opt_A', 'STAY_RECOVERY', 'LOWEST_RANGE'), pick('opt_A', 'STAY_PRE', 'LOWEST_RANGE'), pick('opt_B', 'STAY_RECOVERY', 'KITCHEN'), { route: 'chat', response: endTurn('I changed one stay.') }], { config: configWith({ chat_max_slots_per_change: 1 }) });
+    const list = await events(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 1, text: 'Cheaper stays everywhere please.' }, { cookie }));
+    assert.deepEqual([done(list).result, done(list).version], ['VERSION_CREATED', 2]);
+    assert.equal(list.filter((e) => e.type === 'plan_changed').length, 1, 'one change block');
+    assert.equal((await h.store.getItinerary(PLAN))?.current_version_n, 2, 'one version in the turn');
+    assert.equal(h.transport.calls.filter((c) => c.route === 'regenerate').length, 1, 'one regenerate call');
+    const results = (h.transport.calls.filter((c) => c.route === 'chat')[1]?.input as { tool_rounds: { results: { content: { changed: boolean; reason: string } }[] }[] }).tool_rounds[0]?.results.map((r) => [r.content.changed, r.content.reason]);
+    assert.deepEqual(results, [[true, 'CHANGED'], [false, 'SLOT_LIMIT'], [false, 'SLOT_LIMIT']]);
+  });
+});
