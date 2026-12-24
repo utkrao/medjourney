@@ -86,3 +86,12 @@ A lock version copies its parent and changes only `locked` (the consult and the 
 ## Nits (T-042c)
 
 - K-4: an unknown body member is reported at its parent's path, never by name. K-7: `createPlannerApi` keeps a deep-frozen copy of its configuration. K-9: P13 and P16 take no body without a `Content-Type`. K-10: the seed's reference IDs clash with the fixtures on `visa_bd_v1`, `visa_ke_v1` and `visa_lk_v1` (`referenceClashes` in `scripts/seed/seed.ts`), so WP-14 loads one set per database.
+
+## Fix pass of the T-045 cross-review (API v1.2.2; contracts v1.5.3)
+
+- X-1: a model `show_notice` after a stored chat change is shown (EMERGENCY as an ALERT) with its NOTICE row; the turn ends VERSION_CREATED. X-2: `chat_max_slots_per_change` holds across a whole turn (`SLOT_LIMIT`). X-3: the resolved reply is checked with the 30 bracket characters (`hasK1Bracket`). N-1: P5 checks the run lock before the turn count.
+- X-4: a NEED_UNMET regenerate keeps labels and reason codes. N-2: re-ranked stays get their `{{distance:…}}` token.
+- X-5: `screenRecordText` (`src/core/generator/record-text.ts`) refuses a record whose shown text holds a bracket at the planner's retrieval step (left out, or the coordinator hand-off for a hub or travel agent; a `RECORD_TEXT` alert; the trace names it); the seed converter refuses such a row.
+- X-6: a P10 recompute keeps its generator run in `WorkingSet.generated`; ADD_ITEM restores from the latest generator run. N-3: IN_THE_PAST runs before the rules, on the hub's date (`hubDate`). N-6, N-7: lock marks in a recompose and a recompute follow the pins.
+- N-4: P13 drops the plan's run buffers (`RunRegistry.forgetPlan`). N-5: the eval harness carries the relabelled composition between user edits.
+- X-7: OUT_OF_SCOPE is `ntc_out_of_scope.v2` ("…you can ask our team when you request this journey."), Q27.
