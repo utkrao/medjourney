@@ -23,11 +23,14 @@ export function checkpoint(run: RunHandle): void {
 }
 
 /**
- * Awaits a model call unless the run is cancelled first. On a cancel, throws RunCancelled at once; `onLate` gets the
+ * Starts a model call and awaits it unless the run is cancelled first. `start` makes the call: it is invoked only after
+ * the checkpoint, so a cancel that landed before the call sends nothing (review R-9: an argument would be evaluated, and
+ * the call sent, before any check here). On a cancel during the call, throws RunCancelled at once; `onLate` gets the
  * call's result (or null when it failed) after the run has ended, to write its trace. The answer is never used.
  */
-export async function untilCancelled<T>(run: RunHandle, call: Promise<T>, onLate: (late: T | null) => Promise<void>): Promise<T> {
+export async function untilCancelled<T>(run: RunHandle, start: () => Promise<T>, onLate: (late: T | null) => Promise<void>): Promise<T> {
   checkpoint(run);
+  const call = start();
   const first = await Promise.race([call.then((value) => ({ value }), (error: unknown) => ({ error })), run.cancelled.then(() => 'cancel' as const)]);
   if (first === 'cancel') {
     const e = new RunCancelled();

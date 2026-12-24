@@ -106,3 +106,4 @@ A lock version copies its parent and changes only `locked` (the consult and the 
 - R-6: an EMERGENCY text with a reused key is answered, not refused. It is filed under `emergencyKey(key, hash)`, and a retry replays it.
 - R-7: a P10 recompose keeps removed services out (`removedServices`, the generator's `removed` input, `src/core/generator/removed.ts`). The working set keeps their generator form, so ADD_ITEM can put them back.
 - R-8: the eval harness runs REMOVE_NIGHT as MOVE_ITEM_DATE end −1 (E95 runs offline), and its skip reasons say what is missing now that WP-16 exists.
+- R-9 (QA re-check at 619a868): `untilCancelled` takes the call as a function and starts it only after its checkpoint, so a cancel that lands before a model call (during the kill-switch read, a store read or between tool rounds) sends no call.

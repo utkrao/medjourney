@@ -77,7 +77,8 @@ describe('P13 success: everything of the plan goes at once', () => {
 });
 
 describe('P13 with a run in flight', () => {
-  test('an active run ends at once with error PLAN_NOT_FOUND (not retryable); its late trace is stored erased, nothing else is written, no alert', async () => {
+  // QA re-check at 619a868: a timeout, so a P13 that leaves the run going fails here instead of hanging the suite.
+  test('an active run ends at once with error PLAN_NOT_FOUND (not retryable); its late trace is stored erased, nothing else is written, no alert', { timeout: 10_000 }, async () => {
     const held = gate();
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], llm: (inner) => ({ ...inner, compose: async (r) => { await held.wait; return inner.compose(r); } }) });
     const res = await h.create();

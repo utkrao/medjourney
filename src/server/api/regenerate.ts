@@ -248,8 +248,8 @@ async function callRegenerate(hc: HandlerContext, run: RunHandle, cx: SlotProgre
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let r: LlmResult;
     try {
-      // Review R-1: a cancel ends the run at once; the call's answer is discarded and traced when it returns (no abort, J-1(b)).
-      r = await untilCancelled(run, hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }), async (late) => {
+      // Review R-1, R-9: no call after a cancel; a cancel during it ends the run at once, the answer discarded and traced when it returns (no abort, J-1(b)).
+      r = await untilCancelled(run, () => hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }), async (late) => {
         if (late !== null) calls.push(late);
       });
     } catch (e) {

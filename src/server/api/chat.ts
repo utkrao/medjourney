@@ -316,8 +316,8 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     for (let attempt = 1; calls.length < MAX_MODEL_CALLS; ) {
       let r: LlmResult;
       try {
-        // Review R-1: a cancel ends the turn at once; the call's answer is discarded and traced when it returns (J-1(b)).
-        r = await untilCancelled(run, hc.deps.pipeline.llm.chat({ view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted, tool_rounds: rounds, language: t.session.language, attempt, retry_message: retry }), async (late) => {
+        // Review R-1, R-9: no call after a cancel; a cancel during it ends the turn at once, the answer discarded and traced when it returns (J-1(b)).
+        r = await untilCancelled(run, () => hc.deps.pipeline.llm.chat({ view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted, tool_rounds: rounds, language: t.session.language, attempt, retry_message: retry }), async (late) => {
           if (late !== null) calls.push(late);
         });
       } catch (e) {
