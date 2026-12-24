@@ -16,7 +16,8 @@
 //   claims and free-text notes are dropped, because the templates hold real names.
 //   Free-text sources of those rows become doc_SYN_<id>. Reference rows (hubs,
 //   countries, visa rules, package fees) keep their values and provenance unchanged,
-//   with their VERIFY status (as contracts CandidateSet.E01 does).
+//   with their VERIFY status (as contracts CandidateSet.E01 does). Hubs and package fees,
+//   MedJourney's own records, cite their decision of record (D2, P-01) as source (B-11).
 // - Template rows are never activated: protocols, packages and rate cards are seeded as
 //   VERIFY. Activation is a data-admin step with a source (WP-19).
 // - Format-example rows (id EXAMPLE_DELETE_ME) are skipped and listed; any other cell
@@ -147,6 +148,17 @@ export function isSourceReference(text: string): boolean {
   return parts.length > 0 && parts.every((p) => p !== '' && SOURCE_FORMS.some((re) => re.test(p)));
 }
 
+/**
+ * Review B-11 (T-030): hubs and package fees are MedJourney's own records, decided by the founder, not third-party
+ * facts, and their templates have no source or date columns. Their provenance is the decision of record in
+ * ops/DECISIONS.md, cited with its date (as contracts CandidateSet.E01 records them): D2 (launch hubs Kolkata and
+ * Mumbai) and P-01 (package fees and price-test arms), both 2026-12-23. A PLANNED hub cites only its template.
+ */
+export const OWN_RECORD_PROVENANCE = Object.freeze({
+  hubs: Object.freeze({ decision: 'ops/DECISIONS.md D2', verified_at: '2026-12-23' }),
+  package_prices: Object.freeze({ decision: 'ops/DECISIONS.md P-01', verified_at: '2026-12-23' }),
+});
+
 export const TABLE_SPECS: readonly TableSpec[] = [
   {
     template: 'hubs.csv',
@@ -167,7 +179,13 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     },
     build: (c, ctx) => {
       ctx.hubs.add(c['code'] as string);
-      return { code: c['code'], city: c['city'], state: c['state'], airports: c['airports'], languages: c['languages'], status: c['status'] };
+      const active = c['status'] === 'ACTIVE';
+      const template = `${TEMPLATES_DIR}/hubs.csv`;
+      return {
+        code: c['code'], city: c['city'], state: c['state'], airports: c['airports'], languages: c['languages'], status: c['status'],
+        source_ref: active ? `${OWN_RECORD_PROVENANCE.hubs.decision}; ${template}` : template,
+        verified_at: active ? OWN_RECORD_PROVENANCE.hubs.verified_at : null,
+      };
     },
   },
   {
@@ -289,7 +307,8 @@ export const TABLE_SPECS: readonly TableSpec[] = [
         effective_from: c['effective_from'],
         effective_to: null,
         active: c['active'],
-        source_ref: `${TEMPLATES_DIR}/package_prices.csv${note === null ? '' : ` (${note})`}`,
+        source_ref: `${OWN_RECORD_PROVENANCE.package_prices.decision}; ${TEMPLATES_DIR}/package_prices.csv${note === null ? '' : ` (${note})`}`,
+        verified_at: OWN_RECORD_PROVENANCE.package_prices.verified_at,
       };
     },
   },

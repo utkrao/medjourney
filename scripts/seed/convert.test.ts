@@ -64,9 +64,20 @@ describe('money: major units to integer minor units, never rounded (ADR-007)', (
   test('package fees: 400 USD is 40000 minor units; the [E] note stays in source_ref', () => {
     const out = run({ 'package_prices.csv': `${PRICES_HEADER}\nESSENTIAL,A,400,USD,2027-06-07,true,[E] arm A\nFREE,-,0,USD,2027-06-07,true,\n` })['package_prices.csv'];
     assert.deepEqual(out?.errors, []);
-    assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['fee_minor'], r['source_ref']]), [
-      ['pkgfee_ESSENTIAL_A', 40000, 'Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)'],
-      ['pkgfee_FREE', 0, 'Sprint-0/planner-data-templates/package_prices.csv'],
+    // B-11: the decision of record (P-01) leads the source, and its date is verified_at.
+    assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['fee_minor'], r['source_ref'], r['verified_at']]), [
+      ['pkgfee_ESSENTIAL_A', 40000, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)', '2026-12-23'],
+      ['pkgfee_FREE', 0, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv', '2026-12-23'],
+    ]);
+  });
+
+  test('review B-11 (T-030): an ACTIVE hub cites decision D2 and its date; a PLANNED hub only its template', () => {
+    const out = run({ 'hubs.csv': `${HUBS}DEL,Delhi,Delhi,DEL,hi|en,PLANNED,\n` })['hubs.csv'];
+    assert.deepEqual(out?.errors, []);
+    assert.deepEqual(out?.file.rows.map((r) => [r['code'], r['source_ref'], r['verified_at']]), [
+      ['CCU', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['BOM', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['DEL', 'Sprint-0/planner-data-templates/hubs.csv', null],
     ]);
   });
 });

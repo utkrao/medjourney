@@ -53,6 +53,14 @@ describe('fixtures/seed', () => {
     assert.deepEqual(findings, []);
   });
 
+  test('review B-11 (T-030): every ACTIVE hub and every active package fee carries source_ref and verified_at (CandidateSet.v1 needs both)', () => {
+    const missing: string[] = [];
+    for (const row of load('hubs.json').rows) if (row['status'] === 'ACTIVE' && (row['source_ref'] == null || row['verified_at'] == null)) missing.push(`hub ${String(row['code'])}`);
+    for (const row of load('package_prices.json').rows) if (row['active'] === true && (row['source_ref'] == null || row['verified_at'] == null)) missing.push(`fee ${String(row['id'])}`);
+    assert.deepEqual(missing, []);
+    assert.ok(load('hubs.json').rows.some((r) => r['status'] === 'ACTIVE'), 'the seed has active hubs to check');
+  });
+
   test('hospitals are placeholders only: hosp_<hub>_Tnn and "Test Hospital Tnn (synthetic)", no contacts', () => {
     const rows = byTable.get('hospitals')?.rows ?? [];
     assert.ok(rows.length > 0);

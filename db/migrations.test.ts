@@ -269,6 +269,29 @@ describe('§8 indexes and checks', () => {
   });
 });
 
+describe('review B-11 (T-030): no source, no row on every planner-data table the planner reads', () => {
+  test('hubs, treatments, hospital_procedures and package_prices need a source and a verified date when the planner can use the row', () => {
+    const want: [string, string, RegExp][] = [
+      ['hubs', 'hubs_active_needs_source', /status <> 'active' or \(source_ref is not null and verified_at is not null\)/],
+      ['treatments', 'treatments_supported_needs_source', /not planner_supported or \(source_ref is not null and verified_at is not null\)/],
+      ['hospital_procedures', 'hospital_procedures_needs_source', /^check \(source_ref is not null and verified_at is not null\)$/],
+      ['package_prices', 'package_prices_active_needs_source', /not active or \(source_ref is not null and verified_at is not null\)/],
+    ];
+    for (const [t, name, body] of want) assert.match(table(t).constraints.find((c) => c.name === name)?.body ?? '', body, `${t}.${name}`);
+    for (const [t, c] of [['hubs', 'source_ref'], ['hubs', 'verified_at'], ['package_prices', 'verified_at']] as const) assert.notEqual(column(t, c), undefined, `${t}.${c}`);
+  });
+
+  test('planner_config (configuration, not verified data) names the source of every value; package fees are never active by default', () => {
+    assert.match(table('planner_config').constraints.find((c) => c.name === 'planner_config_needs_source')?.body ?? '', /source_ref is not null/);
+    assert.match(read(ups.find((f) => f.startsWith('0004')) as string), /\n {2}active boolean not null default false,\n/);
+  });
+
+  test('db/README section 4 states the rule per table', () => {
+    const readme = readFileSync(join(repoRoot, 'db', 'README.md'), 'utf8');
+    for (const t of ['hubs', 'treatments', 'hospital_procedures', 'package_prices', 'planner_config']) assert.match(readme, new RegExp(`\\b${t}\\b[^\\n]*(needs_source|source)`), t);
+  });
+});
+
 describe('review B-8 (T-030): chat message expiry is derived from the session', () => {
   test('plan_messages has no per-row expiry column; plan_sessions holds expires_at and last_activity_at; the table comment and db/README §7 say so', () => {
     assert.equal(column('plan_messages', 'expires_at'), undefined, 'a per-row expiry would need an UPDATE of an append-only table at claim (P14)');

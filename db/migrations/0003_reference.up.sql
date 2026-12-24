@@ -16,8 +16,13 @@ create table hubs (
   airports text[] not null default '{}',
   languages text[] not null default '{}',
   status text not null,
+  -- B-11 (T-030): CandidateSet.v1 hub requires source_ref and verified_at, so they are stored, not guessed.
+  -- An ACTIVE hub is MedJourney's own decision of record (D2), cited as its source. [VERIFY in WP-14]
+  source_ref text,
+  verified_at date,
   constraint hubs_code_format check (code ~ '^[A-Z]{3}$'),
-  constraint hubs_status check (status in ('ACTIVE', 'PLANNED'))
+  constraint hubs_status check (status in ('ACTIVE', 'PLANNED')),
+  constraint hubs_active_needs_source check (status <> 'ACTIVE' or (source_ref is not null and verified_at is not null))
 );
 comment on table hubs is 'P. Launch and planned hubs (Data Model v1 section 3): CCU, BOM; later DEL, MAA. Languages are BCP-47 codes.';
 
@@ -110,6 +115,8 @@ create table treatments (
   is_surgical boolean not null,
   source_ref text,
   verified_at date,
-  constraint treatments_code_format check (code ~ '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$')
+  constraint treatments_code_format check (code ~ '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$'),
+  -- B-11: a treatment the planner plans (planner_supported) is verified data: no source, no row. [VERIFY in WP-14]
+  constraint treatments_supported_needs_source check (not planner_supported or (source_ref is not null and verified_at is not null))
 );
 comment on table treatments is 'P. Treatment catalogue (Data Model v1 section 3). planner_supported is true for orthopaedics at launch. DM-4: is_surgical drives rule D13.';

@@ -40,7 +40,13 @@ Plain SQL, one `up` and one `down` per step, in Data Model v1 §8 order (enums �
 
 - **IDs:** text with a type prefix (Data Model §1). Plan-local IDs (`opt_A`, `it_A_flight_out`) repeat in every version, so options and items are keyed by `(version_id, id)`.
 - **Money:** `bigint` minor units with a `currency` (ADR-007); no float type anywhere (tested). FX rates are `numeric(18,8)`. Invoice lines take the invoice's currency; option totals carry theirs inside `totals`.
-- **No source, no row:** `*_active_needs_source` / `*_verified_needs_source` checks on every planner-data table. Template rows are seeded as VERIFY, never ACTIVE.
+- **No source, no row** (templates README rule 1; T-030 B-11): every row the planner can use needs a source and a verified date, by a named check [VERIFY in WP-14]:
+  - status ACTIVE or VERIFIED: `countries`, `visa_rules`, `visa_fees`, `partner_orgs`, `hospitals`, `procedure_protocols`, `rate_cards`, `hospital_packages` (`*_active_needs_source`, `*_verified_needs_source`), and `hubs` (`hubs_active_needs_source`; an ACTIVE hub cites MedJourney's decision of record, D2, as its source);
+  - `package_prices` when `active` (`package_prices_active_needs_source`; never active by default; the founder's pricing decision, P-01, is the source);
+  - `treatments` when `planner_supported` (`treatments_supported_needs_source`);
+  - `hospital_procedures` always (`hospital_procedures_needs_source`: no status column, and the planner retrieves hospitals by it);
+  - `planner_config` is configuration, not verified third-party data: `planner_config_needs_source` requires `source_ref` only (the decision or document that set the value, e.g. F-19, F-15), no verified date.
+  Template rows are seeded as VERIFY, never ACTIVE. The seed's hubs and package fees cite their decision of record (D2, P-01) and its date (`OWN_RECORD_PROVENANCE` in `scripts/seed/convert.ts`).
 - **C-12:** `itinerary_items.cost.margin_minor` and `invoice_lines.margin_minor` must be null (named checks `*_margin_null_c12`). A later migration drops them when the founder sets a margin policy.
 - **Encryption:** the Data Model's "(enc)" columns are `bytea` ciphertext (application-level, keys in a vault, WP-20).
 - **Append-only** (Data Model §1 + DM-15): `hospital_messages`, `audit_events`, `consent_records`, `itinerary_versions`, `ai_traces`, `plan_messages`. Each has a BEFORE UPDATE OR DELETE row trigger and a BEFORE TRUNCATE trigger. UPDATE and TRUNCATE always fail. DELETE works only in a transaction that ran `SET LOCAL mj.retention_delete = 'on'` (retention purge, P13 erasure). This prevents accidents; it is not a privilege boundary: the app role gets no UPDATE/DELETE grant on these tables (WP-14/WP-20). The single exception is the **DM-17 erasure** of `ai_traces`: set `erased_at` once and null `output`, `inputs_hash`, `refusal`, `plan_session_id`, `run_id`, nothing else.
