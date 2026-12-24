@@ -164,6 +164,9 @@ export type RegenerateRequest = {
   /** The regenerate route's data block (option, slot, new top 3, locked items). */
   context: unknown;
   language: 'en' | 'bn';
+  /** WP-16 part 2 (T-042b): 1–3; a retry carries block R (API §4 P7: at most 2 retries). Default 1. */
+  attempt?: number;
+  retry_message?: string | null;
 };
 
 /**

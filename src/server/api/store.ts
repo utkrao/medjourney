@@ -241,4 +241,6 @@ export type PlanStore = {
   finishRunWithTrace(runId: string, end: { state: Exclude<RunState, 'RUNNING'>; ended_at: IsoDateTime; last_seq: number; result: string; terminal: Record<string, unknown> | null }, trace: AiTraceRecord | null): Promise<void>;
   /** P8: version n = current + 1 and its JSON key, in one transaction; nothing is written if the key exists or `version.parent_n` is no longer current. */
   commitVersion(p: { version: VersionRecord; idempotency: IdempotencyRecord }): Promise<CommitVersionResult>;
+  /** P7 (and a P5 change): version n = current + 1 and the run's trace (if a model was called), in one transaction; nothing is written if `version.parent_n` is no longer current. */
+  appendRunVersion(p: { version: VersionRecord; trace: AiTraceRecord | null }): Promise<{ created: true } | { created: false; current_version: number | null }>;
 };

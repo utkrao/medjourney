@@ -183,7 +183,7 @@ describe('P5 tools and notices', () => {
     assert.equal(/display_name|km|minor|rate|price|Test Stay|20[0-9]{2}-/.test(text), false, text);
   });
 
-  test('a locked slot and OTHER change nothing (SLOT_LOCKED, NOT_SUPPORTED); a change that needs the regenerate route falls back until P7', async () => {
+  test('a locked slot and OTHER change nothing (SLOT_LOCKED, NOT_SUPPORTED); a change whose regenerate call fails ends in the TURN fallback', async () => {
     const { h, cookie, send } = await planned([tool('request_plan_change', { change_type: 'CHEAPER', option_set_id: 'opt_A', slot: 'TRANSFER', constraints: ['LOWER_COST'] }), reply('That part is locked, so it stays as it is.'), tool('request_plan_change', { change_type: 'OTHER', option_set_id: null, slot: null, constraints: [] }), reply('I can help with stays, transport and dates.'), tool('request_plan_change', { change_type: 'CHEAPER', option_set_id: 'opt_A', slot: 'STAY_RECOVERY', constraints: ['LOWER_COST'] })]);
     const lock = await h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${PLAN}/items/it_A_transfer/lock`, { method: 'PUT', headers: { 'content-type': 'application/json', origin: ORIGIN, 'idempotency-key': h.newKey(), cookie }, body: JSON.stringify({ base_version: 1, locked: true }) }));
     assert.equal(lock.status, 200);
@@ -191,9 +191,11 @@ describe('P5 tools and notices', () => {
     assert.equal(done(a).no_change_reason, 'SLOT_LOCKED');
     const b = await chatEvents(await send('Book me a city tour.', { base_version: 2 }));
     assert.equal(done(b).no_change_reason, 'NOT_SUPPORTED');
+    // T-042b: the change runs the regenerate route (P7); with no regenerate answer recorded, the call fails: TURN fallback.
     const c = await chatEvents(await send('Find a cheaper recovery stay.', { base_version: 2 }));
-    assert.deepEqual(kinds(c), ['message:USER', 'tool_status', 'tool_status', 'notice:COORDINATOR_FALLBACK', 'done']);
-    assert.deepEqual([(c[2]?.data as { state: string }).state, done(c).no_change_reason], ['FAILED', 'FALLBACK']);
+    assert.deepEqual(kinds(c), ['message:USER', 'tool_status', 'tool_status', 'notice:COORDINATOR_FALLBACK', 'tool_status', 'tool_status', 'done']);
+    assert.deepEqual(c.filter((e) => e.type === 'tool_status').map((e) => `${(e.data as { tool: string }).tool}:${(e.data as { state: string }).state}`), ['request_plan_change:STARTED', 'regenerate_item:STARTED', 'regenerate_item:FAILED', 'request_plan_change:FAILED']);
+    assert.deepEqual([done(c).no_change_reason, done(c).model_called], ['FALLBACK', true]);
   });
 });
 

@@ -6,6 +6,7 @@
 //   GET  /api/v1/plans/{plan_id}/versions               P4  version list (PlanVersionList)
 //   POST /api/v1/plans/{plan_id}/messages               P5  chat turn (stream, CHAT)          chat.ts (part 2)
 //   GET  /api/v1/plans/{plan_id}/messages               P6  chat history (PlanMessageList)    chat.ts (part 2)
+//   POST /api/v1/plans/{plan_id}/items/{item_id}/regenerate P7 regenerate (stream, REGENERATE) regenerate.ts
 //   PUT  /api/v1/plans/{plan_id}/items/{item_id}/lock   P8  lock or unlock (PlanView)         edits.ts (part 2)
 //   GET  /api/v1/plans/{plan_id}/runs/{run_id}/events   P15 resume a run's events (stream)
 //   POST /api/v1/plans/{plan_id}/runs/{run_id}/cancel   P16 cancel a run (202)
@@ -32,6 +33,7 @@ import type { PlanEvent } from './types.ts';
 import { planSessionView, planView, versionListItem } from './views.ts';
 import type { HandlerContext } from './context.ts';
 import { lockItem } from './edits.ts';
+import { regenerateItem } from './regenerate.ts';
 import { chatHistoryList, chatTurn } from './chat.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
@@ -81,6 +83,7 @@ type Route =
   | { id: 'P4'; plan: string }
   | { id: 'P5'; plan: string }
   | { id: 'P6'; plan: string }
+  | { id: 'P7'; plan: string; item: string }
   | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
   | { id: 'P16'; plan: string; run: string };
@@ -95,6 +98,7 @@ function match(method: string, path: string): Route | null {
   if (parts.length === 2 && a === 'versions') return method === 'GET' ? { id: 'P4', plan } : null;
   if (parts.length === 2 && a === 'messages') return method === 'POST' ? { id: 'P5', plan } : method === 'GET' ? { id: 'P6', plan } : null;
   if (parts.length === 4 && a === 'items' && b !== undefined && c === 'lock') return method === 'PUT' ? { id: 'P8', plan, item: b } : null;
+  if (parts.length === 4 && a === 'items' && b !== undefined && c === 'regenerate') return method === 'POST' ? { id: 'P7', plan, item: b } : null;
   if (parts.length === 3 && a === 'versions' && b !== undefined) return method === 'GET' ? { id: 'P3', plan, n: b } : null;
   if (parts.length === 4 && a === 'runs' && b !== undefined && c === 'events') return method === 'GET' ? { id: 'P15', plan, run: b } : null;
   if (parts.length === 4 && a === 'runs' && b !== undefined && c === 'cancel') return method === 'POST' ? { id: 'P16', plan, run: b } : null;
@@ -585,6 +589,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await chatTurn(hc, request, url, route, device, ctx);
           case 'P6':
             return await chatHistoryList(hc, route, url, device, ctx);
+          case 'P7':
+            return await regenerateItem(hc, request, url, route, device, ctx);
           case 'P8':
             return await lockItem(hc, request, url, route, device, ctx);
           case 'P15':

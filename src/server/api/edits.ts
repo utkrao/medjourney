@@ -39,19 +39,26 @@ export function replayJson(k: IdempotencyRecord, requestHash: string, ctx: Respo
   return jsonResponse(k.response_status ?? 200, k.response_ref, ctx);
 }
 
-/** The edit checks every change of P8 (and later P9, P11) shares, in the contract's order after access. */
-export async function editableCurrent(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number; device: string }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
+/** The checks every change shares after access (API §4 P7–P11): read-only, C8, base_version, the one-run lock. */
+export async function editableChecks(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
   const view = await hc.viewOf(p.session);
   const { current } = view;
+  if (p.session.user_id !== null && view.sessionView.journey_id !== null) throw new ApiError('PLAN_READ_ONLY', { reason: 'JOURNEY_REQUESTED' });
   if (current !== null && NOT_EDITABLE.includes(current.plan.outcome)) throw new ApiError('PLAN_READ_ONLY', { reason: 'NOT_EDITABLE_OUTCOME' });
   if (p.session.consent_c8_at === null) throw new ApiError('CONSENT_REQUIRED', { consent: { type: 'C8', reason: 'MISSING' } });
   if (current === null || current.n !== p.base) throw new ApiError('VERSION_CONFLICT', current === null ? {} : { current_version: current.n });
   const active = await hc.deps.store.activeRun(p.session.id);
   if (active !== null) throw new ApiError('RUN_IN_PROGRESS', { run_id: active.id });
+  return { ...view, current };
+}
+
+/** editableChecks plus the burst limit of P8, P9 and P11 (429 BURST). */
+export async function editableCurrent(hc: HandlerContext, p: { session: Awaited<ReturnType<HandlerContext['ownedSession']>>; base: number; device: string }): Promise<Awaited<ReturnType<HandlerContext['viewOf']>> & { current: VersionRecord }> {
+  const checked = await editableChecks(hc, p);
   const nowMs = hc.deps.now();
   const burst = await hc.deps.rates.take(`burst:${p.device}`, hc.config.burst_writes_per_minute, MINUTE_MS, nowMs);
   if (!burst.allowed) throw new ApiError('RATE_LIMITED', { limit: 'BURST', limit_value: hc.config.burst_writes_per_minute, retry_after_s: burst.retry_after_s });
-  return { ...view, current };
+  return checked;
 }
 
 /** P8. */

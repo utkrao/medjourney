@@ -13,14 +13,16 @@
 // - Kill switch (read before the first model call; unreadable counts as on, K-8): the TURN notice, no promise (T05-M4).
 // - Model: P3 of base_version, chatHistory() (PC-8), the version's allow-list. get_* tools are answered from the
 //   version's candidate set with IDs and booleans only; show_notice ends the reply (any text dropped, T05-m1);
-//   request_plan_change opens a form, refuses a locked slot or OTHER; a change that needs the regenerate route ends
-//   in the TURN fallback until P7 is built. At most 3 model calls per turn (tool rounds and the reply retry).
+//   request_plan_change opens a form, refuses a locked slot or OTHER, and regenerates a slot as P7 for CHEAPER,
+//   DIFFERENT_PROVIDER and ACCESSIBILITY (regenerate.ts, T-042b). At most 3 chat model calls per turn (tool rounds and
+//   the reply retry); the regenerate route's own calls are counted in its REGENERATE trace.
 // - The reply: V4 on the allow-list (BARE_BRACKET, K-1) and V6–V11; placeholders resolved by the renderer against
 //   the version's working set; the resolved text must pass PlanEvent's message rule. A failure is one retry with
 //   block R; a second one (or a refusal or a transport error) is the TURN fallback. Never an invalid event.
 
 import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
-import type { NoticeCode } from '../../core/contracts/types/common.ts';
+import type { NoticeCode, Slot } from '../../core/contracts/types/common.ts';
+import { REGENERATE_CONSTRAINTS, rerankSlot, type RegenerateChangeType, type RegenerateConstraint } from '../../core/generator/rerank.ts';
 import { buildChatView, chatHistory, type ChatTurn } from '../../core/projections/projections.ts';
 import { placeholderResolver } from '../../core/render/render.ts';
 import { screenMessage, type ScreenResult } from '../../core/safety/screen.ts';
@@ -31,6 +33,7 @@ import { LlmTransportError, type LlmResult, type ToolCall } from '../../llm/type
 import type { HandlerContext } from './context.ts';
 import { versionField } from './edits.ts';
 import { turnNoticeData } from './events.ts';
+import { regenerateSlot, regenerateTarget, type RegenerateTarget } from './regenerate.ts';
 import { ApiError, canonicalJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, unknownFields, type FieldError, type ResponseContext } from './http.ts';
 import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanMessageRecord, PlanSessionRecord, VersionRecord } from './store.ts';
@@ -199,7 +202,7 @@ async function emergencyTurn(hc: HandlerContext, t: Turn, ctx: ResponseContext):
   return hc.sseResponse(stream, ctx, t.session.id, runId);
 }
 
-type ChatOutcome = { kind: 'reply'; unresolved: string; shown: string; reason: NoChangeReason } | { kind: 'notice'; code: NoticeCode } | { kind: 'fallback'; reason: string };
+type ChatOutcome = { kind: 'reply'; unresolved: string; shown: string; reason: NoChangeReason } | { kind: 'notice'; code: NoticeCode } | { kind: 'fallback'; reason: string } | { kind: 'change_ended'; reason: NoChangeReason; code: NoticeCode };
 
 /** The body of a non-emergency turn, after the run is claimed. */
 async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: VersionRecord, turnN: number): Promise<void> {
@@ -218,11 +221,11 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     if (rows.length > 0) await hc.deps.store.appendMessages(rows);
     for (const e of events) run.emit(e.type, e.data);
     try {
-      await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: 'NO_CHANGE', terminal: done as unknown as Record<string, unknown> }, trace);
+      await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: done.result, terminal: done as unknown as Record<string, unknown> }, trace);
     } catch (e) {
       // What was shown stands (§2.8); the run row must still leave RUNNING, or the plan stays locked.
       hc.alert({ code: 'STORE_ERROR', error: e, ...where });
-      await hc.deps.store.finishRun(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: 'NO_CHANGE' }).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
+      await hc.deps.store.finishRun(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: done.result }).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
     }
     run.emit('done', done);
   };
@@ -246,8 +249,10 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   if (ws == null) throw new ChatSetupError('the version has no working set');
   const view = buildChatView(plan, hc.deps.pipeline.validator.checker);
   const history = chatHistory(plan, answeredTurns(earlier));
-  const allow = new Set(ws.optionSets.placeholders);
-  const resolve = placeholderResolver({ candidateSet: ws.candidateSet, optionSets: ws.optionSets, costs: ws.costs, config: render });
+  let allow = new Set(ws.optionSets.placeholders);
+  let resolve = placeholderResolver({ candidateSet: ws.candidateSet, optionSets: ws.optionSets, costs: ws.costs, config: render });
+  /** The version a chat change made (T-042b): the reply resolves against it, and the turn ends VERSION_CREATED. */
+  let changed: VersionRecord | null = null;
   const calls: LlmResult[] = [];
   const failures: (Failure & { attempt: number })[] = [];
   const toolNames: string[] = [];
@@ -282,13 +287,39 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
         const results: { tool_use_id: string; content: unknown }[] = [];
         for (const c of r.tool_calls) {
           toolNames.push(c.name);
-          const step = toolStep(c, plan, ws.candidateSet);
+          const step = toolStep(c, (changed ?? current).plan, ws.candidateSet);
           if (step === null) return { kind: 'fallback', reason: 'INVALID_TOOL_INPUT' };
           if (step.needsRegenerate) {
-            // The regenerate route (P7) is built in the next half; until then a change that needs it ends honestly.
+            // API §4 P5 request_plan_change → regenerate that slot as P7 (T-042b), in this run, one version per change.
+            const base = changed ?? current;
             run.emit('tool_status', { tool: 'request_plan_change', state: 'STARTED', option_id: step.option_id, slot: step.slot });
-            run.emit('tool_status', { tool: 'request_plan_change', state: 'FAILED', option_id: step.option_id, slot: step.slot });
-            return { kind: 'fallback', reason: 'REGENERATE_NOT_BUILT' };
+            const chosen = chatChangeTarget(base, step);
+            if ('reason' in chosen) {
+              run.emit('tool_status', { tool: 'request_plan_change', state: 'FINISHED', option_id: step.option_id, slot: step.slot });
+              results.push({ tool_use_id: c.id, content: { changed: false, reason: chosen.reason, changed_item_ids: [], placeholders: [] } });
+              continue;
+            }
+            const rate = await hc.deps.rates.take(`regen:${t.session.id}`, hc.config.regenerate_per_plan_per_hour, 3_600_000, hc.deps.now());
+            if (!rate.allowed) {
+              run.emit('tool_status', { tool: 'request_plan_change', state: 'FINISHED', option_id: step.option_id, slot: step.slot });
+              results.push({ tool_use_id: c.id, content: { changed: false, reason: 'LIMIT_REACHED', changed_item_ids: [], placeholders: [] } });
+              continue;
+            }
+            const out = await regenerateSlot(hc, run, { session: t.session, current: base, target: chosen.target, via: 'CHAT', requestId: t.requestId, presentation: 'CHAT_REPLY' });
+            if (out.kind !== 'CHANGED') {
+              run.emit('tool_status', { tool: 'request_plan_change', state: out.kind === 'NO_ALTERNATIVE' ? 'FINISHED' : 'FAILED', option_id: step.option_id, slot: step.slot });
+              // The regenerate's notice ended the reply (§2.8). In a chat turn the chat model was called already, so a
+              // kill switch met at the regenerate call ends as CHANGE_FAILED (KILL_SWITCH requires model_called false).
+              const code: NoticeCode = out.kind === 'NO_ALTERNATIVE' ? 'NO_ALTERNATIVE' : out.kind === 'FALLBACK' ? 'COORDINATOR_FALLBACK' : out.kind === 'KILL_SWITCH' ? 'KILL_SWITCH' : 'CHANGE_FAILED';
+              return { kind: 'change_ended', reason: out.kind === 'NO_ALTERNATIVE' ? 'NO_ALTERNATIVE' : out.kind === 'FALLBACK' ? 'FALLBACK' : 'CHANGE_FAILED', code };
+            }
+            changed = out.version;
+            const nws = out.version.working_set as NonNullable<VersionRecord['working_set']>;
+            allow = new Set(nws.optionSets.placeholders);
+            resolve = placeholderResolver({ candidateSet: nws.candidateSet, optionSets: nws.optionSets, costs: nws.costs, config: render });
+            run.emit('tool_status', { tool: 'request_plan_change', state: 'FINISHED', option_id: step.option_id, slot: step.slot });
+            results.push({ tool_use_id: c.id, content: { changed: true, reason: 'CHANGED', changed_item_ids: out.changedItemIds, placeholders: out.placeholders } });
+            continue;
           }
           run.emit('tool_status', { tool: c.name, state: 'STARTED', option_id: step.option_id, slot: step.slot });
           if (step.action !== null) run.emit('action_required', { action: step.action, option_id: step.option_id });
@@ -322,10 +353,54 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
 
   const modelCalled = calls.length > 0;
   const trace = modelCalled || transportError !== null ? chatTraceRow(hc, { run, t, calls, failures, toolNames, outcome, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started }) : null;
-  if (outcome.kind === 'notice') return noticeEnd(outcome.code, 'NOTICE_SHOWN', true, trace);
-  if (outcome.kind === 'fallback') return noticeEnd('COORDINATOR_FALLBACK', 'FALLBACK', true, trace);
-  const row: PlanMessageRecord = { id: hc.newId('pmsg'), plan_session_id: t.session.id, run_id: run.run_id, turn_n: turnN, role: 'ASSISTANT', text_redacted: null, redaction_counts: null, screen_result: null, text: outcome.unresolved, text_shown: outcome.shown, notice_code: null, notice_template_id: null, model_called: true, based_on_version_n: t.base, created_at: at() };
-  return end([row], [{ type: 'message', data: { message_id: row.id, turn_n: turnN, role: 'ASSISTANT', text_source: 'MODEL_VALIDATED', text: outcome.shown, redaction_counts: null, version: t.base } }], noChange(t.base, outcome.reason, true), trace);
+  // A change version stands once stored (§2.8): its turn ends VERSION_CREATED, with the reply if one passed, and no
+  // fallback notice if the reply failed (API §4 P5 step 8: "the What changed card stands").
+  const created = changed;
+  const doneFor = (reason: NoChangeReason): DoneData => (created === null ? noChange(t.base, reason, true) : { result: 'VERSION_CREATED', version: created.n, parent_version: created.parent_n, outcome: created.plan.outcome, option_count: created.plan.options.length, review_state: created.review_state, no_change_reason: null, model_called: true });
+  if (outcome.kind === 'change_ended') {
+    // The regenerate emitted its notice; the chat keeps it as the turn's NOTICE row, text as shown (T05-m6).
+    const n = turnNoticeData(outcome.code, render, 'CHAT_REPLY');
+    return end([noticeRow(hc, t, run.run_id, turnN, at(), n, true, created?.n ?? t.base)], [], doneFor(outcome.reason), trace);
+  }
+  if (outcome.kind === 'notice') return created === null ? noticeEnd(outcome.code, 'NOTICE_SHOWN', true, trace) : end([], [], doneFor('NOTICE_SHOWN'), trace);
+  if (outcome.kind === 'fallback') return created === null ? noticeEnd('COORDINATOR_FALLBACK', 'FALLBACK', true, trace) : end([], [], doneFor('FALLBACK'), trace);
+  const version = created?.n ?? t.base;
+  const row: PlanMessageRecord = { id: hc.newId('pmsg'), plan_session_id: t.session.id, run_id: run.run_id, turn_n: turnN, role: 'ASSISTANT', text_redacted: null, redaction_counts: null, screen_result: null, text: outcome.unresolved, text_shown: outcome.shown, notice_code: null, notice_template_id: null, model_called: true, based_on_version_n: version, created_at: at() };
+  return end([row], [{ type: 'message', data: { message_id: row.id, turn_n: turnN, role: 'ASSISTANT', text_source: 'MODEL_VALIDATED', text: outcome.shown, redaction_counts: null, version } }], doneFor(outcome.reason), trace);
+}
+
+const CHAT_SLOT_ORDER = ['STAY_RECOVERY', 'STAY_PRE', 'TRANSFER', 'INTERPRETER', 'CARE_PHYSIO'] as const;
+
+/**
+ * The slot a chat change regenerates (API §4 P5 request_plan_change). A named slot of a named option, or else the first
+ * unlocked slot (in CHAT_SLOT_ORDER, options in rank order) whose re-rank finds a candidate; this build changes one slot
+ * per request (≤ planner.chat.max_slots_per_change). Nothing to change: a tool result reason (C-44: a refusal of the
+ * re-rank is `{changed: false, reason}` here, never an error).
+ */
+export function chatChangeTarget(v: VersionRecord, step: ToolStep): { target: RegenerateTarget } | { reason: string } {
+  const ws = v.working_set;
+  const req = step.regenerate;
+  if (ws == null || req === null) return { reason: 'NOT_SUPPORTED' };
+  const options = v.plan.options.filter((o) => req.optionId === null || o.option_id === req.optionId);
+  const slots = req.slot === null ? CHAT_SLOT_ORDER : [req.slot];
+  let fallback: { target: RegenerateTarget } | null = null;
+  let firstReason: string | null = null;
+  for (const o of options) {
+    for (const slot of slots) {
+      const item = o.items.find((it) => it.slot === slot);
+      if (item === undefined) continue;
+      if (o.items.some((it) => it.slot === slot && it.locked)) {
+        firstReason ??= 'SLOT_LOCKED';
+        continue;
+      }
+      const target = regenerateTarget(v, item.item_id, req.changeType, req.constraints);
+      const probe = rerankSlot({ candidateSet: ws.candidateSet, optionSets: ws.optionSets, optionSetId: o.option_id, slot: slot as Slot, changeType: req.changeType, constraints: req.constraints, currentPick: item.provider_ref, locked: false });
+      if (probe.outcome === 'RANKED') return { target };
+      if (probe.outcome === 'REFUSED') firstReason ??= probe.reason;
+      else fallback ??= { target };
+    }
+  }
+  return fallback ?? { reason: firstReason ?? 'NOT_IN_OPTION' };
 }
 
 /** A fault before any model call (no working set, a P3 that breaks its schema): a stream error with an alert, nothing promised. */
@@ -359,7 +434,7 @@ export function answeredTurns(rows: readonly PlanMessageRecord[]): ChatTurn[] {
   return out;
 }
 
-type ToolStep = { result: unknown; option_id: string | null; slot: string | null; action: 'OPEN_DATES_FORM' | 'OPEN_TRAVELLERS_FORM' | 'OPEN_PACKAGE_FORM' | null; reason: NoChangeReason | null; needsRegenerate: boolean };
+type ToolStep = { result: unknown; option_id: string | null; slot: string | null; action: 'OPEN_DATES_FORM' | 'OPEN_TRAVELLERS_FORM' | 'OPEN_PACKAGE_FORM' | null; reason: NoChangeReason | null; needsRegenerate: boolean; regenerate: { optionId: string | null; slot: string | null; changeType: RegenerateChangeType; constraints: RegenerateConstraint[] } | null };
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -372,7 +447,7 @@ export function toolStep(call: ToolCall, plan: VersionRecord['plan'], cs: Candid
   const input = call.input;
   if (!isObj(input)) return null;
   const hub = cs.hub?.code ?? null;
-  const none = { option_id: null, slot: null, action: null, reason: null, needsRegenerate: false } as const;
+  const none = { option_id: null, slot: null, action: null, reason: null, needsRegenerate: false, regenerate: null } as const;
   if ((GET_TOOLS as readonly string[]).includes(call.name) && input['hub'] !== hub) return null;
   switch (call.name) {
     case 'get_stays': {
@@ -401,16 +476,17 @@ export function toolStep(call: ToolCall, plan: VersionRecord['plan'], cs: Candid
       const slot = typeof input['slot'] === 'string' ? input['slot'] : null;
       if (optionId !== null && !plan.options.some((o) => o.option_id === optionId)) return null;
       if (type === 'SHIFT_DATES' || type === 'CHANGE_TRAVELLERS' || type === 'CHANGE_PACKAGE') {
-        return { result: { changed: false, reason: 'FORM_OPENED', changed_item_ids: [], placeholders: [] }, option_id: optionId, slot: null, action: FORMS[type], reason: 'FORM_REQUESTED', needsRegenerate: false };
+        return { result: { changed: false, reason: 'FORM_OPENED', changed_item_ids: [], placeholders: [] }, option_id: optionId, slot: null, action: FORMS[type], reason: 'FORM_REQUESTED', needsRegenerate: false, regenerate: null };
       }
-      if (type === 'OTHER') return { result: { changed: false, reason: 'NOT_SUPPORTED', changed_item_ids: [], placeholders: [] }, option_id: optionId, slot, action: null, reason: 'NOT_SUPPORTED', needsRegenerate: false };
+      if (type === 'OTHER') return { result: { changed: false, reason: 'NOT_SUPPORTED', changed_item_ids: [], placeholders: [] }, option_id: optionId, slot, action: null, reason: 'NOT_SUPPORTED', needsRegenerate: false, regenerate: null };
       if (type !== 'CHEAPER' && type !== 'DIFFERENT_PROVIDER' && type !== 'ACCESSIBILITY') return null;
       // Locked items never change (API §4 P8): a locked slot is refused before any regenerate.
       const options = optionId === null ? plan.options : plan.options.filter((o) => o.option_id === optionId);
       if (slot !== null && options.length > 0 && options.every((o) => o.items.some((it) => it.slot === slot && it.locked))) {
-        return { result: { changed: false, reason: 'SLOT_LOCKED', changed_item_ids: [], placeholders: [] }, option_id: optionId, slot, action: null, reason: 'SLOT_LOCKED', needsRegenerate: false };
+        return { result: { changed: false, reason: 'SLOT_LOCKED', changed_item_ids: [], placeholders: [] }, option_id: optionId, slot, action: null, reason: 'SLOT_LOCKED', needsRegenerate: false, regenerate: null };
       }
-      return { result: null, option_id: optionId, slot, action: null, reason: null, needsRegenerate: true };
+      const constraints = (Array.isArray(input['constraints']) ? input['constraints'] : []).filter((x): x is RegenerateConstraint => (REGENERATE_CONSTRAINTS as readonly unknown[]).includes(x));
+      return { result: null, option_id: optionId, slot, action: null, reason: null, needsRegenerate: true, regenerate: { optionId, slot, changeType: type, constraints } };
     }
     default:
       return null;

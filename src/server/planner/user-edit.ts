@@ -229,7 +229,7 @@ export function moveItemDate(p: {
  * AI trace. Returns it with the change list (evals README §4 `changes`, = PlanDiff.v1 changes); an
  * item that was removed or added shows as provider_ref and cost changes to or from null (PC-10).
  */
-function renderUserVersion(p: {
+export function renderUserVersion(p: {
   plan: RenderedPlan;
   os: OptionSets;
   comp: PlanComposition;

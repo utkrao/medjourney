@@ -301,6 +301,25 @@ export function createMemoryStore(): PlanStore {
       if (trace !== null) traces.set(trace.id, copy(trace));
     },
 
+    async appendRunVersion({ version, trace }) {
+      const itinerary = itineraries.get(version.itinerary_id);
+      rule(itinerary !== undefined, 'itinerary_versions_itinerary_id_fkey');
+      const list = versions.get(version.itinerary_id) ?? [];
+      if (version.parent_n !== list.length || version.n !== list.length + 1) return { created: false, current_version: list.length === 0 ? null : list.length };
+      checkVersion(version);
+      rule(!list.some((v) => v.id === version.id), 'itinerary_versions_pkey');
+      if (trace !== null) {
+        checkTrace(trace);
+        rule(!traces.has(trace.id) && (trace.run_id === null || runs.has(trace.run_id)), 'ai_traces_pkey / run_id_fkey');
+        rule(version.ai_trace_id === trace.id, 'the version names its trace');
+      }
+      list.push(copy({ ...version, working_set: version.working_set ?? null }));
+      versions.set(version.itinerary_id, list);
+      (itinerary as ItineraryRecord).current_version_n = version.n;
+      if (trace !== null) traces.set(trace.id, copy(trace));
+      return { created: true };
+    },
+
     async commitVersion({ version, idempotency }) {
       const existing = live(keys.get(keyOf(idempotency.scope_hash, idempotency.route, idempotency.key)), idempotency.created_at);
       if (existing !== null) return { created: false, existing: copy(existing) };

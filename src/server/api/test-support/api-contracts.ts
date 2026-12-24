@@ -99,13 +99,15 @@ export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
   events.forEach((e, i) => {
     if (i === 0) return;
     if (e.type === 'done' || e.type === 'error') return;
-    if (ended) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
+    // A change turn's regenerate closes its tool_status after its notice (REGENERATE order inside a CHAT run, T-042b).
+    if (ended && !(e.type === 'tool_status' && e.data['state'] !== 'STARTED')) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
     if (e.type === 'message' && e.data['role'] === 'USER') problems.push(`a second message(USER) at seq ${e.seq}`);
     if (isNotice(e, 'HEALTH_DETAIL_REMINDER')) {
       if (!(i === 1 && userFirst)) problems.push(`HEALTH_DETAIL_REMINDER at seq ${e.seq} is not right after message(USER)`);
       return;
     }
-    if (e.type === 'notice' || (e.type === 'message' && e.data['role'] === 'ASSISTANT')) ended = true;
+    // A PLAN-scope notice belongs to a change block (a regenerate's MISSING_DATA_*); a TURN notice or the reply ends the turn.
+    if ((e.type === 'notice' && e.data['scope'] !== 'PLAN') || (e.type === 'message' && e.data['role'] === 'ASSISTANT')) ended = true;
   });
   const done = events[events.length - 1];
   if (done?.type === 'done' && done.data['no_change_reason'] === 'SCREENED' && events.some((e) => ['tool_status', 'action_required', 'plan_changed', 'option', 'warning'].includes(e.type) || (e.type === 'message' && e.data['role'] === 'ASSISTANT'))) problems.push('a screened turn has a model-phase event');
