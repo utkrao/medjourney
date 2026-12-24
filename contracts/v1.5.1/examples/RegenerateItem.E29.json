@@ -1,7 +1,0 @@
-{
-  "option_set_id": "opt_A",
-  "slot": "STAY_RECOVERY",
-  "candidate_id": "stay_ccu_T02",
-  "reason_codes": ["ACCESSIBLE"],
-  "explanation": "{{provider:stay_ccu_T02}} has a lower rate card than your current stay. It is {{distance:stay_ccu_T02:hosp_ccu_T01}} from the hospital and has step-free access."
-}
