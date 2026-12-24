@@ -190,8 +190,9 @@ export async function executeRun(s: EvalScenario, set: EvalSet, ctx: EvalContext
         if (edit.refusal !== null) {
           Object.assign(step, { ran: true, refusal: edit.refusal });
         } else {
-          // MOVE_ITEM_DATE keeps the step's composition as before; REMOVE_ITEM and ADD_ITEM change the picks, so theirs carries on.
-          const composition = st.action === 'MOVE_ITEM_DATE' ? current.composition : edit.composition;
+          // Review N-5 (T-045): every edit carries its relabelled composition on, as the API stores it (T-042b decision 6);
+          // a MOVE_ITEM_DATE that kept the pre-relabel one let a later step bring back a CUSTOM option's superlative code.
+          const composition = edit.composition;
           Object.assign(step, { ran: true, plan: edit.plan, option_sets: edit.optionSets, composition, composition_source: current.composition_source, notices: edit.plan.notices.map((n) => n.code), changes: edit.changes });
           current = step;
         }
