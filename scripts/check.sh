@@ -69,7 +69,7 @@ else
 fi
 step "import boundary and purity (src/core)" node scripts/check-imports.ts
 step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
-step "contract manifest (contracts/v1.3 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
+step "contract manifest (contracts/v1.4 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
 step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic flags, real hospital names)" node scripts/check-synthetic.ts
 # WP-09: the eval set copy (frozen like the contracts), then the planner evals OFFLINE on it.
 # The runner exits 1 on any hard-gate breach (schema, unsupported claims, raw numbers, rule
