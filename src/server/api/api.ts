@@ -324,9 +324,22 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
 
     const { plan, trace } = first.result;
     if (trace.fallback_reason === 'PROJECTION_ERROR') alert({ code: 'PROJECTION_ERROR', error: new ProjectionAlert(), request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
-    const notices = planNoticeData(plan, config.pipeline.render);
-    const warningCount = plan.options.length > 0 ? plan.warnings.length : 0; // §2.8: warnings only follow options
-    const doneSeq = run.nextSeq() + notices.length + plan.options.length + warningCount;
+    // Every payload is built before anything is stored, so a payload that can't be built ends the run with nothing
+    // stored, and once the version is stored its events always go out (§2.8: nothing shown is ever taken back).
+    let events: { type: 'notice' | 'option' | 'warning'; data: PlanEvent['data'] }[];
+    try {
+      events = [
+        ...planNoticeData(plan, config.pipeline.render).map((data) => ({ type: 'notice' as const, data })),
+        ...plan.options.map((_, i) => ({ type: 'option' as const, data: optionData(plan, i) })),
+        // §2.8: warnings only follow options.
+        ...(plan.options.length > 0 ? plan.warnings.map((_, i) => ({ type: 'warning' as const, data: warningData(plan, i, true) })) : []),
+      ];
+    } catch (e) {
+      alert({ code: 'PIPELINE_ERROR', error: e, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+      await failRun(run);
+      return;
+    }
+    const doneSeq = run.nextSeq() + events.length;
     try {
       await deps.store.commitCompose({
         version: { id: newId('ver'), itinerary_id: ids.itinerary, n: 1, parent_n: null, created_by: plan.created_by, diff: null, ai_trace_id: plan.ai_trace_id, review_state: plan.review_state, plan, created_at: plan.created_at },
@@ -339,10 +352,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       await failRun(run);
       return;
     }
-    // §2.8: sent only now that the version is stored; nothing shown is taken back.
-    for (const n of notices) run.emit('notice', n);
-    plan.options.forEach((_, i) => run.emit('option', optionData(plan, i)));
-    for (let i = 0; i < warningCount; i++) run.emit('warning', warningData(plan, i, true));
+    // §2.8: sent only now that the version is stored.
+    for (const e of events) run.emit(e.type, e.data);
     run.emit('done', versionCreatedData(plan, modelCalled));
   }
 
