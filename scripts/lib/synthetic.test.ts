@@ -21,6 +21,7 @@ import {
   syntheticFlagFindings,
   syntheticFormats,
   wholeWord,
+  RECORD_ID_PREFIXES,
 } from './synthetic.ts';
 
 const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
@@ -104,6 +105,14 @@ describe('what the rule ignores (normalise, then ignore)', () => {
     ]) {
       assert.deepEqual(rulesOf(ok), [], ok);
     }
+  });
+
+  test('review C-2 (contracts v1.4 §3): only a record ID of a known type is ignored before the phone scan', () => {
+    for (const id of ['hosp_ccu_T01', `doc_SYN_ratecard_${ones(4)}`, `pkg_hosp_ccu_T01_tkr_2027q3`, `rc_stay_ccu_${ones(10)}`]) assert.deepEqual(rulesOf(id), [], id);
+    // An unknown prefix is scanned like free text: a phone hiding behind ph_ fails (v1.3 let it pass).
+    assert.deepEqual(rulesOf(`ph_2547${ones(8)}`), ['phone', 'document-number'], 'a 12-digit run is also an RD-006 number');
+    assert.deepEqual(rulesOf('ph_0000000000'), [], 'an all-zero number still passes');
+    assert.ok(RECORD_ID_PREFIXES.includes('hosp') && !RECORD_ID_PREFIXES.includes('ph'));
   });
 
   test('JSON integers of 10 or more digits fail; shorter ones pass', () => {
