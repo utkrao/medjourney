@@ -9,6 +9,7 @@
 // (§2.5): the key is stored with its response in the same transaction as the version.
 
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
+import { TIME_ZONE } from '../../core/render/render.ts';
 import type { HandlerContext } from './context.ts';
 import { ApiError, canonicalJson, isoAt, jsonResponse, parseObject, readBody, sha256Text, unknownFields, type FieldError, type ResponseContext } from './http.ts';
 import type { IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
@@ -243,13 +244,14 @@ export async function editItem(hc: HandlerContext, request: Request, url: URL, r
     }
   }
   if (result.refusal !== null) throw refusalOf(result.refusal);
+  const plan = result.plan;
+  // §4 P9: no resulting date before today, the API's own check, so before the rules (review N-3). Today is the hub's
+  // date (both hubs are in India: the plan's time zone, Asia/Kolkata), not UTC's; ISO dates compare as strings.
+  const today = hubDate(clock);
+  if (edit.kind === 'MOVE_ITEM_DATE' && plan.options[optionIndex]?.items.some((it) => result.moved_item_ids.includes(it.item_id) && it.dates.start !== null && it.dates.start < today)) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'IN_THE_PAST' });
   // X-5: a rule BLOCK in USER_EDIT on any option refuses every kind (the engine checks it for REMOVE and ADD only).
   const check = costAndRules({ os: result.optionSets, cs: ws.candidateSet, request: answers, picks: picksOf(result.optionSets, result.composition), config: hc.config.pipeline, computedAt: clock, context: 'USER_EDIT' });
   if (check.runs.some((r) => r.blocked.length > 0)) throw new ApiError('EDIT_BLOCKED');
-  const plan = result.plan;
-  // §4 P9: no resulting date before today (the clock's date in the plan's time zone is the hub's; ISO dates compare as strings).
-  const today = clock.slice(0, 10);
-  if (edit.kind === 'MOVE_ITEM_DATE' && plan.options[optionIndex]?.items.some((it) => result.moved_item_ids.includes(it.item_id) && it.dates.start !== null && it.dates.start < today)) throw new ApiError('EDIT_NOT_ALLOWED', { reason: 'IN_THE_PAST' });
   carryUserMarks(current.plan, plan, new Map(result.moved_item_ids.map((id) => [id, 'USER' as const])));
   Object.assign(plan, { ai_trace_id: null, validation: { passed: true, attempts: 0, checks_run: [], failures: [] } });
   const moved = new Map<string, MovedBy>(result.moved_item_ids.map((id) => [id, id === edit.item_id ? 'DIRECT' : 'ANCHOR']));
@@ -262,6 +264,11 @@ export async function editItem(hc: HandlerContext, request: Request, url: URL, r
   const diff = planDiff({ parent: current.plan, child: plan, cause, created_at: clock, undoable: true, moved });
   const version: VersionRecord = { id: hc.newId('ver'), itinerary_id: itinerary.id, n: current.n + 1, parent_n: current.n, created_by: 'USER', diff, ai_trace_id: null, review_state: plan.review_state, plan, working_set: { candidateSet: ws.candidateSet, optionSets: result.optionSets, composition: result.composition, costs: result.costs ?? ws.costs }, created_at: clock };
   return commitAndView(hc, { session, version, sessionView, scope, keyRoute, key, requestHash, ctx });
+}
+
+/** The calendar date of an RFC 3339 instant in the plan's time zone (RenderedPlan `tz`, the hubs' Asia/Kolkata). */
+export function hubDate(instant: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant));
 }
 
 /** The engine's refusals as §2.6 errors (API §4 P9). */

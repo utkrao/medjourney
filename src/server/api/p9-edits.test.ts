@@ -152,3 +152,16 @@ describe('P9 success and the API checks', () => {
     assert.deepEqual((await errorOf(await edit(3, { kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start', offset_days: 1 }))).slice(0, 2), [409, 'ITEM_LOCKED']);
   });
 });
+
+describe('review N-3 (T-045): IN_THE_PAST is judged on the hub\'s date, before the rules', () => {
+  test('at 20:00 UTC on 1 Jul it is already 2 Jul in Kolkata: a flight moved to 1 Jul is 422 IN_THE_PAST, and no version is written', async () => {
+    const { h, edit } = await planned();
+    h.advance(Date.UTC(2027, 6, 1, 20, 0, 0) - h.now());
+    const res = await edit(1, { kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start', new_date: '2027-07-01' });
+    const body = (await res.json()) as { error: { code: string; reason: string } };
+    assert.deepEqual([res.status, body.error.code, body.error.reason], [422, 'EDIT_NOT_ALLOWED', 'IN_THE_PAST']);
+    assert.equal(await h.store.getVersion('iti_E01_example', 2), null);
+    const ok = await edit(1, { kind: 'MOVE_ITEM_DATE', item_id: 'it_A_flight_out', date_field: 'start', new_date: '2027-07-02' });
+    assert.equal(ok.status, 200, 'today in Kolkata is not in the past');
+  });
+});
