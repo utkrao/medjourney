@@ -116,3 +116,101 @@ describe('P17 errors', () => {
     assert.deepEqual([status, code], [403, 'CONSENT_REQUIRED']);
   });
 });
+
+/**
+ * Every outbound hook a server module could reach, spied for the length of `run` (review R-2, T-046): fetch and
+ * WebSocket (replaced; any use is recorded and refused), and console and process.stdout/stderr (recorded and passed
+ * on, so the test runner keeps its own output). The gate's import rule keeps network and mail modules out of src/server.
+ */
+async function outbound<T>(run: (spy: { fetch: typeof fetch }) => Promise<T>): Promise<{ result: T; fetches: unknown[][]; sockets: unknown[][]; written: string[] }> {
+  const fetches: unknown[][] = [];
+  const sockets: unknown[][] = [];
+  const written: string[] = [];
+  const realFetch = globalThis.fetch;
+  const realSocket = globalThis.WebSocket;
+  const realOut = process.stdout.write;
+  const realErr = process.stderr.write;
+  const consoleNames = ['log', 'info', 'warn', 'error', 'debug', 'trace'] as const;
+  const realConsole = consoleNames.map((name) => console[name]);
+  const spyFetch = (async (...args: unknown[]) => {
+    fetches.push(args);
+    throw new Error('outbound fetch refused in this test');
+  }) as typeof fetch;
+  globalThis.fetch = spyFetch;
+  globalThis.WebSocket = class {
+    constructor(...args: unknown[]) {
+      sockets.push(args);
+      throw new Error('outbound socket refused in this test');
+    }
+  } as unknown as typeof WebSocket;
+  const tap = (real: typeof process.stdout.write, stream: NodeJS.WriteStream) =>
+    ((chunk: unknown, ...rest: unknown[]) => {
+      written.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk as Uint8Array).toString('utf8'));
+      return (real as (...a: unknown[]) => boolean).call(stream, chunk, ...rest);
+    }) as typeof process.stdout.write;
+  process.stdout.write = tap(realOut, process.stdout);
+  process.stderr.write = tap(realErr, process.stderr);
+  for (const name of consoleNames) console[name] = (...args: unknown[]) => void written.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a) ?? String(a))).join(' '));
+  try {
+    return { result: await run({ fetch: spyFetch }), fetches, sockets, written };
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.WebSocket = realSocket;
+    process.stdout.write = realOut;
+    process.stderr.write = realErr;
+    consoleNames.forEach((name, i) => (console[name] = realConsole[i] as never));
+  }
+}
+
+describe('P17 never sends the address out (review R-2)', () => {
+  test('201, replay, key reuse, outdated consent, a bad address and a failing notifier: no fetch, no socket, no console or stdout line, no model call, alert or notice carries the address', async () => {
+    const OTHER = 'second.synthetic@example.invalid';
+    const notices: unknown[] = [];
+    const failing = { notify: async (n: unknown) => { notices.push(n); throw new Error('notifier down'); } };
+    const statuses: number[] = [];
+    const seen = await outbound(async (spy) => {
+      assert.equal(globalThis.fetch, spy.fetch, 'the fetch spy is in place');
+      const a = await stretcherPlan();
+      const key = a.h.newKey();
+      statuses.push((await a.enquire(BODY('STRETCHER_NEEDED'), { 'idempotency-key': key })).status);
+      statuses.push((await a.enquire(BODY('STRETCHER_NEEDED'), { 'idempotency-key': key })).status);
+      statuses.push((await a.enquire(BODY('STRETCHER_NEEDED', { contact_email: OTHER }), { 'idempotency-key': key })).status);
+      statuses.push((await a.enquire(BODY('STRETCHER_NEEDED', { consent: { c1_text_version: 'c1.en.v0' } }))).status);
+      statuses.push((await a.enquire(BODY('STRETCHER_NEEDED', { contact_email: `${ADDRESS} x` }))).status);
+      const b = await stretcherPlan({ enquiries: failing });
+      statuses.push((await b.enquire(BODY('STRETCHER_NEEDED', { contact_email: OTHER }))).status);
+      return { a, b };
+    });
+    const { a, b } = seen.result;
+    assert.deepEqual(statuses, [201, 201, 422, 403, 400, 201]);
+    assert.deepEqual(seen.fetches, [], 'no fetch');
+    assert.deepEqual(seen.sockets, [], 'no socket');
+    assert.deepEqual(b.h.alerts.map((x) => x.code), ['NOTIFY_ERROR'], 'the failing notifier is alerted');
+    const outward = JSON.stringify([
+      seen.written,
+      a.h.transport.calls,
+      b.h.transport.calls,
+      a.h.alerts.map((x) => ({ ...x, error: String(x.error) })),
+      b.h.alerts.map((x) => ({ ...x, error: x.error instanceof Error ? `${x.error.message} ${x.error.stack}` : String(x.error) })),
+      a.h.enquiryLog.entries,
+      notices,
+    ]);
+    for (const address of [ADDRESS, OTHER]) {
+      assert.equal(outward.includes(address), false, `${address} left the server`);
+      assert.equal(outward.includes(address.split('@')[0] as string), false, `the local part of ${address} left the server`);
+    }
+    // The record itself keeps it (that is the point of P17); only the stored row holds it.
+    assert.deepEqual((await a.h.store.listEnquiries(a.plan)).map((e) => e.contact_email), [ADDRESS]);
+    assert.deepEqual((await b.h.store.listEnquiries(b.plan)).map((e) => e.contact_email), [OTHER]);
+  });
+
+  test('the spies catch a leak: a notifier that writes the address to the console is seen', async () => {
+    const leaky = { notify: async () => void console.error(`notify ${ADDRESS}`) };
+    const seen = await outbound(async () => {
+      const { enquire } = await stretcherPlan({ enquiries: leaky });
+      return (await enquire(BODY('STRETCHER_NEEDED'))).status;
+    });
+    assert.equal(seen.result, 201);
+    assert.equal(seen.written.some((line) => line.includes(ADDRESS)), true);
+  });
+});
