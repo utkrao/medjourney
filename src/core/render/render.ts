@@ -89,8 +89,8 @@ export const canRender = (language: Language): boolean => RENDER_LANGUAGES.inclu
 // ---------------------------------------------------------------------------------
 // Notices
 
-/** `[STALE_PERIOD]` as shown: "6 months" (catalogue slots, v1.4 KD-1). */
-export const stalePeriod = (config: Pick<RenderConfig, 'stale_after_months'>): string => `${config.stale_after_months} months`;
+/** `[STALE_PERIOD]` as shown: "6 months" (catalogue slots, v1.4 KD-1); a configured 1 reads "1 month" (T-032b review Y-1). */
+export const stalePeriod = (config: Pick<RenderConfig, 'stale_after_months'>): string => `${config.stale_after_months} ${config.stale_after_months === 1 ? 'month' : 'months'}`;
 
 /** A notice's text with its slots filled (catalogue "Slots"), in its scope (v1.4, PC-5: TURN texts make no promise). */
 export function noticeText(code: NoticeCode, config: RenderConfig, scope: NoticeScope = 'PLAN'): string {
