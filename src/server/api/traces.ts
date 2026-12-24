@@ -1,8 +1,9 @@
 // The ai_traces row of a COMPOSE run (WP-16 part 1; API contract v1.1 §2.12; Data Model §5, DM-12, DM-17;
 // Engine Spec §1 step 12).
 //
-// One row per P1 run, even with no model call (a screen stop, the kill switch), and for a cancelled run once a model
-// call had started (P16). It holds IDs, versions, codes, counts and the validated composition only:
+// One row per P1 run, even with no model call (a screen stop, the kill switch); for a cancelled run once a model
+// call had started (P16); and for a run that a code fault ended after a model call (review J-2: `flags.fault` names
+// the error, `flags.error_code` is the stream's INTERNAL_ERROR, `output` is null). It holds IDs, versions, codes, counts and the validated composition only:
 // - `inputs_hash` is a hash of the canonical request, never the request;
 // - `refusal` keeps the category, never the explanation (runbook S10);
 // - `flags` carries the run's markers for the coordinator, including review H-1's label audit
@@ -35,6 +36,8 @@ export function composeTraceRow(p: {
   plan: RenderedPlan | null;
   trace: TraceInput;
   cancelled: boolean;
+  /** Review J-2: the name of the code fault that ended the run, or null. */
+  fault?: string | null;
   latency_ms: number;
   created_at: string;
 }): AiTraceRecord {
@@ -57,6 +60,8 @@ export function composeTraceRow(p: {
       kill_switch: trace.fallback_reason === 'KILL_SWITCH',
       explanation_shown: g?.explanation_shown ?? false,
       cancelled: p.cancelled,
+      fault: p.fault ?? null,
+      error_code: p.fault === undefined || p.fault === null ? null : 'INTERNAL_ERROR',
       outcome: trace.outcome,
       fallback_reason: trace.fallback_reason,
       unplaced_preferred: [...(trace.labels?.unplacedPreferred ?? [])],

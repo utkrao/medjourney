@@ -19,7 +19,7 @@ import { deps as validatorDeps } from '../../core/test-support/validator-deps.ts
 import { buildRetryMessage, RETRY_HEADER } from '../../core/validator/retry.ts';
 import { validateComposition } from '../../core/validator/validator.ts';
 import { endTurn, fallbackAnswer, refusal } from '../../llm/test-support/recordings.ts';
-import { DEFAULT_PIPELINE_CONFIG, PipelineCancelledError, PipelineSchemaError, runPlanPipeline, type PipelineConfig, type PipelineControl } from './pipeline.ts';
+import { DEFAULT_PIPELINE_CONFIG, faultTrace, PipelineCancelledError, PipelineSchemaError, runPlanPipeline, type PipelineConfig, type PipelineControl } from './pipeline.ts';
 import { harness, referenceComposition } from './test-support/harness.ts';
 
 const requestE01 = readContract('examples/PlanRequest.E01.json') as PlanRequest;
@@ -410,6 +410,17 @@ describe('WP-16 run controls (T-038): progress stages, kill switch before every 
     const h = harness({ recordings: [], countryConfig: csE01, candidates: csE01 });
     const stopped = await runPlanPipeline(req, h.deps, config());
     assert.deepEqual([stopped.trace.labels, stopped.trace.composition], [null, null]);
+  });
+
+  test('review J-2: a code fault keeps the trace the run reached (faultTrace); the error is rethrown unchanged', async () => {
+    const failing = { ...validatorDeps, checker: { ...validatorDeps.checker, check: (ref: string, data: unknown) => (ref === 'RenderedPlan.v1.json' ? [{ path: '/options', keyword: 'minItems', message: 'x', schemaPath: 'x' }] : validatorDeps.checker.check(ref, data)) } };
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const err = await runPlanPipeline(clone(requestE01), { ...h.deps, validator: failing }, config()).then(() => null, (e: unknown) => e);
+    assert.ok(err instanceof PipelineSchemaError);
+    const t = faultTrace(err);
+    assert.deepEqual([t?.attempts.length, t?.attempts[0]?.stop_reason, t?.labels?.unplacedPreferred, t?.retrieved_ids.includes('hosp_ccu_T01')], [1, 'end_turn', [], true]);
+    assert.equal(faultTrace(new Error('unrelated')), null);
+    assert.equal(faultTrace('not an object'), null);
   });
 
   test('API §2.6 (T-030 §5): a ProjectionError is the coordinator hand-off (PROJECTION_ERROR), never a raw exception, with no call', async () => {

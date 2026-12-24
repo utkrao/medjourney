@@ -152,11 +152,21 @@ export class PipelineSchemaError extends Error {
   override name = 'PipelineSchemaError';
 }
 
+/** The part of a trace a run reaches before it stops early (a cancel or a code fault). */
+export type TraceSoFar = Omit<PipelineTrace, 'outcome' | 'fallback_reason' | 'composition'>;
+
+const FAULT_TRACES = new WeakMap<object, TraceSoFar>();
+
+/** Review J-2: the trace a run had reached when a code fault ended it (attempts, labels, retrieved IDs), or null. */
+export function faultTrace(error: unknown): TraceSoFar | null {
+  return error !== null && typeof error === 'object' ? (FAULT_TRACES.get(error) ?? null) : null;
+}
+
 /** P16: the run was cancelled at a checkpoint. No plan; the trace so far, so the API writes one when a model call had started. */
 export class PipelineCancelledError extends Error {
   override name = 'PipelineCancelledError';
-  readonly trace: Omit<PipelineTrace, 'outcome' | 'fallback_reason' | 'composition'>;
-  constructor(trace: Omit<PipelineTrace, 'outcome' | 'fallback_reason' | 'composition'>) {
+  readonly trace: TraceSoFar;
+  constructor(trace: TraceSoFar) {
     super(`run cancelled after ${trace.attempts.length} model call(s)`);
     this.trace = trace;
   }
@@ -236,138 +246,145 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       null,
     );
 
-  // 1. Screen, before retrieval: the country configuration only. The hub (D18) is known from it already.
-  const countryConfig = await deps.retrieval.countryConfig(request);
-  for (const id of recordIds(countryConfig)) retrieved.add(id);
-  const residence = countryConfig.countries.find((c) => c.iso2 === request.origin.country);
-  hub = residence === undefined ? null : planHub(request, residence, planner.active_hubs);
-  stage('screening');
-  const stop = screenRequest(request, countryConfig.countries);
-  if (stop !== null) return noticeOnly(stop, countryConfig.as_of);
-
-  // 2. Retrieval, then the treatment screen.
-  stage('retrieving');
-  const cs = await deps.retrieval.candidates(request);
-  for (const id of recordIds(cs)) retrieved.add(id);
-  hub = cs.hub?.code ?? hub;
-  const treatmentStop = screenTreatment(request, cs.treatment);
-  if (treatmentStop !== null) return noticeOnly(treatmentStop, cs.as_of);
-
-  // 3. Generator: skeleton (scheduling) and options; its label audit goes to the trace (H-1).
-  stage('scheduling');
-  const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
-  const os = generated.optionSets;
-  labels = generated.labels;
-  stage('generating_options');
-  const displayCurrency = cs.countries.find((c) => c.iso2 === request.origin.country)?.currency ?? null;
-
-  // 5. Compose, validate, cost, rules, V5/V12/V16; retry with block R.
-  const failures: RenderedPlan['validation']['failures'] = [];
-  const checks: CheckId[] = [];
-  let retry: string | null = null;
-  let last: LlmResult | null = null;
-  const fallback = (reason: FallbackReason): PipelineResult => {
-    // API §2.10: the kill switch's own notice (PLAN scope, ntc_kill_switch.v2); every other reason is COORDINATOR_FALLBACK.
-    const notices: NoticeCode[] = [reason === 'KILL_SWITCH' ? 'KILL_SWITCH' : 'COORDINATOR_FALLBACK'];
-    const warnings: OptionSetsWarning[] = [];
-    return finish(
-      renderNoticePlan({
-        ids, created_at: deps.clock(), review_state: config.review_state, request, outcome: 'COORDINATOR_FALLBACK', notices, warnings, as_of: os.as_of,
-        generated_by: {
-          mode: 'COORDINATOR',
-          model: last?.requested_model ?? null,
-          answered_by_model: last?.answered_by_model ?? null,
-          effort: last?.effort ?? null,
-          prompt_version: last?.prompt_version ?? null,
-          schema_version: last?.schema_version ?? null,
-          ...versions,
-        },
-        validation: { passed: false, attempts: attempts.length, checks_run: byNumber(checks), failures },
-        context: { candidateSet: cs, optionSets: os, planCurrency: planner.plan_currency }, plan_currency: planner.plan_currency, config: config.render,
-      }),
-      traceOf('COORDINATOR_FALLBACK', reason, null),
-      os,
-    );
-  };
-
-  // 4. Projections P0–P2, checked against ModelView before any call. A record that breaks them goes to a coordinator
-  //    (API §2.6: a ProjectionError is the coordinator hand-off, never a raw exception; the API raises the alert).
-  let view: ReturnType<typeof buildComposeView>;
+  // Review J-2: a code fault (RenderError, a plan that fails its schema …) keeps the trace the run had reached, so the
+  // API still writes ai_traces for any model call it paid for. The error itself is rethrown unchanged.
   try {
-    view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
+    // 1. Screen, before retrieval: the country configuration only. The hub (D18) is known from it already.
+    const countryConfig = await deps.retrieval.countryConfig(request);
+    for (const id of recordIds(countryConfig)) retrieved.add(id);
+    const residence = countryConfig.countries.find((c) => c.iso2 === request.origin.country);
+    hub = residence === undefined ? null : planHub(request, residence, planner.active_hubs);
+    stage('screening');
+    const stop = screenRequest(request, countryConfig.countries);
+    if (stop !== null) return noticeOnly(stop, countryConfig.as_of);
+
+    // 2. Retrieval, then the treatment screen.
+    stage('retrieving');
+    const cs = await deps.retrieval.candidates(request);
+    for (const id of recordIds(cs)) retrieved.add(id);
+    hub = cs.hub?.code ?? hub;
+    const treatmentStop = screenTreatment(request, cs.treatment);
+    if (treatmentStop !== null) return noticeOnly(treatmentStop, cs.as_of);
+
+    // 3. Generator: skeleton (scheduling) and options; its label audit goes to the trace (H-1).
+    stage('scheduling');
+    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
+    const os = generated.optionSets;
+    labels = generated.labels;
+    stage('generating_options');
+    const displayCurrency = cs.countries.find((c) => c.iso2 === request.origin.country)?.currency ?? null;
+
+    // 5. Compose, validate, cost, rules, V5/V12/V16; retry with block R.
+    const failures: RenderedPlan['validation']['failures'] = [];
+    const checks: CheckId[] = [];
+    let retry: string | null = null;
+    let last: LlmResult | null = null;
+    const fallback = (reason: FallbackReason): PipelineResult => {
+      // API §2.10: the kill switch's own notice (PLAN scope, ntc_kill_switch.v2); every other reason is COORDINATOR_FALLBACK.
+      const notices: NoticeCode[] = [reason === 'KILL_SWITCH' ? 'KILL_SWITCH' : 'COORDINATOR_FALLBACK'];
+      const warnings: OptionSetsWarning[] = [];
+      return finish(
+        renderNoticePlan({
+          ids, created_at: deps.clock(), review_state: config.review_state, request, outcome: 'COORDINATOR_FALLBACK', notices, warnings, as_of: os.as_of,
+          generated_by: {
+            mode: 'COORDINATOR',
+            model: last?.requested_model ?? null,
+            answered_by_model: last?.answered_by_model ?? null,
+            effort: last?.effort ?? null,
+            prompt_version: last?.prompt_version ?? null,
+            schema_version: last?.schema_version ?? null,
+            ...versions,
+          },
+          validation: { passed: false, attempts: attempts.length, checks_run: byNumber(checks), failures },
+          context: { candidateSet: cs, optionSets: os, planCurrency: planner.plan_currency }, plan_currency: planner.plan_currency, config: config.render,
+        }),
+        traceOf('COORDINATOR_FALLBACK', reason, null),
+        os,
+      );
+    };
+
+    // 4. Projections P0–P2, checked against ModelView before any call. A record that breaks them goes to a coordinator
+    //    (API §2.6: a ProjectionError is the coordinator hand-off, never a raw exception; the API raises the alert).
+    let view: ReturnType<typeof buildComposeView>;
+    try {
+      view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
+    } catch (e) {
+      if (e instanceof ProjectionError) return fallback('PROJECTION_ERROR');
+      throw e;
+    }
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      // FLAG-1 is read before every model call (API §2.10): on → the coordinator hand-off, with no call.
+      checkpoint();
+      if ((await control.killSwitch?.()) === true) return fallback('KILL_SWITCH');
+      stage('composing');
+      const trace: AttemptTrace = { attempt, stop_reason: null, requested_model: null, answered_by_model: null, fallback: null, refusal_category: null, usage: null, failures: [], transport_error: null };
+      attempts.push(trace);
+      let result: LlmResult;
+      try {
+        result = await deps.llm.compose({ view, language: request.language, attempt, retry_message: retry });
+      } catch (e) {
+        if (!(e instanceof LlmTransportError)) throw e;
+        trace.transport_error = e.code;
+        checkpoint();
+        return fallback('TRANSPORT_ERROR');
+      }
+      last = result;
+      Object.assign(trace, { stop_reason: result.stop_reason, requested_model: result.requested_model, answered_by_model: result.answered_by_model, fallback: result.fallback, refusal_category: result.refusal?.category ?? null, usage: result.usage });
+      checkpoint(); // P16: an answer that arrives after a cancel is discarded (the trace keeps the call)
+      if (result.fallback !== null && !config.allowed_fallback_models.includes(result.answered_by_model)) return fallback('FALLBACK_MODEL_NOT_CLEARED');
+
+      const record = (list: readonly Failure[], ran: readonly CheckId[]) => {
+        trace.failures.push(...list);
+        failures.push(...list.map((f) => ({ attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })));
+        checks.push(...ran);
+      };
+      stage('validating');
+      const stage1 = validateComposition({ response: { stop_reason: result.stop_reason, output: result.output }, option_sets: os, language: request.language }, deps.validator);
+      if (!stage1.passed || stage1.value === null) {
+        record(stage1.failures, stage1.checks_run);
+        if (result.stop_reason === 'refusal') return fallback('REFUSAL');
+        retry = buildRetryMessage(stage1.failures);
+        continue;
+      }
+      const comp: PlanComposition = stage1.value;
+      stage('costing');
+      const computedAt = deps.clock();
+      const picks = os.option_sets.map((o) => Object.fromEntries((comp.options.find((c) => c.option_set_id === o.option_set_id)?.selections ?? []).map((s) => [s.slot, s.candidate_id])));
+      const costs: OptionCost[] = os.option_sets.map((option, i) => costOption({ option, selections: picks[i], candidateSet: cs, planCurrency: planner.plan_currency, displayCurrency, computedAt, config: planner.cost }));
+      const runs: RuleRun[] = os.option_sets.map((option, i) => {
+        const totals = (costs[i] as OptionCost).totals;
+        const optionLowMinor = request.budget === undefined ? undefined : optionLowForBudget(totals, request.budget.currency, cs.fx_rates);
+        return runRules(buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules }), 'AI_DRAFT', planner.rules);
+      });
+      const stage2 = validatePostCosting(stage1, {
+        rule_results: runs.flatMap((run, i) => run.results.map((r) => ({ option_id: os.option_sets[i]?.option_set_id ?? null, rule: r.rule, outcome: r.outcome, codes: r.codes }))),
+        costed_options: os.option_sets.map((o, i) => ({
+          option_id: o.option_set_id,
+          label_code: o.label_code,
+          incl_indicative_hospital: (costs[i] as OptionCost).totals.incl_indicative_hospital,
+          first_appointment: o.items.find((it) => it.item_key === 'hospital_consult')?.dates.start ?? o.anchors.first_appointment.earliest,
+        })),
+      });
+      record(stage2.failures, stage2.checks_run);
+      if (!stage2.passed) {
+        retry = buildRetryMessage(stage2.failures);
+        continue;
+      }
+
+      // 6. Render, then check the plan against its schema.
+      stage('rendering');
+      const plan = renderPlan({
+        ids, created_at: deps.clock(), review_state: config.review_state, request, candidateSet: cs, optionSets: os, composition: comp, costs, runs,
+        generated_by: { mode: 'AI_DRAFT', model: result.requested_model, answered_by_model: result.answered_by_model, effort: result.effort, prompt_version: result.prompt_version, schema_version: result.schema_version, ...versions },
+        validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
+        config: config.render,
+      });
+      return finish(plan, traceOf(plan.outcome, null, comp), os);
+    }
+    return fallback('VALIDATION_FAILED');
   } catch (e) {
-    if (e instanceof ProjectionError) return fallback('PROJECTION_ERROR');
+    if (e !== null && typeof e === 'object' && !(e instanceof PipelineCancelledError)) FAULT_TRACES.set(e, sofar());
     throw e;
   }
-
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    // FLAG-1 is read before every model call (API §2.10): on → the coordinator hand-off, with no call.
-    checkpoint();
-    if ((await control.killSwitch?.()) === true) return fallback('KILL_SWITCH');
-    stage('composing');
-    const trace: AttemptTrace = { attempt, stop_reason: null, requested_model: null, answered_by_model: null, fallback: null, refusal_category: null, usage: null, failures: [], transport_error: null };
-    attempts.push(trace);
-    let result: LlmResult;
-    try {
-      result = await deps.llm.compose({ view, language: request.language, attempt, retry_message: retry });
-    } catch (e) {
-      if (!(e instanceof LlmTransportError)) throw e;
-      trace.transport_error = e.code;
-      checkpoint();
-      return fallback('TRANSPORT_ERROR');
-    }
-    last = result;
-    Object.assign(trace, { stop_reason: result.stop_reason, requested_model: result.requested_model, answered_by_model: result.answered_by_model, fallback: result.fallback, refusal_category: result.refusal?.category ?? null, usage: result.usage });
-    checkpoint(); // P16: an answer that arrives after a cancel is discarded (the trace keeps the call)
-    if (result.fallback !== null && !config.allowed_fallback_models.includes(result.answered_by_model)) return fallback('FALLBACK_MODEL_NOT_CLEARED');
-
-    const record = (list: readonly Failure[], ran: readonly CheckId[]) => {
-      trace.failures.push(...list);
-      failures.push(...list.map((f) => ({ attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })));
-      checks.push(...ran);
-    };
-    stage('validating');
-    const stage1 = validateComposition({ response: { stop_reason: result.stop_reason, output: result.output }, option_sets: os, language: request.language }, deps.validator);
-    if (!stage1.passed || stage1.value === null) {
-      record(stage1.failures, stage1.checks_run);
-      if (result.stop_reason === 'refusal') return fallback('REFUSAL');
-      retry = buildRetryMessage(stage1.failures);
-      continue;
-    }
-    const comp: PlanComposition = stage1.value;
-    stage('costing');
-    const computedAt = deps.clock();
-    const picks = os.option_sets.map((o) => Object.fromEntries((comp.options.find((c) => c.option_set_id === o.option_set_id)?.selections ?? []).map((s) => [s.slot, s.candidate_id])));
-    const costs: OptionCost[] = os.option_sets.map((option, i) => costOption({ option, selections: picks[i], candidateSet: cs, planCurrency: planner.plan_currency, displayCurrency, computedAt, config: planner.cost }));
-    const runs: RuleRun[] = os.option_sets.map((option, i) => {
-      const totals = (costs[i] as OptionCost).totals;
-      const optionLowMinor = request.budget === undefined ? undefined : optionLowForBudget(totals, request.budget.currency, cs.fx_rates);
-      return runRules(buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules }), 'AI_DRAFT', planner.rules);
-    });
-    const stage2 = validatePostCosting(stage1, {
-      rule_results: runs.flatMap((run, i) => run.results.map((r) => ({ option_id: os.option_sets[i]?.option_set_id ?? null, rule: r.rule, outcome: r.outcome, codes: r.codes }))),
-      costed_options: os.option_sets.map((o, i) => ({
-        option_id: o.option_set_id,
-        label_code: o.label_code,
-        incl_indicative_hospital: (costs[i] as OptionCost).totals.incl_indicative_hospital,
-        first_appointment: o.items.find((it) => it.item_key === 'hospital_consult')?.dates.start ?? o.anchors.first_appointment.earliest,
-      })),
-    });
-    record(stage2.failures, stage2.checks_run);
-    if (!stage2.passed) {
-      retry = buildRetryMessage(stage2.failures);
-      continue;
-    }
-
-    // 6. Render, then check the plan against its schema.
-    stage('rendering');
-    const plan = renderPlan({
-      ids, created_at: deps.clock(), review_state: config.review_state, request, candidateSet: cs, optionSets: os, composition: comp, costs, runs,
-      generated_by: { mode: 'AI_DRAFT', model: result.requested_model, answered_by_model: result.answered_by_model, effort: result.effort, prompt_version: result.prompt_version, schema_version: result.schema_version, ...versions },
-      validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
-      config: config.render,
-    });
-    return finish(plan, traceOf(plan.outcome, null, comp), os);
-  }
-  return fallback('VALIDATION_FAILED');
 }

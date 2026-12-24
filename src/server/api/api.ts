@@ -16,7 +16,7 @@ import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { compareIsoDates } from '../../core/dates/dates.ts';
 import { ulid } from '../../core/ids/ids.ts';
 import { canRender } from '../../core/render/render.ts';
-import { PipelineCancelledError, runPlanPipeline, type PipelineControl, type PipelineDeps, type PipelineResult } from '../planner/pipeline.ts';
+import { faultTrace, PipelineCancelledError, runPlanPipeline, type PipelineControl, type PipelineDeps, type PipelineResult, type TraceSoFar } from '../planner/pipeline.ts';
 import { ApiStartupError, assertStartable, type ApiConfig } from './config.ts';
 import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } from './device.ts';
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
@@ -307,17 +307,21 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       run.emit('done', cancelledData(modelCalled));
       // P16: no version; a trace once the pipeline stops, if a model call had started.
       const end = await settled;
-      const trace = end.ok ? end.result.trace : end.error instanceof PipelineCancelledError ? { ...end.error.trace, outcome: null, fallback_reason: null, composition: null } : null;
-      if (!end.ok && !(end.error instanceof PipelineCancelledError)) alert({ code: 'PIPELINE_ERROR', error: end.error, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
-      if (trace !== null && trace.attempts.length > 0) {
-        await deps.store.insertTrace(composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan: null, trace, cancelled: true, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+      const fault = !end.ok && !(end.error instanceof PipelineCancelledError) ? end.error : null;
+      const sofar = end.ok ? end.result.trace : end.error instanceof PipelineCancelledError ? end.error.trace : faultTrace(end.error);
+      if (fault !== null) alert({ code: 'PIPELINE_ERROR', error: fault, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+      if (sofar !== null && sofar.attempts.length > 0) {
+        const trace = 'outcome' in sofar ? sofar : { ...sofar, outcome: null, fallback_reason: null, composition: null };
+        await deps.store.insertTrace(composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan: null, trace, cancelled: true, fault: fault === null ? null : errorName(fault), latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
       }
       return;
     }
     if (!first.ok) {
       // §2.6: a code or data fault (RenderError, RequestScreenError, a plan that fails its schema …) is a stream error
-      // with an alert; nothing is stored and no notice or promise is shown.
+      // with an alert; no version, notice or promise is stored or shown. Review J-2: if a model call was made, its
+      // trace is still written (tokens, latency, the fault's name), because §2.12 wants one COMPOSE row per run.
       alert({ code: 'PIPELINE_ERROR', error: first.error, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+      await writeFaultTrace(p, faultTrace(first.error), first.error);
       await failRun(run);
       return;
     }
@@ -355,6 +359,16 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
     // §2.8: sent only now that the version is stored.
     for (const e of events) run.emit(e.type, e.data);
     run.emit('done', versionCreatedData(plan, modelCalled));
+  }
+
+  /** Review J-2: the COMPOSE row of a run a code fault ended after at least one model call. A store failure here is alerted, never thrown. */
+  async function writeFaultTrace(p: { request: PlanRequest; ids: { plan: string; trace: string; run: string }; startedMs: number; requestId: string }, sofar: TraceSoFar | null, error: unknown): Promise<void> {
+    if (sofar === null || sofar.attempts.length === 0) return;
+    try {
+      await deps.store.insertTrace(composeTraceRow({ id: p.ids.trace, plan_session_id: p.ids.plan, run_id: p.ids.run, request: p.request, plan: null, trace: { ...sofar, outcome: null, fallback_reason: null, composition: null }, cancelled: false, fault: errorName(error), latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+    } catch (e) {
+      alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: p.ids.plan, run_id: p.ids.run });
+    }
   }
 
   async function failRun(run: RunHandle): Promise<void> {
@@ -471,6 +485,11 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
       while (pending.size > 0) await Promise.all([...pending]);
     },
   };
+}
+
+/** An error's class name (the only part of an error that is ever stored or alerted). */
+function errorName(e: unknown): string {
+  return e instanceof Error ? e.name : 'Error';
 }
 
 /** Names a ProjectionError hand-off in an alert (the pipeline handled the error itself; only its name travels). */

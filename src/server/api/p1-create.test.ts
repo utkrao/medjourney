@@ -97,7 +97,7 @@ describe('P1 success: E01 end to end through the API', () => {
     assert.equal(JSON.stringify(t).includes('"DAC"'), false, 'the trace holds a hash of the request, never the request');
     assert.deepEqual([t?.input_tokens, t?.output_tokens, t?.cache_read_tokens], [4900, 2100, 1600]);
     assert.ok(t?.retrieved_ids.includes('hosp_ccu_T01'));
-    assert.deepEqual(t?.flags, { kill_switch: false, explanation_shown: false, cancelled: false, outcome: 'PLAN', fallback_reason: null, unplaced_preferred: [], labels_skipped: [] });
+    assert.deepEqual(t?.flags, { kill_switch: false, explanation_shown: false, cancelled: false, fault: null, error_code: null, outcome: 'PLAN', fallback_reason: null, unplaced_preferred: [], labels_skipped: [] });
     assert.deepEqual((t?.output as { options: unknown[] }).options.length, 3, 'the validated composition');
     assert.equal((t?.validation as { passed: boolean }).passed, true);
   });
@@ -215,6 +215,31 @@ describe('P1 success: fallbacks, the kill switch and screens', () => {
     assert.deepEqual([await h.store.getVersion('iti_SYN_2', 1), (await h.store.listTraces('pln_SYN_1')).length, (await h.store.getRun('run_SYN_4'))?.state], [null, 0, 'FAILED']);
     assert.deepEqual(h.alerts.map((a) => [a.code, a.error]), [['PIPELINE_ERROR', 'RequestScreenError']]);
     assert.deepEqual(Object.keys(h.alerts[0] ?? {}).sort(), ['code', 'error', 'plan_id', 'request_id', 'run_id'], 'codes and IDs only: no message, value or stack');
+  });
+
+  test('review J-2: a code fault after a model call still writes the COMPOSE trace (tokens, latency, the fault), with no version', async () => {
+    // RenderedPlan.v1 refuses the produced plan: a PipelineSchemaError after the one model call (a code fault, §2.6).
+    const failing = { ...validatorDeps, checker: { ...validatorDeps.checker, check: (ref: string, data: unknown) => (ref === 'RenderedPlan.v1.json' ? [{ path: '/options', keyword: 'minItems', message: 'synthetic fault', schemaPath: 'synthetic' }] : validatorDeps.checker.check(ref, data)) } };
+    let h: ReturnType<typeof apiHarness> | undefined;
+    h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], validator: failing, llm: (inner) => ({ ...inner, compose: async (r) => { h?.advance(1200); return inner.compose(r); } }) });
+    const events = await checkedEvents(await h.create());
+    assert.deepEqual(kinds(events), ['progress', 'progress', 'progress', 'progress', 'error']);
+    const traces = await h.store.listTraces('pln_SYN_1');
+    assert.equal(traces.length, 1, 'one COMPOSE row for the paid call (§2.12)');
+    const t = traces[0];
+    assert.deepEqual([t?.attempts, t?.input_tokens, t?.output_tokens, t?.latency_ms, t?.output, t?.model], [1, 4900, 2100, 1200, null, 'claude-opus-5-5']);
+    assert.deepEqual([(t?.flags as { fault: string }).fault, (t?.flags as { error_code: string }).error_code, (t?.flags as { cancelled: boolean }).cancelled], ['PipelineSchemaError', 'INTERNAL_ERROR', false]);
+    assert.equal(JSON.stringify(t).includes('synthetic fault'), false, 'the error message is not stored');
+    assert.deepEqual([await h.store.getVersion('iti_SYN_2', 1), (await h.store.getRun('run_SYN_4'))?.state], [null, 'FAILED']);
+    assert.deepEqual(h.alerts.map((a) => [a.code, a.error]), [['PIPELINE_ERROR', 'PipelineSchemaError']]);
+  });
+
+  test('review J-2: a code fault before any model call writes no trace (nothing paid, nothing stored)', async () => {
+    const cc = clone(csE01);
+    cc.countries = cc.countries.filter((c) => c.iso2 !== 'BD');
+    const h = apiHarness({ countryConfig: cc });
+    await checkedEvents(await h.create());
+    assert.equal((await h.store.listTraces('pln_SYN_1')).length, 0);
   });
 
   test('review J-9: a transport failure is stored in ai_traces as its code (NO_RECORDING), never as the transport’s message', async () => {

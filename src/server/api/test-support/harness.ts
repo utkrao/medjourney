@@ -9,6 +9,7 @@ import { deps as validatorDeps } from '../../../core/test-support/validator-deps
 import { createPlannerLlm } from '../../../llm/client.ts';
 import { createReplayTransport, type Recording } from '../../../llm/replay.ts';
 import type { PlannerLlm } from '../../../llm/types.ts';
+import type { ValidatorDeps } from '../../../core/validator/validator.ts';
 import type { Retrieval } from '../../planner/pipeline.ts';
 import { createPlannerApi, type ApiAlert, type IdPrefix } from '../api.ts';
 import type { ApiConfig } from '../config.ts';
@@ -78,6 +79,8 @@ export type HarnessOptions = {
   llm?: (inner: PlannerLlm) => PlannerLlm;
   /** Wraps retrieval. */
   retrieval?: (inner: Retrieval) => Retrieval;
+  /** Replaces the validator's inputs (e.g. to make a code fault happen after the model call). */
+  validator?: ValidatorDeps;
 };
 
 export function apiHarness(o: HarnessOptions = {}) {
@@ -120,7 +123,7 @@ export function apiHarness(o: HarnessOptions = {}) {
   const baseLlm = createPlannerLlm(transport);
   const api = createPlannerApi(
     {
-      pipeline: { validator: validatorDeps, llm: o.llm === undefined ? baseLlm : o.llm(baseLlm), retrieval: o.retrieval === undefined ? baseRetrieval : o.retrieval(baseRetrieval) },
+      pipeline: { validator: o.validator ?? validatorDeps, llm: o.llm === undefined ? baseLlm : o.llm(baseLlm), retrieval: o.retrieval === undefined ? baseRetrieval : o.retrieval(baseRetrieval) },
       store,
       flags,
       rates,
