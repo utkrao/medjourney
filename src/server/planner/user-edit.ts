@@ -41,7 +41,8 @@ import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import { costOption, optionLowForBudget, type OptionCost } from '../../core/cost/cost.ts';
 import { addDays, daysBetween } from '../../core/dates/dates.ts';
-import { renderPlan } from '../../core/render/render.ts';
+import { REMOVABLE_ITEM_KEYS as CORE_REMOVABLE_ITEM_KEYS } from '../../core/generator/removed.ts';
+import { itemAnchor, renderPlan } from '../../core/render/render.ts';
 import { buildOptionRuleFacts } from '../../core/rules/facts.ts';
 import { runRules, type RuleRun } from '../../core/rules/run.ts';
 import type { RuleContext } from '../../core/rules/types.ts';
@@ -302,8 +303,8 @@ export type EditRefusal =
   // v1.5.1 (L-2, X-5): a MOVE_ITEM_DATE that leaves an item ending before it starts, e.g. negative nights (API 422 INVALID_RANGE).
   | 'INVALID_RANGE';
 
-/** Item keys a user may remove (contracts v1.5 §7.4): services the traveller may arrange or decline. */
-export const REMOVABLE_ITEM_KEYS: readonly string[] = Object.freeze(['transfer', 'care_physio', 'care_nursing', 'equipment']);
+/** Item keys a user may remove (contracts v1.5 §7.4): services the traveller may arrange or decline (one list, in core: R-7). */
+export const REMOVABLE_ITEM_KEYS: readonly string[] = CORE_REMOVABLE_ITEM_KEYS;
 
 /** Every other item key, and why it is not removable (contracts v1.5 §7.4 table). */
 export const NOT_REMOVABLE: Readonly<Record<string, EditRefusal>> = Object.freeze({
@@ -405,8 +406,11 @@ export function addItem(p: ItemEditInput): ItemEditResult {
   if (slot !== undefined && candidate === undefined) return refused(p, 'CANDIDATE_NOT_LISTED');
 
   const item = structuredClone(planned);
-  // An anchored start follows its anchor item's current date (one level), as a MOVE_ITEM_DATE follower would.
-  const anchor = p.origin.plan.options.find((o) => o.option_id === option.option_set_id)?.items.find((it) => it.item_id === item.item_id)?.dates.anchor ?? null;
+  // An anchored start follows its anchor item's current date (one level), as a MOVE_ITEM_DATE follower would. A service
+  // a P10 recompose left out (R-7) is not in that version's plan: its anchor is the one the renderer gives it in the
+  // generator's option.
+  const shown = p.origin.plan.options.find((o) => o.option_id === option.option_set_id)?.items.find((it) => it.item_id === item.item_id);
+  const anchor = shown === undefined ? itemAnchor(originOption, item) : shown.dates.anchor;
   if (anchor !== null) {
     const was = originOption.items.find((it) => it.item_id === anchor.item_id)?.dates;
     const now = option.items.find((it) => it.item_id === anchor.item_id)?.dates;

@@ -8,11 +8,13 @@ import type { PlanComposition } from '../../core/contracts/types/plan-compositio
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { generateOptionSets } from '../../core/generator/generate.ts';
 import type { LockedOption } from '../../core/generator/pins.ts';
+import type { RemovedServices } from '../../core/generator/removed.ts';
 import { clone } from '../../core/test-support/contracts.ts';
 import { endTurn } from '../../llm/test-support/recordings.ts';
 import type { Recording } from '../../llm/replay.ts';
 import { referenceComposition } from '../planner/test-support/harness.ts';
-import { changedPaths, lockedOptions, mergePatch, recompute } from './request-changes.ts';
+import { changedPaths, lockedOptions, mergePatch, recompute, removedServices } from './request-changes.ts';
+import type { HandlerContext } from './context.ts';
 import { apiChecker, streamProblems } from './test-support/api-contracts.ts';
 import { configWith } from './test-support/config.ts';
 import { apiHarness, compE01, cookieOf, csE01, E01_IDS, gate, ORIGIN, requestE01, type HarnessOptions } from './test-support/harness.ts';
@@ -23,8 +25,8 @@ const PLAN = 'pln_E01_example';
 const ITI = 'iti_E01_example';
 
 /** The reference composition for a request's option sets (what a recompose's recorded model answer holds). */
-function composeFor(request: PlanRequest, locked: LockedOption[] = []): PlanComposition {
-  const os = generateOptionSets({ request, candidateSet: clone(csE01), optionSetsId: 'os_probe', priceVariant: 'A', config: configWith().pipeline.planner, locked }).optionSets;
+function composeFor(request: PlanRequest, locked: LockedOption[] = [], removed: RemovedServices[] = []): PlanComposition {
+  const os = generateOptionSets({ request, candidateSet: clone(csE01), optionSetsId: 'os_probe', priceVariant: 'A', config: configWith().pipeline.planner, locked, removed }).optionSets;
   return referenceComposition(os);
 }
 const merged = (changes: Record<string, unknown>) => mergePatch(clone(requestE01), changes) as PlanRequest;
@@ -337,5 +339,58 @@ describe('review N-7 (T-045): in a recompute, `locked` follows the pin result', 
     assert.deepEqual([item?.locked, item?.flags.includes('NEEDS_COORDINATOR')], [false, true]);
     const kept = recompute({ current: v2, ws: v2.working_set as NonNullable<typeof v2.working_set>, request: merged({ travellers: { attendants: 2 } }), locked: lockedOptions(v2.plan), config: configWith().pipeline, clock: '2027-07-01T05:00:00Z' });
     assert.equal(kept.kind === 'VERSION' ? kept.plan.options[0]?.items.find((i) => i.item_id === 'it_A_stay_recovery')?.locked : null, true, 'a kept lock stays locked');
+  });
+});
+
+describe('review R-7 (T-046, C-48; contracts v1.5.4 §7.3, §7.4): services the patient removed stay removed through a recompose', () => {
+  const T01 = 'hosp_ccu_T01';
+  const removed: RemovedServices[] = [{ hospital_id: T01, item_keys: ['transfer'] }];
+  /** removedServices reads only the store (addOrigin). */
+  const storeOnly = (h: ReturnType<typeof apiHarness>) => ({ deps: { store: h.store } }) as unknown as HandlerContext;
+  const optionOf = <O extends { hospital_id: string | null }>(plan: { options: O[] } | null | undefined, hospital: string): O | undefined => plan?.options.find((o) => o.hospital_id === hospital);
+
+  test('remove the transfer, recompose new languages: T01\'s option has no transfer, the others keep theirs; ADD_ITEM puts it back with the recompose run\'s dates', async () => {
+    const first = { travellers: { languages: ['en'] } };
+    const second = { travellers: { languages: ['en', 'hi'] } };
+    const { h, change, cookie } = await planned([
+      { route: 'compose', response: endTurn(composeFor(merged(first), [], removed)) },
+      { route: 'compose', response: endTurn(composeFor(merged(second), [], removed)) },
+    ]);
+    const edit = (base: number, e: Record<string, unknown>) => h.post(`/api/v1/plans/${PLAN}/edits`, { base_version: base, edit: e }, { cookie });
+    assert.equal((await edit(1, { kind: 'REMOVE_ITEM', item_id: 'it_A_transfer' })).status, 200);
+    const list = await events(await change({ base_version: 2, changes: first }));
+    assert.deepEqual([list[0]?.run_kind, doneOf(list).outcome, doneOf(list).version], ['COMPOSE', 'PLAN', 3]);
+    const v3 = await version(h, 3);
+    assert.equal(v3.created_by, 'AI');
+    const a = optionOf(v3.plan, T01);
+    assert.equal(a?.items.some((i) => i.item_key === 'transfer'), false, 'the removed transfer stays removed');
+    for (const o of v3.plan.options.filter((x) => x.hospital_id !== T01)) assert.equal(o.items.some((i) => i.item_key === 'transfer'), true, `${o.option_id} keeps its transfer`);
+    const ws = v3.working_set;
+    assert.equal(ws?.optionSets.option_sets.find((o) => o.hospital_id === T01)?.slots.some((s) => s.slot === 'TRANSFER'), false, 'no slot for the model to fill');
+    assert.equal(ws?.generated?.option_sets.find((o) => o.hospital_id === T01)?.items.some((i) => i.item_key === 'transfer'), true, 'the generator form is kept for ADD_ITEM');
+    assert.deepEqual(await removedServices(storeOnly(h), ITI, v3), removed, 'a later recompose finds it removed still');
+
+    // A second recompose keeps it out too.
+    await events(await change({ base_version: 3, changes: second }));
+    const v4 = await version(h, 4);
+    assert.equal(optionOf(v4.plan, T01)?.items.some((i) => i.item_key === 'transfer'), false);
+
+    // ADD_ITEM puts it back: the recompose run's transfer, as a plan that kept it has it.
+    const id = optionOf(v4.plan, T01)?.option_id as string;
+    const itemId = `it_${id.slice('opt_'.length)}_transfer`;
+    const res = await edit(4, { kind: 'ADD_ITEM', item_id: itemId, candidate_id: null });
+    assert.equal(res.status, 200, await res.clone().text());
+    const added = optionOf(((await res.json()) as PlanView).plan, T01)?.items.find((i) => i.item_key === 'transfer');
+    const kept = await planned([{ route: 'compose', response: endTurn(composeFor(merged(second))) }]);
+    await events(await kept.change({ base_version: 1, changes: second }));
+    const keptTransfer = optionOf((await version(kept.h, 2)).plan, T01)?.items.find((i) => i.item_key === 'transfer');
+    assert.deepEqual(added?.dates, keptTransfer?.dates);
+  });
+
+  test('a service the generator never planned is not "removed"; a plan with nothing removed hands the generator nothing', async () => {
+    const { h } = await planned();
+    const v1 = await version(h, 1);
+    assert.deepEqual(await removedServices(storeOnly(h), ITI, v1), []);
+    assert.equal(v1.plan.options.some((o) => o.items.some((i) => i.item_key === 'care_nursing')), false, 'care_nursing was never planned on E01');
   });
 });

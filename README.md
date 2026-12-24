@@ -2,7 +2,7 @@
 
 The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only** (decision F-12): no remote, push, pull request or deploy without the founder's approval.
 
-The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.5.3/` (WP-02; contracts v1.5 since T-041, v1.5.3 since the T-042 fix pass), and the planner eval set, frozen into `evals/v1.4.1/` with its README, coverage and rubric (WP-09; T-041, H-8).
+The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.5.4/` (WP-02; contracts v1.5 since T-041, v1.5.4 since the T-042 fix pass 2), and the planner eval set, frozen into `evals/v1.4.1/` with its README, coverage and rubric (WP-09; T-041, H-8).
 
 **No secrets in this repository, ever.** Configuration names are listed in [docs/configuration.md](docs/configuration.md) and templated, with placeholders only, in [env.example](env.example) (F-21). Real values are set by the founder outside the repository. Synthetic data only.
 
@@ -36,7 +36,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 | Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
 | Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
-| Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.5.3/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
+| Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.5.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
 | API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.2.2/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038; API v1.2.2 since the T-042 fix pass) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
 | Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
 | *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
@@ -47,7 +47,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 app/
 ├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
 ├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md, planner-api.md (WP-16)
-├─ contracts/v1.5.3/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
+├─ contracts/v1.5.4/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
 ├─ contracts/api-v1.2.2/ frozen copy of Sprint-2/api (PlanEvent, PlanDiff, PlanView, PlanVersionList, PlanMessageList schemas, examples) + manifest (T-042c)
 ├─ src/
 │  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)

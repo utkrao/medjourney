@@ -22,7 +22,8 @@
 //      RECOMPUTE). Labels are kept (§7.2).
 //   Events: progress (visa_timing, composing) → notice* (the version's) → plan_changed → option+ → warning* → done.
 // Otherwise it recomposes: P1's compose run (COMPOSE events, no plan_changed) on the merged request, version n + 1,
-// cause RECOMPOSE, created_by AI, AI_DRAFT, locked items pinned (PC-7). Before the stream: the run's retrieval is read
+// cause RECOMPOSE, created_by AI, AI_DRAFT, locked items pinned (PC-7), and the services the patient removed left out
+// (R-7, contracts v1.5.4 §7.3, §7.4: removedServices; ADD_ITEM can still put them back). Before the stream: the run's retrieval is read
 // once and the generator is probed with the locks, so a lock the run can't keep is 409 EDIT_BLOCKED (`blocked_by`); then
 // the daily plan limit (429 DAILY_PLANS) and a generation slot (503). The kill switch gives P1's coordinator hand-off
 // version with the new answers (§2.10); a screen on the new answers gives a NOTICE_ONLY version and counts no plan.
@@ -37,12 +38,14 @@ import { compareIsoDates } from '../../core/dates/dates.ts';
 import { GeneratorInputError } from '../../core/generator/config.ts';
 import { generateOptionSets, type GenerateResult } from '../../core/generator/generate.ts';
 import { LockedItemBlockError, type LockedOption } from '../../core/generator/pins.ts';
+import type { RemovedServices } from '../../core/generator/removed.ts';
 import { screenRequest, screenTreatment } from '../../core/render/request-screen.ts';
 import { checkLabels } from '../../core/validator/post-costing.ts';
 import type { PipelineConfig, WorkingSet } from '../planner/pipeline.ts';
 import { costAndRules, picksOf, REMOVABLE_ITEM_KEYS, renderUserVersion } from '../planner/user-edit.ts';
 import type { HandlerContext } from './context.ts';
 import { carryUserMarks, planDiff } from './diff.ts';
+import { addOrigin } from './edits.ts';
 import { createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
 import { ApiError, canonicalJson, fieldsOf, isoAt, parseObject, readBody, sha256Text, unknownFields, type ErrorExtra, type FieldError, type ResponseContext } from './http.ts';
 import { endRun, reattach } from './regenerate.ts';
@@ -88,6 +91,21 @@ export function lockedOptions(plan: RenderedPlan): LockedOption[] {
       items: o.items.filter((it) => it.locked).map((it) => ({ item_key: it.item_key, provider_ref: it.provider_ref, dates: { start: it.dates.start, start_latest: it.dates.start_latest, end: it.dates.end, end_latest: it.dates.end_latest, date_confidence: it.dates.date_confidence } })),
       warns: plan.warnings.filter((w) => w.option_id === o.option_id && w.severity === 'WARN' && w.rule_ref != null).map((w) => ({ rule_ref: w.rule_ref as string, code: w.code })),
     }));
+}
+
+/**
+ * R-7 (contracts v1.5.4 §7.3, §7.4; C-48): the services the patient removed from the current version, per option's
+ * hospital: the removable items the latest generator run planned for the option (addOrigin, as ADD_ITEM reads it) that
+ * the version no longer holds. A service the generator never planned is not "removed".
+ */
+export async function removedServices(hc: HandlerContext, itineraryId: string, current: VersionRecord): Promise<RemovedServices[]> {
+  const origin = await addOrigin(hc, itineraryId, current.n);
+  if (origin === null) return [];
+  return current.plan.options.flatMap((o) => {
+    const planned = origin.os.option_sets.find((g) => g.option_set_id === o.option_id);
+    const keys = [...new Set((planned?.items ?? []).map((it) => it.item_key))].filter((k) => REMOVABLE_ITEM_KEYS.includes(k) && !o.items.some((it) => it.item_key === k));
+    return keys.length === 0 ? [] : [{ hospital_id: o.hospital_id, item_keys: keys }];
+  });
 }
 
 /** 409 EDIT_BLOCKED with the blocking rules (codes and IDs only, API §2.6 `blocked_by`). */
@@ -285,6 +303,7 @@ async function startRecompute(hc: HandlerContext, p: Common & { current: Version
 async function startRecompose(hc: HandlerContext, p: Common & { request: PlanRequest; locked: LockedOption[]; fields: string[] }): Promise<Response> {
   const { request, locked } = p;
   const retrieval = hc.deps.pipeline.retrieval;
+  const removed = p.current === null ? [] : await removedServices(hc, p.itinerary.id, p.current);
   // Read once what the run reads, screen, and probe the generator with the locks (PC-7): a lock the run can't keep is
   // refused now, before any slot, count or model call. Any other generator fault is the run's (a stream error).
   const countryConfig = await retrieval.countryConfig(request);
@@ -295,7 +314,7 @@ async function startRecompose(hc: HandlerContext, p: Common & { request: PlanReq
     screened = screenTreatment(request, candidates.treatment) !== null;
     if (!screened && locked.length > 0) {
       try {
-        generateOptionSets({ request, candidateSet: structuredClone(candidates), optionSetsId: 'os_probe', priceVariant: hc.config.pipeline.price_variant, config: hc.config.pipeline.planner, locked });
+        generateOptionSets({ request, candidateSet: structuredClone(candidates), optionSetsId: 'os_probe', priceVariant: hc.config.pipeline.price_variant, config: hc.config.pipeline.planner, locked, ...(removed.length > 0 ? { removed } : {}) });
       } catch (e) {
         if (e instanceof LockedItemBlockError) throw editBlocked(e.blocked);
       }
@@ -336,7 +355,7 @@ async function startRecompose(hc: HandlerContext, p: Common & { request: PlanReq
     const stream = run.subscribe(0);
     const read = { countryConfig: async () => structuredClone(countryConfig), candidates: async () => structuredClone(candidates ?? (await retrieval.candidates(request))) };
     const work = hc
-      .composeRun({ run, request, ids, startedMs: nowMs, requestId: p.ctx.requestId, slot, refund, parent: p.current, ...(p.current === null ? {} : { cause: { action: 'RECOMPOSE' as const, via: 'UI' as const, fields: p.fields } }), extras: { locked }, retrieval: read, storeTerminal: true })
+      .composeRun({ run, request, ids, startedMs: nowMs, requestId: p.ctx.requestId, slot, refund, parent: p.current, ...(p.current === null ? {} : { cause: { action: 'RECOMPOSE' as const, via: 'UI' as const, fields: p.fields } }), extras: { locked, removed }, retrieval: read, storeTerminal: true })
       .catch(async (e: unknown) => {
         hc.alert({ code: 'HANDLER_ERROR', error: e, request_id: p.ctx.requestId, plan_id: ids.plan, run_id: ids.run });
         if (!run.ended()) {

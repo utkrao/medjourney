@@ -3,7 +3,7 @@
 // access lives in scripts/check-manifest.ts.
 //
 // Two frozen copies use these rules, each described by a CopySpec:
-// - contracts/v1.5.3/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
+// - contracts/v1.5.4/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
 //   files README.md and spike-runbook.md (T-041; since T-032a, review R-5: the README defines
 //   the validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
 // - evals/v1.4.1/: Sprint-1/planner/evals/{scenarios,fixtures} plus the root files README.md,
@@ -23,7 +23,7 @@
 
 import { createHash } from 'node:crypto';
 
-export const CONTRACTS_VERSION = 'v1.5.3';
+export const CONTRACTS_VERSION = 'v1.5.4';
 export const CONTRACTS_DIR = `contracts/${CONTRACTS_VERSION}`;
 export const SOURCE_DIR = 'Sprint-1/planner';
 export const COPIED_FOLDERS = ['schemas', 'examples', 'rules', 'safety', 'prompts'] as const;

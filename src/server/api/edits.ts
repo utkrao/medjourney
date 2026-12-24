@@ -187,7 +187,7 @@ function checkEdit(edit: unknown, fields: FieldError[]): Edit | null {
  * is the compose run (an AI version's option sets) or a P10 recompute (its working set's `generated`), and the latest
  * AI version's plan, whose rendered anchors say which item an added item's start follows.
  */
-async function addOrigin(hc: HandlerContext, itineraryId: string, from: number): Promise<{ os: OptionSets; plan: RenderedPlan } | null> {
+export async function addOrigin(hc: HandlerContext, itineraryId: string, from: number): Promise<{ os: OptionSets; plan: RenderedPlan } | null> {
   let os: OptionSets | null = null;
   for (let n = from; n >= 1; n--) {
     const v = await hc.deps.store.getVersion(itineraryId, n);

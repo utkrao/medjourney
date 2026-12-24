@@ -199,6 +199,15 @@ function anchorFor(option: OptionSetsOptionSet, keys: readonly ItemKey[], field:
   return null;
 }
 
+/**
+ * The anchor the renderer gives `item` in `option` (null when its key has none). R-7: ADD_ITEM reads it for a service a
+ * P10 recompose left out, which the version's plan doesn't show.
+ */
+export function itemAnchor(option: OptionSetsOptionSet, item: Pick<OptionSetsOptionSet['items'][number], 'item_key' | 'dates'>): RenderedPlanItem['dates']['anchor'] {
+  const a = ANCHORS[item.item_key];
+  return a === undefined ? null : anchorFor(option, a[0], a[1], item.dates.start);
+}
+
 function renderedDates(option: OptionSetsOptionSet, dates: OptionSetsItemDates, anchor: readonly [ItemKey[], 'start' | 'end'] | undefined): RenderedPlanItem['dates'] {
   return {
     start: dates.start,

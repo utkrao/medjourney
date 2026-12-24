@@ -97,7 +97,7 @@ function replayOf(composition: unknown): Recording {
 
 /** A local, offline planner server (not listening yet). Throws if the API must not start (H-3: an emergency number is required). */
 export function localServer(p: { port: number; emergencyNumber: string | null; killSwitch: boolean }): Server {
-  const contracts = join(import.meta.dirname, '..', '..', '..', 'contracts', 'v1.5.3');
+  const contracts = join(import.meta.dirname, '..', '..', '..', 'contracts', 'v1.5.4');
   const origin = `http://127.0.0.1:${p.port}`;
   const config: ApiConfig = {
     ...DEFAULT_API_CONFIG,

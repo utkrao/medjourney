@@ -6,6 +6,7 @@
 //   v1.5.1 (T-047): K-1's look-alikes (L-3), the two new edit_refused reasons (L-2);
 //   v1.5.2 (T-045): every record string the renderer shows holds none of the 30 brackets (X-5);
 //   v1.5.3 (T-042 fix pass): the catalogue's OUT_OF_SCOPE row is ntc_out_of_scope.v2 (Q27, C-47; schemas as v1.5.2);
+//   v1.5.4 (T-042 fix pass 2): README §7.3 and §7.4 keep removed services out of a P10 recompose (R-7, C-48; schemas as v1.5.2);
 // - mutation tests per major schema: drop a required field, add an extra key,
 //   break an enum, and a few schema-specific rules.
 
@@ -33,7 +34,7 @@ function edit(doc: Json, pointer: string, op: 'delete' | 'set', value?: unknown)
   return out;
 }
 
-describe('contracts v1.5.3 examples', () => {
+describe('contracts v1.5.4 examples', () => {
   const examples = contractFiles('examples');
 
   test('the copy has the 11 schemas (unchanged since v1.5.2) and 11 JSON examples', () => {
@@ -141,7 +142,7 @@ describe('contracts v1.5 (T-041): the new schema rules', () => {
   });
 });
 
-describe('contracts v1.5.3 invalid examples: each fails, for its stated reason', () => {
+describe('contracts v1.5.4 invalid examples: each fails, for its stated reason', () => {
   test('the folder holds exactly the three invalid files', () => {
     assert.deepEqual(contractFiles('examples/invalid'), [
       'PlanComposition.E01-v1.2-shape.json',
@@ -366,5 +367,29 @@ describe('contracts v1.5.3 (T-042 fix pass; Q27 decided in C-47; review X-7)', (
     const table = catalogue.slice(0, catalogue.indexOf('## 12. What changed in v1.5.3'));
     assert.equal(table.includes('| `ntc_out_of_scope.v1` |'), false, 'no v1 row');
     assert.equal(table.includes('our team can help'), false, 'only the v1.5.3 changelog quotes the old ending');
+  });
+});
+
+describe('contracts v1.5.4 (T-042 fix pass 2; R-7 decided in C-48)', () => {
+  const readme = readFileSync(join(CONTRACTS_DIR, 'README.md'), 'utf8');
+  const section = (from: string, to: string) => readme.slice(readme.indexOf(from), readme.indexOf(to));
+
+  test('the README is v1.5.4 and its changelog says what changed and what did not', () => {
+    assert.ok(readme.startsWith('# Planner contracts v1.5.4\n'));
+    const block = section('**v1.5.4 (T-042 fix pass 2', '**v1.5.3 (T-042 fix pass');
+    assert.match(block, /\*\*R-7\*\* \(T-046\)/);
+    assert.match(block, /engines \(`optgen-1\.5\.1`, `cost-1\.2\.0`: a P1 compose gets the same option sets\)/);
+    assert.match(block, /`MJ-Contract: api-v1\.2\.3; contracts-v1\.5\.4`/);
+  });
+
+  test('§7.3 keeps removed services out of a recompose as it keeps locks, by hospital, from the first build; §7.4\'s ADD_ITEM reads the recompose\'s generator form', () => {
+    const s73 = section('### 7.3 Compose with locked items', '### 7.4 Remove and add an item');
+    assert.match(s73, /\*\*v1\.5\.4 \(R-7, C-48\): services the patient removed stay removed\.\*\*/);
+    for (const key of ['`transfer`', '`care_physio`', '`care_nursing`', '`equipment`']) assert.ok(s73.includes(key), key);
+    assert.match(s73, /A removal belongs to its option's hospital, as a lock does/);
+    assert.match(s73, /the build its label metrics read included/);
+    assert.match(s73, /A service the generator never planned \(care on an ESSENTIAL plan\) is not removed/);
+    const s74 = section('### 7.4 Remove and add an item', '### 7.5 Regenerate one slot');
+    assert.match(s74, /\*\*v1\.5\.4 \(R-7\):\*\* or a later P10 recompose, which leaves the removed services out too/);
   });
 });

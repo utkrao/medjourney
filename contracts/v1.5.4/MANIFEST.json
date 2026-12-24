@@ -1,6 +1,6 @@
 {
   "manifest_version": 1,
-  "contracts_version": "v1.5.3",
+  "contracts_version": "v1.5.4",
   "source": "Sprint-1/planner",
   "folders": [
     "schemas",
@@ -13,8 +13,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 128480,
-      "sha256": "sha256:841b3981555825940c5d1371fa3a41befae84e434db9c1ff304c04a056f5d913"
+      "bytes": 132255,
+      "sha256": "sha256:e88ffd13a6108ffc71a8b7705859862633ed0ff05f76f6b978e6684b3604c164"
     },
     {
       "path": "examples/CandidateSet.E01.json",

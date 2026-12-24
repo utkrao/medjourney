@@ -24,6 +24,9 @@
 // API P10 recompute (T-042c): with `layout`, the options are the parent version's (same hospitals, labels and order), so
 // a new window or new travellers rebuild every option's skeleton, items and costs while labels are not re-assigned
 // (the caller re-checks them with V16, contracts §7.2); a layout hospital no longer considered throws (P10 recomposes).
+// R-7 (contracts v1.5.4 §7.3, §7.4; C-48): with `removed` (API P10 recompose), the services the patient removed are left
+// out of the option that holds their hospital, as locks follow it, from the first build on: labels, costs, rules,
+// notices and assumptions read the option as the patient will see it. `restorable` keeps their generator form (ADD_ITEM).
 
 import type { CandidateSet, CandidateSetCountry, CandidateSetFlightEstimate } from '../contracts/types/candidate-set.ts';
 import {
@@ -55,6 +58,7 @@ import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, GeneratorInputError, type Pl
 import { assignLabels, balancedScores, isFullTie, type HospitalMetrics, type LabelResult } from './labels.ts';
 import { buildOption, rankOneStayKm, type BuiltOption, type Flights, type HospitalPlan, type PlanContext } from './options.ts';
 import { applyPins, LockedItemBlockError, lockedHospitals, runRulesWithPins, type LockedOption, type PinAudit, type PinnedOption } from './pins.ts';
+import { leaveOut, removedKeys, withLeftOut, type LeftOut, type RemovedServices } from './removed.ts';
 import { buildSchedule, planVisa } from './skeleton.ts';
 import { missingInfoFields } from './missing-info.ts';
 import { staleRecordIds } from './stale.ts';
@@ -73,6 +77,8 @@ export type GenerateInput = {
   layout?: readonly { label: LabelCode; hospital_id: string | null }[];
   /** Step 5's rule context: AI_DRAFT (compose, the default) or USER_EDIT (API P10 recompute, a user version, §2.11). */
   rule_context?: 'AI_DRAFT' | 'USER_EDIT';
+  /** R-7 (§7.3, §7.4): the services the patient removed, per parent option's hospital (API P10 recompose). Absent or empty: none. */
+  removed?: readonly RemovedServices[];
 };
 
 export type GenerateResult = {
@@ -85,6 +91,8 @@ export type GenerateResult = {
   labels: Pick<LabelResult, 'skipped' | 'unplacedPreferred'>;
   /** PC-7: the locks kept per option and the ones dropped, with why (empty without `locked`). */
   pins: PinAudit;
+  /** R-7: the option sets with the left-out services put back in their generator form, for ADD_ITEM; null when none was left out. */
+  restorable: OptionSets | null;
 };
 
 const MAX_TRAVELLERS = 5;
@@ -200,6 +208,9 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   const placed = [...preferred, ...keptHospitals.filter((id) => !preferred.includes(id) && hospitals.some((h) => h.id === id))];
   const budgetMinor = request.budget === undefined ? null : majorToMinor(request.budget.max, request.budget.currency);
   const optionLow = (c: OptionCost) => (request.budget === undefined ? null : optionLowForBudget(c.totals, request.budget.currency, cs.fx_rates));
+  // R-7: the services the patient removed leave each build of their hospital's option, the label metrics' included.
+  const removed = input.removed ?? [];
+  const leftOut: LeftOut[] = [];
 
   const layout = input.layout;
   if (layout !== undefined && (layout.length === 0 || layout.some((l) => (l.hospital_id === null) !== (hospitals.length === 0) || (l.hospital_id !== null && !hospitals.some((h) => h.id === l.hospital_id))))) {
@@ -208,6 +219,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   if (hospitals.length === 0) {
     const plan = planFor(null);
     const built = buildOption({ ctx, plan, optionId: optionId(0), label: 'LOGISTICS_ONLY', rank: 1, hospitalReasons: [] });
+    leftOut.push(leaveOut(built.option, removedKeys(removed, null)));
     built.option.selection_basis = { metric: 'LOGISTICS_ONLY', value: notSure ? 'PROCEDURE_NOT_DECIDED' : 'NO_VERIFIED_HOSPITAL', balanced_score_milli: null };
     finals.push({ built, cost: cost(built.option), plan });
   } else {
@@ -215,6 +227,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     const metrics: HospitalMetrics[] = hospitals.map((h) => {
       const plan = plans.get(h.id) as HospitalPlan;
       const built = buildOption({ ctx, plan, optionId: optionId(0), label: 'BALANCED', rank: 1, hospitalReasons: [] });
+      leaveOut(built.option, removedKeys(removed, h.id));
       return {
         id: h.id,
         accreditations: verifiedAccreditations(h, asOf),
@@ -238,6 +251,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
       const h = plan.hospital as NonNullable<HospitalPlan['hospital']>;
       const m = metrics.find((x) => x.id === hospitalId) as HospitalMetrics;
       const built = buildOption({ ctx, plan, optionId: optionId(i), label, rank: i + 1, hospitalReasons: [] });
+      leftOut.push(leaveOut(built.option, removedKeys(removed, hospitalId)));
       const c = cost(built.option);
       const low = optionLow(c);
       const reasons = new Set<ReasonCode>();
@@ -406,7 +420,8 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   optionSets.assumption_codes = assumptionCodes({ request, cs, ctx, finals: finals.map((f) => ({ ...f, run: runs[finals.indexOf(f)] as RuleRun })), expectedHub, preferredHub, stale });
   optionSets.placeholders = placeholders(optionSets, finals.map((f) => f.built), cs);
 
-  return { optionSets, costs: finals.map((f) => f.cost), rules: runs, labels, pins };
+  const restorable = leftOut.some((l) => l.items.length > 0) ? withLeftOut(optionSets, leftOut) : null;
+  return { optionSets, costs: finals.map((f) => f.cost), rules: runs, labels, pins, restorable };
 }
 
 function selectionBasis(label: LabelCode, plan: HospitalPlan, c: OptionCost, m: HospitalMetrics, score: number | null): OptionSetsOptionSet['selection_basis'] {

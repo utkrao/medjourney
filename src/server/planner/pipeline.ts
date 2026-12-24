@@ -38,6 +38,7 @@ import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } 
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
 import { generateOptionSets, planHub, type GenerateResult } from '../../core/generator/generate.ts';
 import { runRulesWithPins, type LockedOption, type PinAudit } from '../../core/generator/pins.ts';
+import type { RemovedServices } from '../../core/generator/removed.ts';
 import { screenRecordText, type RefusedRecord } from '../../core/generator/record-text.ts';
 import { buildComposeView, DEFAULT_PROJECTION_CONFIG, ProjectionError, type ProjectionConfig } from '../../core/projections/projections.ts';
 import { canRender, RENDER_LANGUAGES, renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
@@ -164,8 +165,9 @@ export type WorkingSet = {
   costs: OptionCost[];
   /**
    * Review X-6 (contracts v1.5.2 §7.4): a P10 recompute's own generator run, every item in the generator's form
-   * (removed items included), so ADD_ITEM restores from the latest generator run. Absent on a compose version, whose
-   * `optionSets` are the generator's.
+   * (removed items included), so ADD_ITEM restores from the latest generator run. On a P10 recompose that left out
+   * services the patient removed (R-7, v1.5.4), the run's option sets with those services put back. Absent on any other
+   * compose version, whose `optionSets` are the generator's.
    */
   generated?: OptionSets;
 };
@@ -233,8 +235,11 @@ export function recordIds(cs: CandidateSet): string[] {
   return [...ids].sort();
 }
 
-/** What a compose run on an existing plan adds (API P10 recompose): the parent version's locked items (PC-7, §7.3). */
-export type PipelineExtras = { locked?: readonly LockedOption[] };
+/**
+ * What a compose run on an existing plan adds (API P10 recompose): the parent version's locked items (PC-7, §7.3) and
+ * the services the patient removed (R-7, contracts v1.5.4 §7.3, §7.4), which the generator leaves out.
+ */
+export type PipelineExtras = { locked?: readonly LockedOption[]; removed?: readonly RemovedServices[] };
 
 /** Runs one plan request through the offline pipeline. */
 export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG, extras: PipelineExtras = {}): Promise<PipelineResult> {
@@ -304,7 +309,8 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
     // 3. Generator: skeleton (scheduling) and options; its label audit goes to the trace (H-1).
     stage('scheduling');
     const locked = extras.locked ?? [];
-    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner, ...(locked.length > 0 ? { locked } : {}) });
+    const removed = extras.removed ?? [];
+    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner, ...(locked.length > 0 ? { locked } : {}), ...(removed.length > 0 ? { removed } : {}) });
     const os = generated.optionSets;
     labels = generated.labels;
     if (locked.length > 0) pins = generated.pins;
@@ -422,7 +428,8 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
         validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
         config: config.render,
       });
-      return finish(plan, traceOf(plan.outcome, null, comp), os, { candidateSet: cs, optionSets: os, composition: comp, costs });
+      // R-7: a service the generator left out keeps its generator form in the working set, for ADD_ITEM (§7.4, X-6).
+      return finish(plan, traceOf(plan.outcome, null, comp), os, { candidateSet: cs, optionSets: os, composition: comp, costs, ...(generated.restorable === null ? {} : { generated: generated.restorable }) });
     }
     return fallback('VALIDATION_FAILED');
   } catch (e) {

@@ -1,4 +1,4 @@
-// PlanRequest.v1 types: contracts v1.5.3, contracts/v1.5.3/schemas/PlanRequest.v1.json (ADR-013).
+// PlanRequest.v1 types: contracts v1.5.4, contracts/v1.5.4/schemas/PlanRequest.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
