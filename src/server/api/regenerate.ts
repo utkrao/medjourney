@@ -108,7 +108,14 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: { se
     }
     status('STARTED');
     const slotRecord = option.slots.find((s) => s.slot === target.slot);
-    const placeholders = [...new Set([...os.placeholders, ...rr.candidates.map((c) => `{{provider:${c.candidate_id}}}`)])];
+    // T47-1 (contracts v1.5.2 §7.5 step 8; review N-2): the re-ranked candidates join the allow-list with the tokens the
+    // generator gives any slot candidate: {{provider:…}}, and {{distance:…}} for a stay with a recorded distance to the
+    // option's hospital.
+    const stayTokens = (id: string): string[] => {
+      const stay = target.slot === 'STAY_PRE' || target.slot === 'STAY_RECOVERY' ? ws.candidateSet.stays.find((x) => x.id === id) : undefined;
+      return stay !== undefined && option.hospital_id !== null && stay.distances.some((d) => d.hospital_id === option.hospital_id) ? [`{{distance:${id}:${option.hospital_id}}}`] : [];
+    };
+    const placeholders = [...new Set([...os.placeholders, ...rr.candidates.flatMap((c) => [`{{provider:${c.candidate_id}}}`, ...stayTokens(c.candidate_id)])])];
     const ctx = { option_set_id: target.optionId, slot: target.slot, candidates: rr.candidates.map((c) => ({ candidate_id: c.candidate_id, eligible_reason_codes: c.eligible_reason_codes })), placeholders, items: current.plan.options[target.optionIndex]?.items.map((it) => ({ item_id: it.item_id, slot: it.slot, locked: it.locked, edited_by: it.edited_by })) ?? [], hospital_id: option.hospital_id };
     const model = await callRegenerate(hc, { ws, target, rr: rr.candidates, ctx, language: p.session.language });
     modelCalled = model.calls.length > 0;

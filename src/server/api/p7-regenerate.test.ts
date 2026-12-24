@@ -370,3 +370,15 @@ describe('review N-1 (T-045): P5 checks the run lock before the daily turn count
     assert.deepEqual((await errorOf(await h.post(`/api/v1/plans/${PLAN}/messages`, { base_version: 2, text: 'And a cheaper cab?' }, { cookie }))).slice(0, 2), [429, 'RATE_LIMITED'], 'with no run, the limit answers');
   });
 });
+
+describe('review N-2 (T-045; T47-1, contracts v1.5.2 §7.5 step 8): re-ranked stays join the allow-list with their distance token', () => {
+  test('a CHEAPER recovery stay on option A: T03 and T02 get {{provider:…}} and {{distance:…:hosp_ccu_T01}}', async () => {
+    const { h, regenerate } = await planned([regen(T03)]);
+    await events(await regenerate('it_A_stay_recovery', { base_version: 1, change_type: 'CHEAPER', constraints: ['LOWER_COST'] }));
+    const allow = (await h.store.getVersion('iti_E01_example', 2))?.working_set?.optionSets.placeholders ?? [];
+    for (const stay of ['stay_ccu_T03', 'stay_ccu_T02']) {
+      assert.ok(allow.includes(`{{provider:${stay}}}`), stay);
+      assert.ok(allow.includes(`{{distance:${stay}:hosp_ccu_T01}}`), `${stay}: its distance to option A's hospital`);
+    }
+  });
+});
