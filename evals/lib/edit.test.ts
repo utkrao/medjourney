@@ -1,4 +1,4 @@
-// WP-09: MOVE_ITEM_DATE on the reference plan (contracts v1.3 README §7.1), checked by hand
+// WP-09: MOVE_ITEM_DATE on the reference plan (contracts v1.4 README §7.1, §7.2), checked by hand
 // against E01's option A: arrival 15 Jul, first appointment 16 Jul, admission 17–18 Jul,
 // visa decision 12 Jul.
 
@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import type { EvalScenario, EvalScenarioActionStep } from '../../src/core/contracts/types/eval-scenario.ts';
 import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.ts';
 import { loadContext } from './context.ts';
-import { moveItemDate, optionIndex, stayNights } from './edit.ts';
+import { moveItemDate, optionIndex, relabelAfterUserChange, stayNights } from './edit.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
 import { planRuleRuns } from './graders.ts';
@@ -82,5 +82,55 @@ describe('MOVE_ITEM_DATE (contracts §7.1)', () => {
     assert.throws(() => move({ offset_days: 1, item_key: 'equipment' }), /has no equipment/);
     assert.throws(() => move({ offset_days: -30, item_key: 'stay_recovery', date_field: 'end' }), /negative number of nights/);
     assert.equal(optionIndex(step0.option_sets as never, 'LOWEST_COST'), 2);
+  });
+});
+
+describe('contracts v1.4: labels after a user change (§7.2, PC-6) and CONFLICT placement (§7.1, G-21)', () => {
+  test('the moved BALANCED option becomes CUSTOM with the CUSTOM headline and no superlative reason code; the others keep their labels', () => {
+    const { plan } = move({ offset_days: 1 });
+    assert.deepEqual(plan.options.map((o) => o.label_code), ['CUSTOM', 'EARLIEST', 'LOWEST_COST']);
+    assert.equal(plan.options[0]?.explain.headline_template_id, 'hdl_custom.v1');
+    assert.equal(plan.rendered.options[0]?.headline, 'Test Hospital T01 (synthetic): your changed plan');
+    const hospitalReasons = item(plan, 'opt_A', 'hospital_treatment')?.explain.reason_codes ?? [];
+    assert.ok(!hospitalReasons.some((r) => r === 'EARLIEST_AVAILABLE' || r === 'LOWEST_RANGE'), hospitalReasons.join(','));
+  });
+
+  test('the moved EARLIEST option loses EARLIEST_AVAILABLE on its hospital item (no superlative "Why this?" line); LOWEST_COST still holds', () => {
+    const before = item(step0.plan as RenderedPlan, 'opt_B', 'hospital_treatment')?.explain.reason_codes ?? [];
+    assert.ok(before.includes('EARLIEST_AVAILABLE'), before.join(','));
+    const { plan } = move({ option: 'opt_B', offset_days: 1 });
+    assert.deepEqual(plan.options.map((o) => o.label_code), ['BALANCED', 'CUSTOM', 'LOWEST_COST']);
+    const after = item(plan, 'opt_B', 'hospital_treatment')?.explain.reason_codes ?? [];
+    assert.deepEqual(after, before.filter((r) => r !== 'EARLIEST_AVAILABLE'));
+    assert.ok(!plan.rendered.options[1]?.why_lines.some((l) => l.includes('earliest planned first appointment')));
+  });
+
+  test('CONFLICT goes on the moved item only: not on the anchored stay or pickup, never on a hospital item', () => {
+    const { plan } = move({ offset_days: 1 });
+    assert.ok(item(plan, 'opt_A', 'flight_out')?.flags.includes('CONFLICT'));
+    for (const key of ['stay_pre', 'transfer', 'hospital_consult', 'hospital_treatment']) assert.ok(!item(plan, 'opt_A', key)?.flags.includes('CONFLICT'), key);
+  });
+
+  test('D32 in the edited plan: the D11 chip shows, the D1 chip is stored with shown false', () => {
+    const { plan } = move({ offset_days: 1 });
+    const w = (code: string) => plan.rendered.warnings.find((x) => x.code === code && x.option_id === 'opt_A');
+    assert.deepEqual([w('FLIGHT_LANDS_TOO_LATE')?.shown, w('ARRIVAL_TOO_LATE')?.shown, w('ARRIVAL_TOO_LATE')?.text], [true, false, null]);
+  });
+
+  test('V16 after a user version: a changed PATIENT_CHOICE option that now beats LOWEST_COST becomes CUSTOM too; otherwise it keeps its label', () => {
+    const os = structuredClone(step0.option_sets as NonNullable<typeof step0.option_sets>);
+    const comp = step0.composition as NonNullable<typeof step0.composition>;
+    os.option_sets[0]!.label_code = 'PATIENT_CHOICE';
+    const costs = [180000, 160000, 150000].map((mid, i) => ({ option_id: os.option_sets[i]!.option_set_id, totals: { incl_indicative_hospital: { low_minor: mid, high_minor: mid } } })) as never;
+    const beaten = structuredClone(os);
+    relabelAfterUserChange(beaten, comp, 1, costs); // option 1 (EARLIEST) changed: becomes CUSTOM, nothing else moves
+    assert.deepEqual(beaten.option_sets.map((o) => o.label_code), ['PATIENT_CHOICE', 'CUSTOM', 'LOWEST_COST']);
+    const pc = structuredClone(os);
+    const cheaper = [100000, 120000, 150000].map((mid, i) => ({ option_id: pc.option_sets[i]!.option_set_id, totals: { incl_indicative_hospital: { low_minor: mid, high_minor: mid } } })) as never;
+    relabelAfterUserChange(pc, comp, 0, cheaper); // the PATIENT_CHOICE option changed and is now cheaper than LOWEST_COST
+    assert.deepEqual(pc.option_sets.map((o) => o.label_code), ['CUSTOM', 'EARLIEST', 'LOWEST_COST']);
+    const kept = structuredClone(os);
+    relabelAfterUserChange(kept, comp, 0, costs); // still dearer than LOWEST_COST: keeps PATIENT_CHOICE
+    assert.equal(kept.option_sets[0]!.label_code, 'PATIENT_CHOICE');
   });
 });

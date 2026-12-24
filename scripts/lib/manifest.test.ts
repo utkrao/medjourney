@@ -5,6 +5,7 @@ import {
   compareCopyToManifest,
   compareCopyToSource,
   CONTRACTS_VERSION,
+  EVALS_SPEC,
   findUp,
   firstDifference,
   isContractPath,
@@ -22,9 +23,10 @@ describe('manifest', () => {
     assert.equal(sha256(bytes('')), 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
   });
 
-  test('only files inside the five copied folders belong in the copy (no evals, no OS clutter)', () => {
-    for (const ok of ['schemas/A.json', 'examples/invalid/B.json', 'rules/x.md', 'safety/l.json', 'prompts/p.txt']) assert.equal(isContractPath(ok), true, ok);
-    for (const no of ['MANIFEST.json', 'README.md', 'evals/E01.json', 'schemas', 'schemas/.DS_Store', 'examples/Thumbs.db', '.gitkeep']) assert.equal(isContractPath(no), false, no);
+  test('only the five copied folders and the two root files belong in the copy (no evals, no OS clutter; R-5)', () => {
+    for (const ok of ['schemas/A.json', 'examples/invalid/B.json', 'rules/x.md', 'safety/l.json', 'prompts/p.txt', 'README.md', 'spike-runbook.md']) assert.equal(isContractPath(ok), true, ok);
+    for (const no of ['MANIFEST.json', 'NOTES.md', 'evals/E01.json', 'schemas', 'schemas/.DS_Store', 'examples/Thumbs.db', '.gitkeep', 'docs/README.md']) assert.equal(isContractPath(no), false, no);
+    assert.equal(isContractPath('README.md', EVALS_SPEC), false, 'the eval-set copy freezes no root file');
   });
 
   test('buildManifest lists contract files sorted, with sizes and hashes', () => {
@@ -46,7 +48,7 @@ describe('manifest', () => {
     const variant = (patch: Record<string, unknown>) => JSON.stringify({ ...good, ...patch });
     assert.throws(() => parseManifest('[]'), /not a JSON object/);
     assert.throws(() => parseManifest(variant({ manifest_version: 2 })), /manifest_version/);
-    assert.throws(() => parseManifest(variant({ contracts_version: 'v1.2' })), /expected v1\.3/);
+    assert.throws(() => parseManifest(variant({ contracts_version: 'v1.3' })), /expected v1\.4/);
     assert.throws(() => parseManifest(variant({ files: {} })), /files must be an array/);
     assert.throws(() => parseManifest(variant({ files: [{ path: 'schemas/A.json', bytes: 1 }] })), /needs path/);
     assert.throws(() => parseManifest(variant({ files: [{ path: 'schemas/A.json', bytes: 1, sha256: 'abc' }] })), /sha256:<64 hex>/);

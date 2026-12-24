@@ -30,6 +30,8 @@ function makeTree(name: string): { root: string; app: string; planner: string } 
     'safety/s.json': '{}\n',
     'prompts/p.txt': 'prompt\n',
     'evals/E01.json': '{}\n',
+    'README.md': '# contracts\n',
+    'NOTES.md': 'not frozen\n',
   })) {
     mkdirSync(join(planner, rel, '..'), { recursive: true });
     writeFileSync(join(planner, rel), text);
@@ -39,13 +41,13 @@ function makeTree(name: string): { root: string; app: string; planner: string } 
   return { root, app, planner };
 }
 
-test('copy writes the five folders (not evals) and a manifest; check then passes', (t) => {
+test('copy writes the five folders and the README (not evals, not other root files; R-5) and a manifest; check then passes', (t) => {
   const out = capture(t);
   const { root, app } = makeTree('fresh');
   assert.equal(findSourceRoot(app), root);
   assert.equal(copy(app), 0);
-  assert.deepEqual([...readContractFiles(join(app, 'contracts/v1.3')).keys()].sort(), [
-    'examples/A.E01.json', 'examples/invalid/A.bad.json', 'prompts/p.txt', 'rules/r.md', 'safety/s.json', 'schemas/A.v1.json',
+  assert.deepEqual([...readContractFiles(join(app, 'contracts/v1.4')).keys()].sort(), [
+    'README.md', 'examples/A.E01.json', 'examples/invalid/A.bad.json', 'prompts/p.txt', 'rules/r.md', 'safety/s.json', 'schemas/A.v1.json',
   ]);
   assert.equal(check(app), 0);
   assert.ok(out.some((l) => l.includes('matches MANIFEST.json and Sprint-1/planner')), out.join('\n'));
@@ -63,7 +65,7 @@ test('one changed byte in the copy fails the check; restoring it passes again', 
   const out = capture(t);
   const { app } = makeTree('edited');
   assert.equal(copy(app), 0);
-  const file = join(app, 'contracts/v1.3/rules/r.md');
+  const file = join(app, 'contracts/v1.4/rules/r.md');
   const original = readFileSync(file);
   writeFileSync(file, '# Rules\n');
   assert.equal(check(app), 1);
@@ -80,8 +82,11 @@ test('drift in the source fails the check (changed, added, removed)', (t) => {
   writeFileSync(join(planner, 'safety/s.json'), '{"v":2}\n');
   writeFileSync(join(planner, 'prompts/new.txt'), 'x\n');
   rmSync(join(planner, 'examples/A.E01.json'));
+  writeFileSync(join(planner, 'README.md'), '# contracts, changed\n'); // R-5: the README is frozen too
+  writeFileSync(join(planner, 'NOTES.md'), 'still not frozen\n');
   assert.equal(check(app), 1);
-  for (const expected of ['safety/s.json: Sprint-1/planner has changed', 'prompts/new.txt: new in Sprint-1/planner', 'examples/A.E01.json: no longer in Sprint-1/planner']) {
+  assert.ok(!out.some((l) => l.includes('NOTES.md')), 'other root files are not part of the copy');
+  for (const expected of ['safety/s.json: Sprint-1/planner has changed', 'prompts/new.txt: new in Sprint-1/planner', 'examples/A.E01.json: no longer in Sprint-1/planner', 'README.md: Sprint-1/planner has changed']) {
     assert.ok(out.some((l) => l.includes(expected)), expected);
   }
 });
@@ -95,7 +100,7 @@ test('outside the MedJourney tree: warns, skips the source half, still checks th
   assert.equal(findSourceRoot(elsewhere), null);
   assert.equal(check(elsewhere), 0);
   assert.ok(out.some((l) => l.startsWith('WARN: Sprint-1/planner not found')));
-  writeFileSync(join(elsewhere, 'contracts/v1.3/schemas/A.v1.json'), '{}\n');
+  writeFileSync(join(elsewhere, 'contracts/v1.4/schemas/A.v1.json'), '{}\n');
   assert.equal(check(elsewhere), 1);
 });
 
@@ -104,7 +109,7 @@ test('a missing or malformed manifest blocks', (t) => {
   const { app } = makeTree('nomanifest');
   assert.equal(check(app), 1);
   assert.equal(copy(app), 0);
-  writeFileSync(join(app, 'contracts/v1.3/MANIFEST.json'), '{"manifest_version":2}');
+  writeFileSync(join(app, 'contracts/v1.4/MANIFEST.json'), '{"manifest_version":2}');
   assert.equal(check(app), 1);
   assert.ok(out.some((l) => l.includes('manifest_version must be 1')));
 });

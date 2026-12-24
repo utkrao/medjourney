@@ -76,6 +76,7 @@ export const DEFAULT_PIPELINE_CONFIG: Readonly<PipelineConfig> = Object.freeze({
     explanation_shown: false, // C-20
     attendant_limit_default: DEFAULT_PLANNER_CONFIG.rules.attendant_limit_default,
     local_rounding_major_units: DEFAULT_PLANNER_CONFIG.cost.local_rounding_major_units,
+    stale_after_months: DEFAULT_PLANNER_CONFIG.stale_after_months, // contracts v1.4 [STALE_PERIOD]
   },
   price_variant: 'A',
   review_state: 'PENDING_COORDINATOR',

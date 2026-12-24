@@ -1,14 +1,14 @@
 // Frozen-copy manifest check (WP-02; WP-09 adds the eval set). Network-free. Rules live in
 // scripts/lib/manifest.ts.
 //
-//   node scripts/check-manifest.ts          check contracts/v1.3 against MANIFEST.json (always)
+//   node scripts/check-manifest.ts          check contracts/v1.4 against MANIFEST.json (always)
 //                                           and against Sprint-1/planner (when found by walking
 //                                           up from the repo root; warns and skips otherwise)
 //   node scripts/check-manifest.ts --copy   one-time copy from Sprint-1/planner into a NEW
 //                                           contracts/<version>/ folder, and write its manifest.
 //                                           Refuses if that folder already has a manifest: a
 //                                           frozen copy is never refreshed in place.
-//   --evals (with or without --copy)        the same for the eval set: evals/v1.2 against
+//   --evals (with or without --copy)        the same for the eval set: evals/v1.3 against
 //                                           Sprint-1/planner/evals (scenarios, fixtures)
 //
 // Exit code 1 on any problem.
@@ -30,9 +30,10 @@ import {
 } from './lib/manifest.ts';
 import { repoRoot, walkFiles } from './lib/repo.ts';
 
-/** Every file of a copy under `base` (the spec's folders only), keyed by path relative to `base`. */
+/** Every file of a copy under `base` (the spec's root files and folders only), keyed by path relative to `base`. */
 export function readContractFiles(base: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
+  for (const name of spec.rootFiles) if (existsSync(join(base, name))) files.set(name, readFileSync(join(base, name)));
   for (const folder of spec.folders) {
     const dir = join(base, folder);
     if (!existsSync(dir)) continue;

@@ -1,4 +1,4 @@
-// MOVE_ITEM_DATE for the eval harness (WP-09; contracts v1.3 README §7.1; evals README §3,
+// MOVE_ITEM_DATE for the eval harness (WP-09; contracts v1.4 README §7.1, §7.2; evals README §3,
 // §8; EvalScenario v1.2, G-19). The plan editor does not exist yet (T-005 endpoint, WP-16),
 // so the harness applies the edit itself, exactly as §7.1 states, on the step-0 reference
 // plan (evals README §2.1: dates and rule outcomes do not depend on the model's picks):
@@ -12,8 +12,14 @@
 // - Rules D1–D20 run with context USER_EDIT on every option of the new version.
 // - The new version: version + 1, parent = the old version, created_by USER, edited_by USER
 //   on every item whose dates moved, no AI trace (no model call).
-// - G-21 reading (contracts silent): when D1 or D11 return the item flag CONFLICT after the
-//   edit, it is set on the moved item (the item the user changed), as G-21 recommends.
+// - G-21 (contracts v1.4 §7.1): when D1, D2 or D11 return the item flag CONFLICT after the
+//   edit, it is set on the moved item only (the item the user changed), never on an item
+//   that followed by anchor and never on a hospital item.
+// - PC-6 (contracts v1.4 §7.2): the moved option becomes CUSTOM if its label is BALANCED,
+//   EARLIEST or LOWEST_COST, and its HOSPITAL slot loses the superlative reason codes
+//   EARLIEST_AVAILABLE and LOWEST_RANGE. Then V16 re-checks the remaining EARLIEST and
+//   LOWEST_COST options against the other non-CUSTOM options; if a changed option that kept
+//   its label (PATIENT_CHOICE, ACCREDITATION) now beats one, it becomes CUSTOM too.
 // The renderer (WP-08) renders the new version from the edited option sets, so its warnings
 // and texts come from the same code as any plan.
 
@@ -73,6 +79,40 @@ export function stayNights(item: OptionSetsItem): { nights_low: number; nights_h
   const d = item.dates;
   if (d.start === null || d.end === null) throw new EvalHarnessError(`${item.item_id}: a stay without dates`);
   return { nights_low: daysBetween(d.start, d.end), nights_high: daysBetween(d.start_latest ?? d.start, d.end_latest ?? d.end) };
+}
+
+const COMPARATIVE: ReadonlySet<LabelCode> = new Set(['BALANCED', 'EARLIEST', 'LOWEST_COST']);
+const SUPERLATIVE_REASONS: ReadonlySet<string> = new Set(['EARLIEST_AVAILABLE', 'LOWEST_RANGE']);
+
+/** Makes option `i` CUSTOM (in place on `os`) and drops its HOSPITAL superlative reason codes from `comp` (a copy is returned). */
+function toCustom(os: OptionSets, comp: PlanComposition, i: number): PlanComposition {
+  const option = os.option_sets[i] as OptionSets['option_sets'][number];
+  option.label_code = 'CUSTOM';
+  const out = structuredClone(comp);
+  const c = out.options.find((x) => x.option_set_id === option.option_set_id);
+  for (const s of c?.selections ?? []) if (s.slot === 'HOSPITAL') s.reason_codes = s.reason_codes.filter((r) => !SUPERLATIVE_REASONS.has(r));
+  return out;
+}
+
+/** Contracts v1.4 §7.2 (PC-6): relabel the changed option `i`, then V16 on the remaining superlatives. Returns the composition to render. */
+export function relabelAfterUserChange(os: OptionSets, comp: PlanComposition, i: number, costs: readonly OptionCost[]): PlanComposition {
+  const changed = os.option_sets[i] as OptionSets['option_sets'][number];
+  let out = COMPARATIVE.has(changed.label_code) ? toCustom(os, comp, i) : comp;
+  const first = (k: number) => os.option_sets[k]?.items.find((it) => it.item_key === 'hospital_consult')?.dates.start ?? null;
+  const mid = (k: number) => {
+    const t = costs[k]?.totals.incl_indicative_hospital;
+    return t === null || t === undefined ? null : (t.low_minor + t.high_minor) / 2;
+  };
+  // Only option i changed, so a remaining superlative can fail only against it.
+  const beats = (k: number): boolean => {
+    const label = os.option_sets[k]?.label_code;
+    if (k === i) return false;
+    if (label === 'EARLIEST') return first(i) !== null && first(k) !== null && (first(i) as string) < (first(k) as string);
+    if (label === 'LOWEST_COST') return mid(i) !== null && mid(k) !== null && (mid(i) as number) < (mid(k) as number);
+    return false;
+  };
+  if (changed.label_code !== 'CUSTOM' && os.option_sets.some((_, k) => beats(k))) out = toCustom(os, out, i);
+  return out;
 }
 
 /** Applies one MOVE_ITEM_DATE step to the plan version `plan` (built from `os` and `comp`). Pure apart from the clock value passed in. */
@@ -154,7 +194,10 @@ export function moveItemDate(p: {
     ({ costs, runs } = costAndRules({ os, cs: p.cs, request: p.request, picks, config: p.config, computedAt: p.clock, context: 'USER_EDIT' }));
   }
 
-  // 5. Render the new version.
+  // 5. Labels after a user change (contracts v1.4 §7.2, PC-6).
+  const comp = relabelAfterUserChange(os, p.comp, i, costs);
+
+  // 6. Render the new version.
   const rendered = renderPlan({
     ids: { plan_id: p.plan.plan_id, itinerary_id: p.plan.itinerary_id, ai_trace_id: null },
     created_at: p.clock,
@@ -162,7 +205,7 @@ export function moveItemDate(p: {
     request: structuredClone(p.request),
     candidateSet: p.cs,
     optionSets: os,
-    composition: p.comp,
+    composition: comp,
     costs,
     runs,
     generated_by: p.plan.generated_by,
@@ -174,7 +217,7 @@ export function moveItemDate(p: {
   rendered.created_by = 'USER';
   for (const o of rendered.options) for (const it of o.items) if (moved.has(it.item_id)) it.edited_by = 'USER';
 
-  // 6. The change list (evals README §4 `changes`).
+  // 7. The change list (evals README §4 `changes`).
   const changes: Change[] = [];
   for (const o of rendered.options) {
     const before = p.plan.options.find((x) => x.option_id === o.option_id);

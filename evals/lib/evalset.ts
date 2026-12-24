@@ -1,4 +1,4 @@
-// The frozen eval set (WP-09; evals README §2.2 step 1, §11): evals/v1.2 and its manifest.
+// The frozen eval set (WP-09; evals README §2.2 step 1, §11): evals/v1.3 and its manifest.
 //
 // Every file the harness reads goes through `read`, which checks the file's SHA-256 against
 // MANIFEST.json first. A changed, missing or unlisted fixture is an error for every
@@ -19,7 +19,7 @@ export class FixtureHashError extends Error {
 }
 
 export type EvalSet = {
-  /** Absolute path of the copy (evals/v1.2). */
+  /** Absolute path of the copy (evals/v1.3). */
   dir: string;
   manifest: Manifest;
   /** Parsed JSON of a manifest-listed file, after its hash check. Throws FixtureHashError. */

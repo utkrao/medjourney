@@ -14,6 +14,7 @@ import { DEFAULT_PLANNER_CONFIG, GeneratorInputError, type PlannerConfig } from 
 import { generateOptionSets, type GenerateResult } from './generate.ts';
 import { assignLabels, balancedScores, type HospitalMetrics } from './labels.ts';
 import { followupOffsetDays } from './options.ts';
+import { monthsBefore, staleRecordIds } from './stale.ts';
 
 const REQUEST = readContract('examples/PlanRequest.E01.json') as PlanRequest;
 const CS = readContract('examples/CandidateSet.E01.json') as CandidateSet;
@@ -114,6 +115,52 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     assert.ok(os.screen.notices.includes('MISSING_DATA_HOSPITAL_PRICE'));
   });
 
+  it('review G-3: a preferred hospital never replaces the priority option; with no other non-preferred option it is not placed (T-025 probe P3)', () => {
+    // E01 plus a fourth verified hospital T06 that wins no label, preferred together with T02 and T03.
+    const { optionSets: os, labels: audit } = gen((r, cs) => {
+      const t03 = cs.hospitals.find((h) => h.id === 'hosp_ccu_T03') as CandidateSet['hospitals'][number];
+      cs.hospitals.push({ ...structuredClone(t03), id: 'hosp_ccu_T06', display_name: 'Test Hospital T06 (synthetic)', accreditations: [] });
+      r.preferences = { ...r.preferences, hospital_ids: ['hosp_ccu_T02', 'hosp_ccu_T03', 'hosp_ccu_T06'] };
+    });
+    assert.deepEqual(labels(os), ['BALANCED:hosp_ccu_T01', 'EARLIEST:hosp_ccu_T02', 'LOWEST_COST:hosp_ccu_T03']);
+    assert.deepEqual(audit.unplacedPreferred, ['hosp_ccu_T06']);
+    // With priority LOWEST_COST the priority option is T03 (preferred); T06 replaces the last non-preferred option after it.
+    const { optionSets: lc } = gen((r, cs) => {
+      const t03 = cs.hospitals.find((h) => h.id === 'hosp_ccu_T03') as CandidateSet['hospitals'][number];
+      cs.hospitals.push({ ...structuredClone(t03), id: 'hosp_ccu_T06', display_name: 'Test Hospital T06 (synthetic)', accreditations: [] });
+      r.preferences = { ...r.preferences, priority: 'LOWEST_COST', hospital_ids: ['hosp_ccu_T06'] };
+    });
+    assert.equal(lc.option_sets[0]?.label_code, 'LOWEST_COST');
+    assert.ok(lc.option_sets.some((o) => o.label_code === 'PATIENT_CHOICE' && o.hospital_id === 'hosp_ccu_T06'));
+  });
+
+  it('review A-4 / C-22: VISA_ATTENDANT_LIMIT is mandatory when the default limit is applied, also with no companion', () => {
+    const { optionSets: os } = gen((r, cs) => {
+      r.travellers.attendants = 0;
+      Object.assign(cs.visa_rule as object, { route: 'PAPER_MEDICAL', attendant_limit: null });
+    });
+    assert.equal(os.travellers.attendants_planned, 0);
+    assert.ok(os.assumption_codes.mandatory.includes('VISA_ATTENDANT_LIMIT'));
+  });
+
+  it('review G-1: an expired package is not the hospital package: not cited, no STALE_DATA flag, MISSING_DATA_HOSPITAL_PRICE', () => {
+    const pkgId = 'pkg_hosp_ccu_T01_tkr_2027q3';
+    for (const edit of [
+      (p: CandidateSet['hospital_packages'][number]) => { p.valid_until = '2027-06-30'; }, // the day before as_of
+      (p: CandidateSet['hospital_packages'][number]) => { (p as { status: string }).status = 'EXPIRED'; },
+    ]) {
+      const { optionSets: os } = gen((_r, cs) => { edit(cs.hospital_packages.find((p) => p.id === pkgId) as CandidateSet['hospital_packages'][number]); });
+      const t01 = os.option_sets.find((o) => o.hospital_id === 'hosp_ccu_T01');
+      const treatment = item(t01, 'hospital_treatment');
+      assert.ok(treatment !== undefined);
+      assert.ok(!treatment.source_record_ids.includes(pkgId), 'the expired package is not cited');
+      assert.ok(!treatment.flags.includes('STALE_DATA'), 'no "we will check again" flag on a package nobody may use');
+      assert.ok(os.screen.notices.includes('MISSING_DATA_HOSPITAL_PRICE'));
+      assert.ok(!os.screen.notices.includes('STALE_DATA'));
+      assert.ok(os.assumption_codes.mandatory.includes('HOSPITAL_PRICE_UNKNOWN'));
+    }
+  });
+
   it('balancedScores: an UNKNOWN value scores 0; a criterion where all known values tie scores 1', () => {
     const m = (id: string, km: number | null, mid: number | null): HospitalMetrics => ({ id, accreditations: 1, stayKm: km, inclMidpoint: mid, firstAppointmentDay: 10 });
     const scores = balancedScores([m('hosp_ccu_X1', 1, null), m('hosp_ccu_X2', 1, 500), m('hosp_ccu_X3', 2, 700)]);
@@ -133,6 +180,11 @@ describe('labels, ties and preferences (C-06, C-19, C-21, C-24)', () => {
     assert.deepEqual(full.options.map((o) => o.hospitalId), ['hosp_ccu_A3', 'hosp_ccu_A1']);
     assert.deepEqual(full.unplacedPreferred, ['hosp_ccu_A4']);
     const none = assignLabels({ metrics: metrics.map((x) => ({ ...x, inclMidpoint: null })), scores, priority: 'LOWEST_COST', preferred: [] });
+    // Review G-3 (contracts v1.4 §6.1): the priority option is never replaced. A2 and A3 preferred hold
+    // EARLIEST/LOWEST_COST-like slots; the only non-preferred option is the priority option, so A4 is not placed.
+    const kept = assignLabels({ metrics, scores, priority: 'BALANCED', preferred: ['hosp_ccu_A3', 'hosp_ccu_A4'], maxOptions: 2 });
+    assert.deepEqual(kept.options.map((o) => `${o.label}:${o.hospitalId}`), ['BALANCED:hosp_ccu_A1', 'LOWEST_COST:hosp_ccu_A3']);
+    assert.deepEqual(kept.unplacedPreferred, ['hosp_ccu_A4']);
     assert.deepEqual(none.skipped, [{ label: 'LOWEST_COST', reason: 'NO_KNOWN_VALUE' }, { label: 'EARLIEST', reason: 'BEST_TAKEN' }]);
   });
 });
@@ -254,6 +306,32 @@ describe('Wave-4, Complete, interpreters, accessibility, stale data, budget, ass
     assert.deepEqual(item(t02, 'hospital_treatment')?.flags, ['STALE_DATA']);
     assert.ok(os.warnings.some((w) => w.code === 'STALE_DATA' && w.item_id === item(t02, 'hospital_treatment')?.item_id));
     assert.ok(os.screen.notices.includes('STALE_DATA') && os.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+  });
+
+  it('review G-2: a stale rate card on a slot pick (rank 1) is flagged STALE_DATA, with the warning, the notice and STALE_DATA_PRESENT', () => {
+    const { optionSets: os } = gen((_r, cs) => { (cs.rate_cards.find((c) => c.id === 'rc_stay_ccu_T01_dbl') as { valid_until: string }).valid_until = '2027-06-30'; });
+    const a = os.option_sets.find((o) => o.hospital_id === 'hosp_ccu_T01');
+    for (const key of ['stay_pre', 'stay_recovery']) {
+      assert.ok(item(a, key)?.flags.includes('STALE_DATA'), key);
+      assert.ok(os.warnings.some((w) => w.code === 'STALE_DATA' && w.item_id === item(a, key)?.item_id), key);
+    }
+    assert.ok(os.screen.notices.includes('STALE_DATA') && os.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+  });
+
+  it('review G-2: a record last verified more than 6 months before as_of is stale; exactly 6 months is not', () => {
+    const at = (verified: string) => gen((_r, cs) => { (cs.procedure_protocols[1] as { verified_at: string }).verified_at = verified; }).optionSets;
+    const old = at('2026-12-31'); // as_of 2027-07-01: 6 months before is 2027-01-01
+    assert.deepEqual(item(old.option_sets.find((o) => o.hospital_id === 'hosp_ccu_T02'), 'hospital_treatment')?.flags, ['STALE_DATA']);
+    assert.ok(old.screen.notices.includes('STALE_DATA') && old.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+    const edge = at('2027-01-01');
+    assert.ok(!edge.screen.notices.includes('STALE_DATA') && !edge.assumption_codes.mandatory.includes('STALE_DATA_PRESENT'));
+  });
+
+  it('monthsBefore clamps to the month length; staleRecordIds reads valid_until and verified_at', () => {
+    assert.deepEqual(['2027-07-01', '2027-08-31', '2028-08-31', '2027-03-15'].map((d) => monthsBefore(d, 6)), ['2027-01-01', '2027-02-28', '2028-02-29', '2026-09-15']);
+    const cs = clone(CS);
+    (cs.rate_cards[0] as { verified_at: string }).verified_at = '2026-01-01';
+    assert.deepEqual([...staleRecordIds(cs)], [cs.rate_cards[0]?.id]);
   });
 
   it('budget: IN_BUDGET only where the low total fits; D8 WARN becomes a warning; no BUDGET_NOT_GIVEN', () => {

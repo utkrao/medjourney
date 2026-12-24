@@ -1,4 +1,4 @@
-// The renderer (WP-08; Engine Spec v1 §1 step 10 and §4; contracts v1.3 README §5.4, §7;
+// The renderer (WP-08; Engine Spec v1 §1 step 10 and §4; contracts v1.4 README §5.4, §7, §7.2;
 // schemas/RenderedPlan.v1.json; safety/notice-templates.md).
 //
 // Pure: every input is passed in (the clock's `created_at` too), nothing is read or written.
@@ -12,6 +12,10 @@
 //   engine values formatted per catalogue §7. The only model text shown is the clarifying
 //   questions; the model's explanation is shown only when `explanation_shown` is true, and
 //   is null otherwise, whatever the composition carries (C-20, QA A-1).
+// - v1.4: `rendered.warnings[]` stores each chip as shown (PC-2), with the catalogue §2 display
+//   rules applied here, not in the UI (D32; proposal 2); notices use their scope's template
+//   (PC-5); `[STALE_PERIOD]` is a slot (KD-1); an unknown official visa fee shows "Fee not known
+//   yet" (design note §6.3 proposal 3).
 // `renderNoticePlan` renders a plan with no options: NOTICE_ONLY (the screen stopped it) or
 // COORDINATOR_FALLBACK (validation failed after the retries, a refusal, a provider error).
 //
@@ -20,6 +24,7 @@
 
 import type { CandidateSet, CandidateSetHospital } from '../contracts/types/candidate-set.ts';
 import {
+  ITEM_FLAGS,
   NOTICE_CODES,
   WARNING_CODES,
   type AssumptionCode,
@@ -41,9 +46,10 @@ import type { RenderedPlan, RenderedPlanItem, RenderedPlanRenderedItem, Rendered
 import { findFxRate, weakestConfidence, type CostedItem, type OptionCost } from '../cost/cost.ts';
 import { compareIsoDates, daysBetween } from '../dates/dates.ts';
 import { twelveMonthsBefore } from '../generator/candidates.ts';
+import { staleRecordIds } from '../generator/stale.ts';
 import { convertRangeOutward, roundRangeOutward } from '../money/money.ts';
 import type { RuleRun } from '../rules/run.ts';
-import { ASSUMPTION_TEMPLATES, confidenceTemplate, HEADLINE_TEMPLATES, missingTemplate, NOTICE_TEMPLATES, statusTemplate, text, titleTemplate, visaRouteTemplate } from './catalogue.ts';
+import { ASSUMPTION_TEMPLATES, chipText, confidenceTemplate, HEADLINE_TEMPLATES, missingTemplate, noticeTemplate, statusTemplate, text, titleTemplate, visaRouteTemplate, type NoticeScope } from './catalogue.ts';
 import { fillSlots, formatCountRange, formatDate, formatDateRange, formatKm, formatMoney, formatMoneyRange, tierWord } from './format.ts';
 
 export const TIME_ZONE = 'Asia/Kolkata';
@@ -61,6 +67,8 @@ export type RenderConfig = {
   attendant_limit_default: number;
   /** Local display rounding for the user-arranged total (README Q11: 100), as the cost engine rounds the others. */
   local_rounding_major_units: number;
+  /** `[STALE_PERIOD]` and the stale-record rule (contracts v1.4 README §6.2 stale_after_months: 6). */
+  stale_after_months: number;
 };
 
 export type PlanIds = { plan_id: string; itinerary_id: string; ai_trace_id: string | null };
@@ -72,9 +80,12 @@ export class RenderError extends Error {
 // ---------------------------------------------------------------------------------
 // Notices
 
-/** A notice's text with its slots filled (catalogue "Slots"). */
-export function noticeText(code: NoticeCode, config: RenderConfig): string {
-  let t = text(NOTICE_TEMPLATES[code]);
+/** `[STALE_PERIOD]` as shown: "6 months" (catalogue slots, v1.4 KD-1). */
+export const stalePeriod = (config: Pick<RenderConfig, 'stale_after_months'>): string => `${config.stale_after_months} months`;
+
+/** A notice's text with its slots filled (catalogue "Slots"), in its scope (v1.4, PC-5: TURN texts make no promise). */
+export function noticeText(code: NoticeCode, config: RenderConfig, scope: NoticeScope = 'PLAN'): string {
+  let t = text(noticeTemplate(code, scope)).replaceAll('[STALE_PERIOD]', stalePeriod(config));
   t = t.replace(/\s*\{\?HOTLINE: ([^}]*)\}/, (_whole, sentence: string) => (config.hotline === null ? '' : ` ${sentence.replace('[HOTLINE]', config.hotline)}`));
   t = config.reply_time === null ? t.replace(/ \[REPLY_TIME\]/g, '') : t.replaceAll('[REPLY_TIME]', config.reply_time);
   if (t.includes('[EMERGENCY NUMBER]')) {
@@ -84,7 +95,22 @@ export function noticeText(code: NoticeCode, config: RenderConfig): string {
   return t;
 }
 
-const noticesOf = (codes: readonly NoticeCode[]) => codes.map((code) => ({ code, template_id: NOTICE_TEMPLATES[code] }));
+// A stored plan's notices are PLAN scope: a plan version is the record (v1.4, PC-5).
+const noticesOf = (codes: readonly NoticeCode[]) => codes.map((code) => ({ code, template_id: noticeTemplate(code, 'PLAN') }));
+
+/**
+ * `rendered.warnings[]` (v1.4, PC-2): one entry per warning, same order, with catalogue §2's display rules, per option:
+ * no text → not shown ("never shown", "notice only"); D32: ARRIVAL_TOO_LATE is not shown where FLIGHT_LANDS_TOO_LATE is;
+ * proposal 2: VISA_LEAD_NOT_MET is shown (with D4's text) only where VISA_TIMING_AT_RISK is not.
+ */
+export function renderedWarnings(warnings: readonly OptionSetsWarning[], slots: Record<string, string>): RenderedPlan['rendered']['warnings'] {
+  const on = (option: string | null | undefined, code: string) => warnings.some((w) => w.code === code && (w.option_id ?? null) === (option ?? null));
+  return warnings.map((w) => {
+    const chip = chipText(w.code);
+    const hidden = chip === null || (w.code === 'ARRIVAL_TOO_LATE' && on(w.option_id, 'FLIGHT_LANDS_TOO_LATE')) || (w.code === 'VISA_LEAD_NOT_MET' && on(w.option_id, 'VISA_TIMING_AT_RISK'));
+    return { code: w.code, option_id: w.option_id ?? null, item_id: w.item_id ?? null, text: hidden ? null : fillSlots(chip, slots), shown: !hidden };
+  });
+}
 
 // ---------------------------------------------------------------------------------
 // Records
@@ -188,6 +214,8 @@ type Ctx = {
   items: Map<string, { item: OptionSetsItem; costed: CostedItem }>;
   milestones: Map<string, OptionSetsOptionSet['milestones'][number]>;
   hubCity: string;
+  /** Stale protocols, packages and rate cards (generator/stale.ts). */
+  stale: ReadonlySet<string>;
 };
 
 function costedOf(ctx: Ctx, itemId: string): { item: OptionSetsItem; costed: CostedItem } {
@@ -198,6 +226,8 @@ function costedOf(ctx: Ctx, itemId: string): { item: OptionSetsItem; costed: Cos
 
 function costText(item: OptionSetsItem, costed: CostedItem): string {
   const c = costed.cost;
+  // v1.4 (design note §6.3 proposal 3, D31): nobody quotes an official visa fee, so an unknown one is "Fee not known yet".
+  if (c === null && costed.excluded === 'VISA_FEE_UNKNOWN') return text('cst_fee_not_known.v1');
   if (c === null) return text(item.type === 'HOSPITAL_CONSULT' ? 'prc_in_hospital_package.v1' : 'cst_awaiting_quote.v1');
   return c.low_minor === c.high_minor
     ? fillSlots(text('cst_fixed.v1'), { 'US$ AMOUNT': formatMoney(c.low_minor, c.currency) })
@@ -450,7 +480,7 @@ function renderedItem(ctx: Ctx, item: OptionSetsItem, costed: CostedItem, confid
   };
 }
 
-function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsItem, costed: CostedItem, confidence: Confidence, reasons: readonly string[]): RenderedPlanItem {
+function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsItem, costed: CostedItem, confidence: Confidence, reasons: readonly string[], stale: boolean): RenderedPlanItem {
   const fare = item.type === 'FLIGHT' ? ctx.cs.flight_estimates.find((f) => item.source_record_ids.includes(f.id)) : undefined;
   const sources = item.source_record_ids.length > 0 ? item.source_record_ids : costed.price_record_ids;
   return {
@@ -460,7 +490,8 @@ function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsI
     type: item.type,
     provider_ref: costed.provider_ref,
     status: 'ESTIMATED',
-    flags: [...item.flags],
+    // STALE_DATA follows the final pick's records, not the generator's rank-1 pick (review G-2).
+    flags: ITEM_FLAGS.filter((f) => (f === 'STALE_DATA' ? stale : item.flags.includes(f))),
     confidence,
     source_ref: item.type === 'CONTINGENCY' ? 'config' : sources.join(';'),
     last_verified_at: fare === undefined ? null : fare.fetched_at.slice(0, 10),
@@ -478,10 +509,18 @@ function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsI
 // ---------------------------------------------------------------------------------
 // Plan-level lists
 
-/** Warnings and notices of the final plan, from the final rule runs (the model's picks), as the generator derives them (WP-05 step 5). */
-export function planSignals(os: OptionSets, runs: readonly RuleRun[]): { warnings: OptionSetsWarning[]; notices: NoticeCode[] } {
+/**
+ * Warnings and notices of the final plan, from the final rule runs (the model's picks), as the generator derives them (WP-05 step 5).
+ * `staleItems` (option ID → item IDs resting on a stale record, from the final picks; review G-2) replaces the generator's
+ * rank-1 STALE_DATA warnings and notice when given.
+ */
+export function planSignals(os: OptionSets, runs: readonly RuleRun[], staleItems?: ReadonlyMap<string, readonly string[]>): { warnings: OptionSetsWarning[]; notices: NoticeCode[] } {
   const warnings: OptionSetsWarning[] = [];
   const notices = new Set<NoticeCode>(os.screen.notices);
+  if (staleItems !== undefined) {
+    notices.delete('STALE_DATA');
+    if ([...staleItems.values()].some((ids) => ids.length > 0)) notices.add('STALE_DATA');
+  }
   os.option_sets.forEach((option, i) => {
     const run = runs[i];
     if (run === undefined) throw new RenderError(`no rule run for ${option.option_set_id}`);
@@ -499,8 +538,14 @@ export function planSignals(os: OptionSets, runs: readonly RuleRun[]): { warning
         }
       }
     }
-    // Warnings the generator raises outside the rules (e.g. STALE_DATA on an item) travel as they are.
-    for (const w of os.warnings) if (w.option_id === option.option_set_id && (w.rule_ref === null || w.rule_ref === undefined)) warnings.push({ ...w });
+    // Warnings the generator raises outside the rules (e.g. STALE_DATA on an item) travel as they are,
+    // except STALE_DATA when the final picks are given: then it follows them (review G-2).
+    for (const w of os.warnings) {
+      if (w.option_id !== option.option_set_id || (w.rule_ref !== null && w.rule_ref !== undefined)) continue;
+      if (staleItems !== undefined && w.code === 'STALE_DATA') continue;
+      warnings.push({ ...w });
+    }
+    for (const id of staleItems?.get(option.option_set_id) ?? []) warnings.push({ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: option.option_set_id, item_id: id });
   });
   for (const w of os.warnings) if (w.option_id === undefined || w.option_id === null) warnings.push({ ...w });
   return { warnings, notices: NOTICE_CODES.filter((c) => notices.has(c)) };
@@ -582,7 +627,7 @@ function assumptionSources(code: AssumptionCode, ctx: Ctx, residenceId: RecordId
       pushUnique(out, [residenceId, cs.hub?.id]);
       break;
     case 'STALE_DATA_PRESENT':
-      pushUnique(out, all.flatMap((x) => [...x.item.source_record_ids, ...x.costed.price_record_ids]).filter((id) => isStale(cs, id)));
+      pushUnique(out, all.flatMap((x) => [...x.item.source_record_ids, ...x.costed.price_record_ids]).filter((id) => ctx.stale.has(id)));
       break;
     case 'FX_CONVERTED':
       pushUnique(out, all.map((x) => x.costed.cost?.fx_rate_id));
@@ -593,11 +638,6 @@ function assumptionSources(code: AssumptionCode, ctx: Ctx, residenceId: RecordId
       break;
   }
   return out;
-}
-
-function isStale(cs: CandidateSet, id: string): boolean {
-  const lists: readonly (readonly { id: string; valid_until?: string | null }[])[] = [cs.procedure_protocols, cs.hospital_packages, cs.rate_cards];
-  return lists.some((l) => l.some((r) => r.id === id && typeof r.valid_until === 'string' && r.valid_until < cs.as_of));
 }
 
 function visaLines(visa: RenderedPlan['visa']): string[] {
@@ -664,7 +704,7 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
   if (input.costs.length !== os.option_sets.length || input.runs.length !== os.option_sets.length) throw new RenderError('one cost and one rule run per option');
   if (cs.hub === null) throw new RenderError('a plan needs the hub record');
 
-  const ctx: Ctx = { cs, os, config, costs: new Map(), totals: new Map(), items: new Map(), milestones: new Map(), hubCity: cs.hub.city };
+  const ctx: Ctx = { cs, os, config, costs: new Map(), totals: new Map(), items: new Map(), milestones: new Map(), hubCity: cs.hub.city, stale: staleRecordIds(cs, config.stale_after_months) };
   os.option_sets.forEach((option, i) => {
     const cost = input.costs[i] as OptionCost;
     if (cost.option_id !== option.option_set_id) throw new RenderError(`cost ${cost.option_id} is not for ${option.option_set_id}`);
@@ -679,7 +719,11 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
   });
 
   const residenceId = cs.countries.find((c) => c.iso2 === request.origin.country)?.id ?? null;
-  const signals = planSignals(os, input.runs);
+  // Review G-2: STALE_DATA follows the records of the final picks (the model may pick rank 2 or 3).
+  const isStaleItem = (item: OptionSetsItem, costed: CostedItem) => [...item.source_record_ids, ...costed.price_record_ids].some((id) => ctx.stale.has(id));
+  const staleItems = new Map(os.option_sets.map((o) => [o.option_set_id, o.items.filter((it) => isStaleItem(it, costedOf(ctx, it.item_id).costed)).map((it) => it.item_id)]));
+  const anyStale = [...staleItems.values()].some((ids) => ids.length > 0);
+  const signals = planSignals(os, input.runs, staleItems);
   const options: RenderedPlan['options'] = [];
   const renderedOptions: RenderedPlan['rendered']['options'] = [];
   for (const option of os.option_sets) {
@@ -691,7 +735,7 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
     for (const item of option.items) {
       const { costed } = costedOf(ctx, item.item_id);
       const confidence = itemConfidence(cs, item, costed);
-      items.push(structuredItem(ctx, option, item, costed, confidence, item.slot === null ? [] : (reasonsBySlot.get(item.slot) ?? [])));
+      items.push(structuredItem(ctx, option, item, costed, confidence, item.slot === null ? [] : (reasonsBySlot.get(item.slot) ?? []), isStaleItem(item, costed)));
       renderedItems.push(renderedItem(ctx, item, costed, confidence));
     }
     const headlineId = HEADLINE_TEMPLATES[option.label_code];
@@ -739,8 +783,12 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
 
   const visa = visaBlock(os, cs);
   const limit = String(cs.visa_rule?.attendant_limit ?? config.attendant_limit_default);
-  const assumptionSlots = { LIMIT: limit, TIER: tierWord(os.package_tier), HUB_CITY: cs.hub.city };
-  const assumptions = comp.assumptions.map((a) => {
+  const assumptionSlots = { LIMIT: limit, TIER: tierWord(os.package_tier), HUB_CITY: cs.hub.city, STALE_PERIOD: stalePeriod(config) };
+  // STALE_DATA_PRESENT follows the final records too (README §6.4, review G-2): added when the model's picks rest
+  // on a stale record and the composition lacks it; dropped when no final record is stale.
+  const codes = comp.assumptions.map((a) => a.code).filter((code) => code !== 'STALE_DATA_PRESENT' || anyStale);
+  if (anyStale && !codes.includes('STALE_DATA_PRESENT')) codes.push('STALE_DATA_PRESENT');
+  const assumptions = codes.map((code) => ({ code })).map((a) => {
     const id = ASSUMPTION_TEMPLATES[a.code];
     return { code: a.code, template_id: id, text_template: text(id), source_ids: assumptionSources(a.code, ctx, residenceId) };
   });
@@ -786,6 +834,7 @@ export function renderPlan(input: RenderPlanInput): RenderedPlan {
       missing_info: missing.map((m) => m.why_template),
       clarifying_questions: comp.clarifying_questions.map((q) => resolvePlaceholders(ctx, q)),
       notices: signals.notices.map((code) => ({ code, text: noticeText(code, config) })),
+      warnings: renderedWarnings(signals.warnings, { LIMIT: limit, STALE_PERIOD: stalePeriod(config) }),
     },
     validation: input.validation,
   };
@@ -855,6 +904,7 @@ export function renderNoticePlan(input: RenderNoticeInput): RenderedPlan {
       missing_info: [],
       clarifying_questions: [],
       notices: input.notices.map((code) => ({ code, text: noticeText(code, config) })),
+      warnings: renderedWarnings(input.warnings, { LIMIT: String(config.attendant_limit_default), STALE_PERIOD: stalePeriod(config) }),
     },
     validation: input.validation,
   };

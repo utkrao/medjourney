@@ -13,15 +13,15 @@ import { DEFAULT_PLANNER_CONFIG } from '../generator/config.ts';
 import { buildOptionRuleFacts } from '../rules/facts.ts';
 import { runRules } from '../rules/run.ts';
 import { clone, readContract } from '../test-support/contracts.ts';
-import { accreditationText, noticeText, planSignals, renderNoticePlan, renderPlan, RenderError, type RenderConfig, type RenderPlanInput } from './render.ts';
+import { accreditationText, noticeText, planSignals, renderedWarnings, renderNoticePlan, renderPlan, RenderError, type RenderConfig, type RenderPlanInput } from './render.ts';
 
 const request = readContract('examples/PlanRequest.E01.json') as PlanRequest;
 const cs = readContract('examples/CandidateSet.E01.json') as CandidateSet;
 const os = readContract('examples/OptionSets.E01.json') as OptionSets;
 const comp = readContract('examples/PlanComposition.E01.json') as PlanComposition;
 
-const CONFIG: RenderConfig = { reply_time: 'within 2 business days', hotline: null, emergency_number: null, explanation_shown: false, attendant_limit_default: 2, local_rounding_major_units: 100 };
-const versions = { generator_version: 'optgen-1.3.0', rules_version: 'rules-1.2.0', cost_engine_version: 'cost-1.2.0' };
+const CONFIG: RenderConfig = { reply_time: 'within 2 business days', hotline: null, emergency_number: null, explanation_shown: false, attendant_limit_default: 2, local_rounding_major_units: 100, stale_after_months: 6 };
+const versions = { generator_version: 'optgen-1.4.0', rules_version: 'rules-1.2.0', cost_engine_version: 'cost-1.2.0' };
 
 function input(over: Partial<RenderPlanInput> = {}): RenderPlanInput {
   const options = over.optionSets ?? os;
@@ -204,5 +204,101 @@ describe('request screen', () => {
     assert.deepEqual(screenTreatment(request, null), { notices: ['UNSUPPORTED_PROCEDURE'], warnings: [] });
     assert.deepEqual(screenTreatment({ ...request, procedure: { code: 'ORTHO_THR' } }, cs.treatment), { notices: ['UNSUPPORTED_PROCEDURE'], warnings: [] });
     assert.equal(screenTreatment(request, cs.treatment), null);
+  });
+});
+
+describe('review G-2: STALE_DATA follows the final picks, not the rank-1 picks', () => {
+  test('the model picks a rank-2 stay whose rate card is stale: flag, warning, notice and STALE_DATA_PRESENT are added', () => {
+    const set = clone(cs);
+    (set.rate_cards.find((c) => c.id === 'rc_stay_ccu_T04_dbl') as { valid_until: string }).valid_until = '2027-06-30';
+    const c = clone(comp);
+    for (const s of (c.options[0] as PlanComposition['options'][number]).selections) if (s.slot === 'STAY_PRE') Object.assign(s, { candidate_id: 'stay_ccu_T04', reason_codes: [] });
+    const plan = renderPlan(input({ candidateSet: set, composition: c }));
+    const stay = plan.options[0]?.items.find((it) => it.item_key === 'stay_pre');
+    assert.deepEqual(stay?.flags, ['STALE_DATA']);
+    assert.ok(plan.warnings.some((w) => w.code === 'STALE_DATA' && w.item_id === stay?.item_id));
+    assert.ok(!plan.options[0]?.items.find((it) => it.item_key === 'stay_recovery')?.flags.includes('STALE_DATA'), 'the recovery stay is still the fresh rank-1 pick');
+    assert.ok(plan.notices.some((n) => n.code === 'STALE_DATA'));
+    assert.equal(plan.assumptions.at(-1)?.code, 'STALE_DATA_PRESENT');
+    assert.ok(plan.assumptions.at(-1)?.source_ids.includes('rc_stay_ccu_T04_dbl'));
+  });
+
+  test('the generator flagged a stale rank-1 pick but the model picked a fresh one: the flag, warning, notice and assumption are dropped', () => {
+    const o = clone(os);
+    const a = o.option_sets[0] as OptionSets['option_sets'][number];
+    const stayPre = a.items.find((it) => it.item_key === 'stay_pre') as OptionSets['option_sets'][number]['items'][number];
+    stayPre.flags = ['STALE_DATA'];
+    o.warnings.push({ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: a.option_set_id, item_id: stayPre.item_id });
+    o.screen.notices = ['STALE_DATA'];
+    const c = clone(comp);
+    c.assumptions.push({ code: 'STALE_DATA_PRESENT' });
+    const plan = renderPlan(input({ optionSets: o, composition: c }));
+    assert.deepEqual(plan.options[0]?.items.find((it) => it.item_key === 'stay_pre')?.flags, []);
+    assert.ok(!plan.warnings.some((w) => w.code === 'STALE_DATA'));
+    assert.ok(!plan.notices.some((n) => n.code === 'STALE_DATA'));
+    assert.ok(!plan.assumptions.some((x) => x.code === 'STALE_DATA_PRESENT'));
+  });
+});
+
+describe('contracts v1.4 renderer rules', () => {
+  test('PC-2: rendered.warnings has one entry per warning, same order, with the chip text as shown', () => {
+    const plan = renderPlan(input());
+    assert.equal(plan.rendered.warnings.length, plan.warnings.length);
+    assert.deepEqual(plan.rendered.warnings[0], { code: 'RETURN_UNSCHEDULED', option_id: 'opt_A', item_id: null, text: 'Return flight: date not set until your hospital says you can travel', shown: true });
+  });
+
+  test('D32 and proposal 2: display rules per option; never-shown codes; slots filled', () => {
+    const w = (code: string, option_id: string | null = 'opt_A') => ({ code, severity: 'WARN', rule_ref: 'D1', option_id }) as never;
+    const out = renderedWarnings([w('ARRIVAL_TOO_LATE'), w('FLIGHT_LANDS_TOO_LATE'), w('ARRIVAL_TOO_LATE', 'opt_B'), w('VISA_LEAD_NOT_MET'), w('VISA_TIMING_AT_RISK'), w('VISA_LEAD_NOT_MET', 'opt_C'), w('PICKUP_MISMATCH'), w('HOLD_COUNTRY', null), w('ATTENDANT_LIMIT_EXCEEDED'), w('STALE_DATA')], { LIMIT: '2', STALE_PERIOD: '6 months' });
+    assert.deepEqual(out.map((x) => `${x.code}/${x.option_id}:${x.shown ? x.text : 'hidden'}`), [
+      'ARRIVAL_TOO_LATE/opt_A:hidden', // D32: D11's chip says it on this option
+      'FLIGHT_LANDS_TOO_LATE/opt_A:Your flight lands too close to your first appointment',
+      'ARRIVAL_TOO_LATE/opt_B:You would arrive too close to your first appointment', // no flight chip on opt_B
+      'VISA_LEAD_NOT_MET/opt_A:hidden', // proposal 2: D4's chip is on the option
+      'VISA_TIMING_AT_RISK/opt_A:The visa may not be ready before you arrive',
+      'VISA_LEAD_NOT_MET/opt_C:The visa may not be ready before you arrive', // shown with D4's text where D4's chip is absent
+      'PICKUP_MISMATCH/opt_A:hidden', // never shown
+      'HOLD_COUNTRY/null:hidden', // notice only
+      'ATTENDANT_LIMIT_EXCEEDED/opt_A:Up to 2 companions can travel on a medical attendant visa. Others need a different visa type',
+      'STALE_DATA/opt_A:Last checked over 6 months ago',
+    ]);
+    assert.ok(out.every((x) => (x.shown ? typeof x.text === 'string' : x.text === null)));
+  });
+
+  test('PC-5: TURN-scope kill switch and fallback texts make no promise; PLAN scope keeps it; NO_ALTERNATIVE and CHANGE_FAILED', () => {
+    assert.equal(noticeText('KILL_SWITCH', CONFIG, 'TURN'), 'Our online planner is paused right now. Your plan is saved as it is.');
+    assert.equal(noticeText('COORDINATOR_FALLBACK', CONFIG, 'TURN'), "We couldn't answer this online right now. Your plan is saved as it is. Nothing has been booked or charged.");
+    assert.match(noticeText('KILL_SWITCH', CONFIG), /Our team will prepare your plan within 2 business days\.$/);
+    for (const code of ['KILL_SWITCH', 'COORDINATOR_FALLBACK', 'NO_ALTERNATIVE', 'CHANGE_FAILED'] as const) assert.doesNotMatch(noticeText(code, CONFIG, 'TURN'), /our team will|\[|\{/i, code);
+    assert.equal(noticeText('NO_ALTERNATIVE', CONFIG), "We couldn't find another checked choice that fits. Your plan hasn't changed.");
+  });
+
+  test('KD-1: [STALE_PERIOD] fills the stale-data notice and assumption sentence; the stored template keeps the slot, no number word', () => {
+    assert.equal(noticeText('STALE_DATA', CONFIG), "Some details were last checked more than 6 months ago. We'll check them again before anything is arranged.");
+    const c = clone(comp);
+    c.assumptions.push({ code: 'STALE_DATA_PRESENT' });
+    const set = clone(cs);
+    (set.rate_cards.find((r) => r.id === 'rc_stay_ccu_T01_dbl') as { valid_until: string }).valid_until = '2027-06-30';
+    const plan = renderPlan(input({ composition: c, candidateSet: set }));
+    const i = plan.assumptions.findIndex((a) => a.code === 'STALE_DATA_PRESENT');
+    assert.equal(plan.assumptions[i]?.template_id, 'asm_stale_data_present.v3');
+    assert.match(plan.assumptions[i]?.text_template ?? '', /\[STALE_PERIOD\]/);
+    assert.equal(plan.rendered.assumptions[i], 'Some details were last checked more than 6 months ago. We will check them again before we arrange anything.');
+  });
+
+  test('design note §6.3 proposal 3: an unknown official visa fee shows "Fee not known yet", never "Awaiting quote"', () => {
+    const set = clone(cs);
+    set.visa_fees = [];
+    const plan = renderPlan(input({ candidateSet: set }));
+    const i = plan.options[0]!.items.findIndex((it) => it.type === 'VISA');
+    assert.equal(plan.options[0]!.items[i]!.cost, null);
+    assert.equal(plan.rendered.options[0]!.items[i]!.cost_text, 'Fee not known yet');
+    assert.equal(plan.rendered.options[0]!.items[i]!.confidence_text, 'Not in totals');
+  });
+
+  test('PC-6 headlines: EARLIEST and LOWEST_COST compare with "the options we suggested"', () => {
+    const plan = renderPlan(input());
+    assert.deepEqual(plan.options.map((o) => o.explain.headline_template_id), ['hdl_balanced.v1', 'hdl_earliest.v2', 'hdl_lowest_cost.v2']);
+    assert.match(plan.rendered.options[2]!.headline, /: the lowest estimated total of the options we suggested$/);
   });
 });

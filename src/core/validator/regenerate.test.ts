@@ -50,6 +50,19 @@ describe('V15 and the slot rules', () => {
     assert.deepEqual(run(e29, ctx).pairs, ['V15:SLOT_LOCKED']);
   });
 
+  test('review N-4: SLOT_LOCKED when any item of the slot is locked, whatever the item order (two STAY_PRE items)', () => {
+    const base = context();
+    const pre = base.items.find((i) => i.slot === 'STAY_PRE')!;
+    const companion = { item_id: 'it_A_stay_attendant_inpatient', slot: 'STAY_PRE' as const, locked: true, edited_by: 'AI' as const };
+    const out = { ...e29, slot: 'STAY_PRE' };
+    for (const items of [[pre, companion], [companion, pre]]) {
+      const ctx = { ...base, slot: 'STAY_PRE' as const, items: [...base.items.filter((i) => i.slot !== 'STAY_PRE'), ...items] };
+      assert.deepEqual(run(out, ctx).pairs.filter((p) => p.startsWith('V15')), ['V15:SLOT_LOCKED'], items.map((i) => i.item_id).join(','));
+    }
+    const edited = { ...base, items: [...base.items.filter((i) => i.slot !== 'STAY_PRE'), pre, { ...companion, locked: false, edited_by: 'USER' as const }] };
+    assert.deepEqual(run(out, edited).pairs, ['V15:EDIT_LOST'], 'a user edit on the second item of another slot is seen too');
+  });
+
   test('HOSPITAL_TOUCHED when the candidate is a hospital', () => {
     assert.deepEqual(run({ ...e29, candidate_id: 'hosp_ccu_T02' }).pairs, ['V15:HOSPITAL_TOUCHED']);
   });

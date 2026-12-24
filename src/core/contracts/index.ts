@@ -1,4 +1,4 @@
-// Contracts v1.3 in code (WP-02; ADR-013): the closed-list checker, the Common enums
+// Contracts v1.4 in code (WP-02; ADR-013): the closed-list checker, the Common enums
 // as runtime values, and a type for every schema. Loading the schema files is the
 // caller's job (src/core does no I/O): pass the parsed JSON to createChecker.
 

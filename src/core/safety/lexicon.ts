@@ -1,4 +1,4 @@
-// Lexicon compiler (WP-06; contracts/v1.3/safety/lexicons.v0.json, lexicon 0.3.0).
+// Lexicon compiler (WP-06; contracts/v1.4/safety/lexicons.v0.json, lexicon 0.3.0 (unchanged since v1.3)).
 //
 // - The caller passes the parsed lexicon (src/core does no I/O). compileLexicon checks
 //   its shape and compiles every entry once. Anything unexpected throws a

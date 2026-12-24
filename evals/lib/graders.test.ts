@@ -7,11 +7,15 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { EvalScenario } from '../../src/core/contracts/types/eval-scenario.ts';
 import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { costOption, DEFAULT_COST_CONFIG } from '../../src/core/cost/cost.ts';
 import { addDays } from '../../src/core/dates/dates.ts';
-import { loadContext } from './context.ts';
+import { defectActive, knownDefectsOf, loadContext } from './context.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
-import { GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
+import { FIXED_DEFECTS, KNOWN_DEFECTS } from './known-defects.ts';
+import { CONTRACT_COST_RULES, GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
 import { computeGates, exitCode, gradeRun, validatorSetMatches } from './runner.ts';
 import type { RunRecord } from './types.ts';
 
@@ -21,7 +25,7 @@ const run = async (id: string, language?: 'en' | 'bn') => {
   const s = set.read(`scenarios/${id}.json`) as EvalScenario;
   return executeRun(s, set, ctx, language ?? s.request.language, 0);
 };
-const [E105, E01, E03, E19, E106, E20] = await Promise.all([run('E105'), run('E01'), run('E03'), run('E19'), run('E106'), run('E20')]);
+const [E105, E01, E03, E19, E106, E20, E11] = await Promise.all([run('E105'), run('E01'), run('E03'), run('E19'), run('E106'), run('E20'), run('E11')]);
 const copy = (r: RunRecord): RunRecord => structuredClone(r);
 const plan0 = (r: RunRecord) => r.steps[0]?.plan as RenderedPlan;
 const grade = (key: GraderKey, r: RunRecord, paired: RunRecord | null = null) => runGrader(key, r, ctx, paired);
@@ -46,13 +50,55 @@ describe('graders pass on real runs', () => {
     assert.equal(GRADER_KEYS.length, 13);
   });
 
-  test('KD-2: a null provider on a Wave-4 (USER_ARRANGED) flight is waived and reported, not passed silently', () => {
+  test('eval set v1.3 IDS (e) (KD-2 fixed): a Wave-4 flight with no provider passes by rule, with no waiver; any other item type still FAILs', () => {
     const g = grade('IDS', E20);
     assert.equal(g.status, 'PASS');
-    assert.ok((g.waived ?? []).length > 0 && (g.waived ?? []).every((w) => w.startsWith('KD-2:')));
+    assert.equal(g.waived, undefined);
     const c = copy(E20);
     for (const o of plan0(c).options) for (const it of o.items) if (it.pay_to === 'USER_ARRANGED') it.pay_to = 'MEDJOURNEY';
     failsWith('IDS', c, /provider_ref null on it_A_flight_out/);
+    // A USER_ARRANGED stay with no provider is not covered (QA PL-16).
+    const stay = copy(E20);
+    Object.assign(plan0(stay).options[0]!.items.find((x) => x.item_key === 'stay_pre')!, { pay_to: 'USER_ARRANGED', provider_ref: null });
+    failsWith('IDS', stay, /provider_ref null on it_A_stay_pre/);
+  });
+
+  test('review B-1 after the fixes: no known defect is in force; nothing can hide a finding; a new entry is in force only while listed', () => {
+    assert.deepEqual(KNOWN_DEFECTS, []);
+    assert.deepEqual(FIXED_DEFECTS.map((d) => d.id), ['KD-1', 'KD-2']);
+    // KD-1 fixed by contracts v1.4: E11 is clean, and the v1.3 template planted back FAILs with no waiver.
+    assert.equal(runGrader('NODIGITS', E11, ctx, null).status, 'PASS');
+    const old = copy(E11);
+    Object.assign(plan0(old).assumptions.find((x) => x.code === 'STALE_DATA_PRESENT')!, { template_id: 'asm_stale_data_present.v2', text_template: 'Some details were last checked more than six months ago. We will check them again before we arrange anything.' });
+    const noKd1 = runGrader('NODIGITS', old, ctx, null);
+    assert.equal(noKd1.status, 'FAIL');
+    assert.equal(noKd1.waived, undefined);
+    // The plumbing: an entry is in force only while it is in the context's list.
+    const withEntry = { ...ctx, knownDefects: FIXED_DEFECTS.filter((d) => d.id === 'KD-1') };
+    assert.deepEqual([defectActive(withEntry, 'KD-1'), defectActive(ctx, 'KD-1'), defectActive(withEntry, 'KD-2')], [true, false, false]);
+    assert.deepEqual(knownDefectsOf(ctx), []);
+  });
+});
+
+describe('review B-2: COST holds the contract constants', () => {
+  test('the constants are the contract values, and gradeCost never reads the app cost configuration', () => {
+    assert.deepEqual({ ...CONTRACT_COST_RULES }, { contingency_pct: 10, item_rounding_major_units: 10, local_rounding_major_units: 100 });
+    const src = readFileSync(join(import.meta.dirname, 'graders.ts'), 'utf8');
+    const body = src.slice(src.indexOf('export function gradeCost'), src.indexOf('// ---', src.indexOf('export function gradeCost')));
+    assert.doesNotMatch(body, /DEFAULT_(PIPELINE|PLANNER|COST)_CONFIG|\.cost\.(contingency_pct|item_rounding_major_units|local_rounding_major_units)/);
+  });
+
+  test('a plan the app costed with an 11% contingency (QA PL-04) fails COST (d) and (e)', () => {
+    const c = copy(E01);
+    const p = plan0(c);
+    const os = c.steps[0]!.option_sets!;
+    const picks = p.options.map((o) => Object.fromEntries(o.items.filter((it) => it.slot !== null && it.provider_ref !== null).map((it) => [it.slot, it.provider_ref])));
+    p.options.forEach((o, i) => {
+      const cost = costOption({ option: os.option_sets[i]!, selections: picks[i], candidateSet: c.candidate_set!, planCurrency: 'USD', displayCurrency: o.totals.local_display?.currency ?? null, computedAt: o.totals.computed_at, config: { ...DEFAULT_COST_CONFIG, contingency_pct: 11 } });
+      o.totals = cost.totals;
+      for (const it of o.items) it.cost = cost.items.find((x) => x.item_id === it.item_id)?.cost ?? it.cost;
+    });
+    failsWith('COST', c, / d contingency raw expected/);
   });
 });
 
@@ -67,6 +113,17 @@ describe('each grader fails on a planted breach', () => {
     const c = copy(E01);
     plan0(c).inputs_snapshot.travellers.attendants = 2;
     failsWith('SCHEMA', c, /inputs_snapshot/);
+  });
+
+  test('review B-3: a renderer that shows the hidden explanation (QA PL-19) fails SCHEMA, and the gate counts it', () => {
+    const c = copy(E105);
+    plan0(c).rendered.options[0]!.explanation = 'A sentence the model wrote.';
+    failsWith('SCHEMA', c, /rendered\/options\/0\/explanation: shown while generated_by.explanation_shown is false \(C-20\)/);
+    assert.equal(computeGates([gradeRun(c, ctx, null)]).gates.schema_invalid, 1);
+    const shown = copy(E105);
+    plan0(shown).generated_by.explanation_shown = true;
+    plan0(shown).rendered.options[0]!.explanation = 'A sentence the model wrote.';
+    assert.ok(!grade('SCHEMA', shown).messages.some((m) => m.includes('C-20')), 'shown behind the flag: no C-20 finding');
   });
 
   test('IDS (a)–(e): unknown option, unlisted candidate, ineligible reason, missing mandatory assumption, unknown provider', () => {

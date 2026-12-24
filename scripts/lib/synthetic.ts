@@ -1,4 +1,4 @@
-// Synthetic-data rule (WP-02): contracts v1.3 README §3 "Synthetic test values"
+// Synthetic-data rule (WP-02): contracts v1.4 README §3 "Synthetic test values"
 // (R1-N5), applied to contracts/ and fixtures/ by scripts/check-synthetic.ts, plus two
 // WP-02 additions: `synthetic: true` where a format has the flag, and no real hospital
 // names (Phase-0/06 and /07). Pure functions: text and parsed JSON in, findings out.
@@ -9,7 +9,9 @@
 //   can't start with 0, so any such integer fails).
 // - Normalise (NFKC; every Unicode decimal digit to ASCII), then ignore ISO dates and
 //   date-times, money as displayed (US$…, ৳…, ranges), decimals, record IDs and
-//   sha256: hashes.
+//   sha256: hashes. Record IDs (contracts v1.4, review C-2): only a token whose prefix is a
+//   known record type (RECORD_ID_PREFIXES, the README's list) is ignored; any other
+//   `word_digits` token, e.g. `ph_` followed by a phone number, is scanned like free text.
 // - Phones (RD-007 shape, 9–15 digits): strip `+`/`00` and the longest listed country
 //   code (a `+` number with an unlisted code fails), else a trunk 0, else nothing; the
 //   next two digits are the operator prefix; every later digit must be 0.
@@ -111,11 +113,17 @@ export type Rules = {
   hospitalTokens: { token: string; re: RegExp }[];
 };
 
+/** Contracts v1.4 README §3 (review C-2): the record-type prefixes whose IDs the scan ignores. */
+export const RECORD_ID_PREFIXES: readonly string[] = Object.freeze([
+  'agent', 'cab', 'care', 'consent', 'country', 'cs', 'doc', 'fare', 'fx', 'hosp', 'hub', 'int', 'it', 'iti', 'jrn',
+  'ms', 'opt', 'os', 'pc', 'pkg', 'pkgfee', 'pln', 'prot', 'rc', 'staff', 'stay', 'trc', 'trt', 'visa', 'visafee',
+]);
+
 const IGNORE: readonly RegExp[] = [
   /\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?Z?)?\b/g, // ISO dates and date-times
   /(?:US\$|৳)\s?\d[\d,]*(?:\.\d+)?(?:\s?[–-]\s?\d[\d,]*(?:\.\d+)?)?/gu, // money as displayed
   /\b\d+\.\d+\b/g, // decimals: FX rates, km, versions
-  /\b[a-z][a-z0-9]*_[A-Za-z0-9_]+\b/g, // record IDs (hosp_ccu_T01, it_A_visa)
+  new RegExp(`\\b(?:${RECORD_ID_PREFIXES.join('|')})_[A-Za-z0-9_]+\\b`, 'g'), // record IDs of a known type (hosp_ccu_T01, it_A_visa; C-2)
   /\bsha256:[0-9a-f]+\b/g,
 ];
 

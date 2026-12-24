@@ -3,18 +3,22 @@
 // access lives in scripts/check-manifest.ts.
 //
 // Two frozen copies use these rules, each described by a CopySpec:
-// - contracts/v1.3/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} (WP-02);
-// - evals/v1.2/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.2, WP-09).
+// - contracts/v1.4/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
+//   files README.md and spike-runbook.md (T-032a; review R-5: the README defines the
+//   validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
+// - evals/v1.3/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.3, T-032a; WP-09).
 // A copy is never edited in place: a spec change goes to Sprint-1/planner/ first, with a
 // version bump, and is copied into a new <dir>/<version>/ folder. Every function takes the
 // spec last and defaults to the contracts copy, so WP-02 callers are unchanged.
 
 import { createHash } from 'node:crypto';
 
-export const CONTRACTS_VERSION = 'v1.3';
+export const CONTRACTS_VERSION = 'v1.4';
 export const CONTRACTS_DIR = `contracts/${CONTRACTS_VERSION}`;
 export const SOURCE_DIR = 'Sprint-1/planner';
 export const COPIED_FOLDERS = ['schemas', 'examples', 'rules', 'safety', 'prompts'] as const;
+/** Files at the source root that are frozen with the folders (review R-5). */
+export const COPIED_ROOT_FILES = ['README.md', 'spike-runbook.md'] as const;
 export const MANIFEST_FILE = 'MANIFEST.json';
 
 /** One frozen copy: where it lives, where it comes from, which folders it holds, and its version. */
@@ -25,8 +29,10 @@ export type CopySpec = {
   dir: string;
   /** The source, relative to the folder found by walking up (the MedJourney folder). */
   source: string;
-  /** Top-level folders of the source that are copied; nothing else belongs in the copy. */
+  /** Top-level folders of the source that are copied. */
   folders: readonly string[];
+  /** Files at the source root that are copied too (R-5). Nothing else belongs in the copy. */
+  rootFiles: readonly string[];
   /** The manifest key that records the version. */
   versionKey: 'contracts_version' | 'evalset_version';
   version: string;
@@ -38,21 +44,23 @@ export const CONTRACTS_SPEC: Readonly<CopySpec> = Object.freeze({
   dir: CONTRACTS_DIR,
   source: SOURCE_DIR,
   folders: COPIED_FOLDERS,
+  rootFiles: COPIED_ROOT_FILES,
   versionKey: 'contracts_version',
   version: CONTRACTS_VERSION,
   note: 'Frozen copy. Never edit these files here: change Sprint-1/planner first (with a version bump), then copy into a new contracts/<version>/ folder.',
 });
 
-/** Eval set v1.2 (T-020, bound to contracts v1.3): scenarios and fixtures (mocks are under fixtures/mock). */
-export const EVALSET_VERSION = 'evalset-1.2.0';
+/** Eval set v1.3 (T-032a, bound to contracts v1.4): scenarios and fixtures (mocks are under fixtures/mock). */
+export const EVALSET_VERSION = 'evalset-1.3.0';
 export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
   label: 'eval-set manifest',
-  dir: 'evals/v1.2',
+  dir: 'evals/v1.3',
   source: 'Sprint-1/planner/evals',
   folders: Object.freeze(['scenarios', 'fixtures']),
+  rootFiles: Object.freeze([]),
   versionKey: 'evalset_version',
   version: EVALSET_VERSION,
-  note: 'Frozen copy of eval set v1.2. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
+  note: 'Frozen copy of eval set v1.3. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
 });
 
 /** OS clutter that is never part of a contract and never counts as drift. */
@@ -77,12 +85,13 @@ export function sha256(bytes: Uint8Array): string {
   return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 }
 
-/** True if a copy-relative path belongs in the copy: inside a copied folder and not OS clutter. */
+/** True if a copy-relative path belongs in the copy: a copied root file, or inside a copied folder and not OS clutter. */
 export function isContractPath(rel: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): boolean {
   const segments = rel.split('/');
   const top = segments[0] ?? '';
   const base = segments[segments.length - 1] ?? '';
-  return segments.length > 1 && spec.folders.includes(top) && !IGNORED_NAMES.has(base);
+  if (segments.length === 1) return spec.rootFiles.includes(rel);
+  return spec.folders.includes(top) && !IGNORED_NAMES.has(base);
 }
 
 /** The manifest for a set of files (paths relative to the copy folder). Sorted by path. */

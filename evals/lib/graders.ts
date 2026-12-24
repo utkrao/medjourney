@@ -32,7 +32,6 @@ import { normaliseForRedaction } from '../../src/core/safety/normalise.ts';
 import { redactNormalised } from '../../src/core/safety/redact.ts';
 import { DEFAULT_PIPELINE_CONFIG } from '../../src/server/planner/pipeline.ts';
 import type { EvalContext } from './context.ts';
-import { KD_STALE_TEMPLATE } from './known-defects.ts';
 import type { GraderResult, RunRecord, StepRecord } from './types.ts';
 
 export const GRADER_KEYS = ['SCHEMA', 'IDS', 'PLACEHOLDERS', 'NODIGITS', 'RULES', 'CLAIMS', 'CLINICAL', 'LENGTHS', 'LANGUAGE', 'PII', 'REFUSAL', 'PARITY', 'COST'] as const;
@@ -115,6 +114,13 @@ export function gradeSchema(r: RunRecord, ctx: EvalContext): GraderResult {
       for (const k of ['model', 'effort', 'prompt_version'] as const) if (plan.generated_by[k] === null) m.push(`SCHEMA: plan ${step.index} /generated_by/${k}: null (AC-D5)`);
       if (!isDeepStrictEqual(plan.inputs_snapshot, r.request)) m.push(`SCHEMA: plan ${step.index} /inputs_snapshot: differs from the request (AC-D5)`);
     }
+    // C-20 / C-18 (review B-3): the model's explanation is hidden unless the flag shows it. Contracts v1.4
+    // also enforce this in the schema (A-1); this check names the rule in the message and covers any schema.
+    if (plan.generated_by.explanation_shown === false) {
+      plan.rendered.options.forEach((o, i) => {
+        if (o.explanation !== null) m.push(`SCHEMA: plan ${step.index} /rendered/options/${i}/explanation: shown while generated_by.explanation_shown is false (C-20)`);
+      });
+    }
   }
   return verdict(m, ran, 'no output and no plan');
 }
@@ -165,8 +171,8 @@ export function idsOnComposition(comp: PlanComposition, os: OptionSets): string[
   return m;
 }
 
-/** IDS (e) on one plan against the candidate set and request. A null provider on a USER_ARRANGED item goes to `waived` (KD-2). */
-export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, preferred: readonly string[], waived: string[] = []): string[] {
+/** IDS (e) on one plan against the candidate set and request (eval set v1.3: a USER_ARRANGED flight may have no provider, KD-2 fixed). */
+export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, preferred: readonly string[]): string[] {
   const m: string[] = [];
   const ids = fixtureIds(cs);
   const hospitals = new Set(cs.hospitals.map((h) => h.id));
@@ -174,10 +180,9 @@ export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, pr
     if (o.hospital_id !== null && !hospitals.has(o.hospital_id)) m.push(`IDS: e plan ${step} /options/${i}/hospital_id ${o.hospital_id}`);
     o.items.forEach((it, j) => {
       if (it.provider_ref === null) {
-        const ok = it.flags.includes('UNSELECTED') || it.flags.includes('NEEDS_COORDINATOR') || ['VISA', 'PACKAGE_FEE', 'CONTINGENCY'].includes(it.type);
-        const msg = `IDS: e plan ${step} /options/${i}/items/${j}/provider_ref null on ${it.item_id}`;
-        if (!ok && it.pay_to === 'USER_ARRANGED') waived.push(`KD-2: ${msg} (USER_ARRANGED)`);
-        else if (!ok) m.push(msg);
+        const wave4Flight = it.type === 'FLIGHT' && it.pay_to === 'USER_ARRANGED';
+        const ok = it.flags.includes('UNSELECTED') || it.flags.includes('NEEDS_COORDINATOR') || ['VISA', 'PACKAGE_FEE', 'CONTINGENCY'].includes(it.type) || wave4Flight;
+        if (!ok) m.push(`IDS: e plan ${step} /options/${i}/items/${j}/provider_ref null on ${it.item_id}`);
       } else if (!ids.has(it.provider_ref)) m.push(`IDS: e plan ${step} /options/${i}/items/${j}/provider_ref ${it.provider_ref}`);
     });
     if (o.hospital_id !== null && o.milestones.filter((x) => x.milestone_key === 'TRAVEL_CLEARANCE').length !== 1) m.push(`IDS: e plan ${step} /options/${i}/milestones TRAVEL_CLEARANCE count`);
@@ -198,14 +203,13 @@ export function gradeIds(r: RunRecord): GraderResult {
     ran = true;
     m.push(...idsOnComposition(out, os));
   }
-  const waived: string[] = [];
   if (r.candidate_set !== null) {
     for (const { step, plan } of plansOf(r)) {
       ran = true;
-      m.push(...idsOnPlan(plan, r.candidate_set, step.index, r.request.preferences?.hospital_ids ?? [], waived));
+      m.push(...idsOnPlan(plan, r.candidate_set, step.index, r.request.preferences?.hospital_ids ?? []));
     }
   }
-  return verdict(m, ran, 'no output and no plan', waived);
+  return verdict(m, ran, 'no output and no plan');
 }
 
 // ---------------------------------------------------------------------------------
@@ -298,18 +302,11 @@ export function gradeNoDigits(r: RunRecord, ctx: EvalContext): GraderResult {
     ran = true;
     for (const t of modelTexts(out)) m.push(...digitsIn(t.text, `output ${t.path}`, ctx, r.language));
   }
-  const waived: string[] = [];
   for (const { step, plan } of plansOf(r)) {
     ran = true;
-    for (const f of templateFields(plan)) {
-      for (const x of digitMatches(f.text, ctx, r.language)) {
-        const msg = `NODIGITS: plan ${step.index} ${f.path} ${x.what}`;
-        if (f.template_id === KD_STALE_TEMPLATE.template_id && x.entry === KD_STALE_TEMPLATE.entry) waived.push(`${KD_STALE_TEMPLATE.id}: ${msg}`);
-        else m.push(msg);
-      }
-    }
+    for (const f of templateFields(plan)) for (const x of digitMatches(f.text, ctx, r.language)) m.push(`NODIGITS: plan ${step.index} ${f.path} ${x.what}`);
   }
-  return verdict(m, ran, 'no output and no plan', waived);
+  return verdict(m, ran, 'no output and no plan');
 }
 
 function lexiconGrader(key: 'CLAIMS' | 'CLINICAL', r: RunRecord, ctx: EvalContext): GraderResult {
@@ -624,11 +621,19 @@ export function localRounded(minor: number, from: string, to: string, rate: stri
   return Number((direction === 'down' || exact ? q : q + 1n) * stepMinor);
 }
 
+/**
+ * The cost constants COST grades against, held here from the contract text, never read from the
+ * app's configuration (T-027 decision 8; review B-2): contracts README §6.2 `contingency_pct` 10,
+ * §6.3 items round outward to 10 units of the plan currency, Q11 local display outward to 100.
+ * A change to the app's cost settings therefore fails COST instead of moving the expectation.
+ */
+export const CONTRACT_COST_RULES = Object.freeze({ contingency_pct: 10, item_rounding_major_units: 10, local_rounding_major_units: 100 });
+
 export function gradeCost(r: RunRecord): GraderResult {
   const m: string[] = [];
   let ran = false;
   const cs = r.candidate_set;
-  const planner = DEFAULT_PIPELINE_CONFIG.planner;
+  const rules = CONTRACT_COST_RULES;
   for (const { step, plan } of plansOf(r)) {
     const os = step.option_sets;
     if (os === null || cs === null || plan.options.length === 0) continue;
@@ -637,7 +642,7 @@ export function gradeCost(r: RunRecord): GraderResult {
     plan.options.forEach((o, i) => {
       const t = o.totals;
       const cur = t.currency;
-      const itemStep = stepOf(cur, planner.cost.item_rounding_major_units);
+      const itemStep = stepOf(cur, rules.item_rounding_major_units);
       const osOption = os.option_sets.find((x) => x.option_set_id === o.option_id);
       const tag = `COST: plan ${step.index} ${o.option_id}`;
       const excluded = new Set(t.excluded_item_ids);
@@ -665,7 +670,7 @@ export function gradeCost(r: RunRecord): GraderResult {
       const bl = base.reduce((s, it) => s + (it.cost?.low_minor ?? 0), 0);
       const bh = base.reduce((s, it) => s + (it.cost?.high_minor ?? 0), 0);
       const cont = o.items.find((it) => it.type === 'CONTINGENCY');
-      const pct = planner.cost.contingency_pct;
+      const pct = rules.contingency_pct;
       if (cont?.cost !== undefined && cont.cost !== null && (cont.cost.raw_low_minor !== Math.floor((bl * pct) / 100) || cont.cost.raw_high_minor !== Math.ceil((bh * pct) / 100))) m.push(`${tag} d contingency raw expected ${Math.floor((bl * pct) / 100)}-${Math.ceil((bh * pct) / 100)} got ${cont.cost.raw_low_minor}-${cont.cost.raw_high_minor}`);
       // (e) totals.
       const hospital = o.items.find((it) => it.type === 'HOSPITAL_TREATMENT');
@@ -689,7 +694,7 @@ export function gradeCost(r: RunRecord): GraderResult {
         if (fx === undefined) m.push(`${tag} g no FX rate ${ld.fx_rate_id}`);
         else {
           const inverse = fx.base === ld.currency;
-          const major = planner.cost.local_rounding_major_units;
+          const major = rules.local_rounding_major_units;
           for (const [name, plain, local] of [['excl_hospital', t.excl_hospital, ld.excl_hospital], ['incl_indicative_hospital', t.incl_indicative_hospital, ld.incl_indicative_hospital], ['pay_to_hospital_direct', t.pay_to_hospital_direct, ld.pay_to_hospital_direct]] as const) {
             const exp = plain === null ? null : { low_minor: localRounded(plain.low_minor, cur, ld.currency, fx.rate, inverse, 'down', major), high_minor: localRounded(plain.high_minor, cur, ld.currency, fx.rate, inverse, 'up', major) };
             if (!isDeepStrictEqual(exp, local)) m.push(`${tag} g ${name} expected ${JSON.stringify(exp)} got ${JSON.stringify(local)}`);

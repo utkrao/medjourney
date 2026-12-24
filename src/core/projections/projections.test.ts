@@ -201,10 +201,10 @@ describe('P3 (chat) from RenderedPlan.E01', () => {
     assert.deepEqual(checker.check('ModelView.v1.json#/$defs/P3', p3), []);
   });
 
-  test("assumption_codes follow the RenderedPlan (contract defect: ModelView.E01's P3 lists none, its source lists 8)", () => {
+  test('assumption_codes follow the RenderedPlan, and ModelView.E01 now lists the same 8 (contracts v1.4, review C-3)', () => {
     assert.deepEqual(p3.assumption_codes, rendered.assumptions.map((a) => a.code));
     assert.equal(p3.assumption_codes.length, 8);
-    assert.deepEqual(expected.chat!.P3.assumption_codes, [], 'if the example is fixed, update this test and the report');
+    assert.deepEqual(expected.chat!.P3.assumption_codes, p3.assumption_codes);
   });
 
   test('an invalid RenderedPlan is refused', () => {

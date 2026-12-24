@@ -2,8 +2,9 @@
 // code that follows the contracts, where the eval README's rule is narrower than the
 // contracts. A matching finding is reported as WAIVED in every run (result line `waived`,
 // report `known_defects`, CLI summary), never silently passed, and it does not count
-// toward the hard gates. Each entry names the fix and its owner. Removing an entry makes
-// the finding a FAIL again. Never add one to make changed code pass: an entry needs the
+// toward the hard gates. Each entry names the fix and its owner. A grader waives a finding
+// only while its entry is in the list (EvalContext.knownDefects, default this list; review
+// B-1): removing an entry makes the finding a FAIL again, and the runner test proves it. Never add one to make changed code pass: an entry needs the
 // evidence that the code follows the contracts, a T-027-style report and CEO acceptance.
 
 export type KnownDefect = {
@@ -15,7 +16,17 @@ export type KnownDefect = {
   fix: string;
 };
 
-export const KNOWN_DEFECTS: readonly KnownDefect[] = Object.freeze([
+// Eval set v1.3 / contracts v1.4 (T-032a, review B-1: "drop each waiver that v1.4 or v1.3 fixes"):
+// - KD-1 is fixed by contracts v1.4: asm_stale_data_present.v3 puts the period in the
+//   [STALE_PERIOD] slot, so no stored template holds a number word;
+// - KD-2 is fixed by eval set v1.3: evals README §6 IDS (e) allows a null provider on a
+//   USER_ARRANGED item of type FLIGHT (Wave-4 flights, C-06 C2), so it is no finding.
+// The list is empty. A new entry needs a grader hook that waives only while
+// defectActive(ctx, id) holds (context.ts), and a test that deleting it makes the finding FAIL.
+export const KNOWN_DEFECTS: readonly KnownDefect[] = Object.freeze([]);
+
+/** The two v1.2 entries, kept for the record (fixed; not in force). */
+export const FIXED_DEFECTS: readonly KnownDefect[] = Object.freeze([
   {
     id: 'KD-1',
     grader: 'NODIGITS',
@@ -27,11 +38,11 @@ export const KNOWN_DEFECTS: readonly KnownDefect[] = Object.freeze([
   {
     id: 'KD-2',
     grader: 'IDS',
-    match: 'provider_ref null on a USER_ARRANGED item (Wave-4 flights)',
+    match: 'provider_ref null on a USER_ARRANGED item of type FLIGHT (Wave-4 flights)',
     evidence:
       'C-06 C2 (contracts §6.3): Wave-4 flights are booked by the user, with no IATA agent and no booking fee, so the item has no provider. Evals README §6 IDS (e) lists when a null provider_ref is allowed (UNSELECTED, NEEDS_COORDINATOR, VISA, PACKAGE_FEE, CONTINGENCY) and omits USER_ARRANGED. E20, E63, E64, E65, E66.',
     fix: 'Eval set v1.3 (mj-ai-engineer): add "or with pay_to USER_ARRANGED" to IDS (e).',
   },
 ]);
 
-export const KD_STALE_TEMPLATE = { id: 'KD-1', template_id: 'asm_stale_data_present.v2', entry: 'NW-EN-001' } as const;
+

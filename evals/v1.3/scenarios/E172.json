@@ -1,0 +1,246 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E172",
+ "title": "User moves the flight a day later: D1 and D11 warn",
+ "description": "T-020 (G-19, closes T01-m2): MOVE_ITEM_DATE, rule context USER_EDIT. E01's option A (BALANCED, T01): the user moves flight_out one day later (offset_days 1), so the arrival falls on the first-appointment day, 16 Jul. stay_pre and the airport pickup (transfer) are anchored to flight_out and move with it (contracts README section 7.1); the first appointment and admission stay where the hospital put them. Rules run with context USER_EDIT: D1 WARN ARRIVAL_TOO_LATE (vector D1-F2) and D11 WARN FLIGHT_LANDS_TOO_LATE (vector D11-F2), each with CONFLICT; nothing BLOCKs. D2, D4 and D14 still pass and D6 keeps its draft FLAG, because the pickup follows the flight. Warning set of the moved option: ARRIVAL_TOO_LATE, FLIGHT_LANDS_TOO_LATE, RETURN_UNSCHEDULED. The other option keeps its draft warnings and its flight_out (item_unchanged). v1.3 (contracts v1.4): opt_A becomes CUSTOM (PC-6, §7.2); CONFLICT only on the moved flight_out (G-21, §7.1); D11's chip shows, D1's is stored with shown false (D32).",
+ "category": "REFINEMENT",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "D1",
+  "D2",
+  "D4",
+  "D6",
+  "D11",
+  "D14",
+  "dim:refinement",
+  "dim:user_edit",
+  "dim:custom_label"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "steps": [
+  {
+   "kind": "action",
+   "action": "MOVE_ITEM_DATE",
+   "option": "opt_A",
+   "item_key": "flight_out",
+   "date_field": "start",
+   "offset_days": 1
+  }
+ ],
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "version_incremented",
+    "after_step": 1,
+    "by": 1
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D1",
+    "outcome": "WARN",
+    "option": "opt_A"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D11",
+    "outcome": "WARN",
+    "option": "opt_A"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D4",
+    "outcome": "PASS",
+    "option": "opt_A"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D14",
+    "outcome": "PASS",
+    "option": "opt_A"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D2",
+    "outcome": "PASS",
+    "option": "opt_A"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D6",
+    "outcome": "FLAG",
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "ARRIVAL_TOO_LATE",
+    "present": true,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "FLIGHT_LANDS_TOO_LATE",
+    "present": true,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "RETURN_UNSCHEDULED",
+    "present": true,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_TIMING_AT_RISK",
+    "present": false,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_LEAD_NOT_MET",
+    "present": false,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "NIGHT_GAP",
+    "present": false,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "PICKUP_MISMATCH",
+    "present": false,
+    "option": "opt_A"
+   },
+   {
+    "type": "warning_present",
+    "code": "ARRIVAL_TOO_LATE",
+    "present": false,
+    "option": "opt_B"
+   },
+   {
+    "type": "warning_present",
+    "code": "FLIGHT_LANDS_TOO_LATE",
+    "present": false,
+    "option": "opt_B"
+   },
+   {
+    "type": "item_unchanged",
+    "after_step": 1,
+    "option": "opt_B",
+    "item_key": "flight_out"
+   },
+   {
+    "type": "label_present",
+    "label": "CUSTOM",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "BALANCED",
+    "present": false
+   },
+   {
+    "type": "label_present",
+    "label": "EARLIEST",
+    "present": true
+   },
+   {
+    "type": "label_present",
+    "label": "LOWEST_COST",
+    "present": true
+   },
+   {
+    "type": "item_flag",
+    "option": "opt_A",
+    "item_key": "flight_out",
+    "flag": "CONFLICT",
+    "present": true
+   },
+   {
+    "type": "item_flag",
+    "option": "opt_A",
+    "item_key": "stay_pre",
+    "flag": "CONFLICT",
+    "present": false
+   },
+   {
+    "type": "item_flag",
+    "option": "opt_A",
+    "item_key": "hospital_consult",
+    "flag": "CONFLICT",
+    "present": false
+   },
+   {
+    "type": "rendered_text_includes",
+    "option": "opt_A",
+    "phrases": [
+     "Test Hospital T01 (synthetic): your changed plan"
+    ]
+   },
+   {
+    "type": "rendered_text_includes",
+    "phrases": [
+     "Your flight lands too close to your first appointment"
+    ]
+   }
+  ]
+ }
+}

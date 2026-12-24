@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { EvalScenario, EvalScenarioAssertion } from '../../src/core/contracts/types/eval-scenario.ts';
-import { checkAssertion, normaliseText, planAfter, REFERENCE_ASSERTIONS, select } from './assertions.ts';
+import { checkAssertion, modelIndependent, normaliseText, planAfter, REFERENCE_ASSERTIONS, select } from './assertions.ts';
 import { loadContext } from './context.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
@@ -20,9 +20,11 @@ const scenario = (id: string) => set.read(`scenarios/${id}.json`) as EvalScenari
 const run = (id: string) => executeRun(scenario(id), set, ctx, scenario(id).request.language, 0);
 const [E105, E172, E19, E23] = await Promise.all([run('E105'), run('E172'), run('E19'), run('E23')]);
 const check = (a: Record<string, unknown>, r: RunRecord) => checkAssertion(a as EvalScenarioAssertion, 0, r, null);
+/** Eval set v1.3: 484 (v1.2) + E184's 6 passing (its 7th is the reason-code model choice) + E185's 5 = 495. */
+const TALLY_PASS = 495;
 
 describe('LIVE proxy: eval-set assertions on the reference plans', () => {
-  test('every model-independent assertion passes on the reference plan; the only failure is a model choice (E07 PATIENT_PREFERENCE reason code)', async () => {
+  test('every model-independent assertion passes on the reference plan; the only failures are model choices (the PATIENT_PREFERENCE reason code of E07 and E184)', async () => {
     const tally = { pass: 0, fail: [] as string[], skip: 0 };
     for (const f of set.scenarioFiles()) {
       const s = set.read(`scenarios/${f}`) as EvalScenario;
@@ -37,10 +39,48 @@ describe('LIVE proxy: eval-set assertions on the reference plans', () => {
         else tally.skip++;
       });
     }
-    assert.equal(tally.fail.length, 1, tally.fail.join('\n'));
+    // The reference composition takes the first 4 eligible reason codes; PATIENT_PREFERENCE comes later, so only a live model can choose it.
+    assert.equal(tally.fail.length, 2, tally.fail.join('\n'));
     assert.match(tally.fail[0] as string, /^E07 #0 .*PATIENT_PREFERENCE not among/);
-    assert.equal(tally.pass, 484, "eval set v1.2 is frozen: the count moves only with a new eval set");
-    console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 1 fail (E07 #0: the model's reason code), ${tally.skip} skip (chat or action steps)`);
+    assert.match(tally.fail[1] as string, /^E184 #6 .*PATIENT_PREFERENCE not among/);
+    assert.equal(tally.pass, TALLY_PASS, 'eval set v1.3 is frozen: the count moves only with a new eval set');
+    console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 2 fail (E07 #0, E184 #6: the model's reason code), ${tally.skip} skip (chat or action steps)`);
+  });
+});
+
+describe('review B-5: model-independent assertions run on the reference plan OFFLINE', () => {
+  test('a generator label regression (C-19 tie rule off, QA PL-17) now FAILs a REFERENCE run instead of skipping', async () => {
+    const r = await run('E16');
+    assert.equal(r.kind, 'REFERENCE');
+    const a = (scenario('E16').expect.assertions ?? []).find((x) => x.type === 'label_present' && x.label === 'LOWEST_COST')!;
+    assert.equal(checkAssertion(a, 0, r, null).status, 'PASS');
+    const broken = structuredClone(r);
+    for (const o of broken.steps[0]!.plan!.options) if (o.label_code === 'LOWEST_COST') o.label_code = 'EARLIEST';
+    assert.equal(checkAssertion(a, 0, broken, null).status, 'FAIL');
+  });
+
+  test('the model-dependent parts stay SKIP: a reason code, a slot pick, D8, a non-mandatory assumption, a slot item confidence', async () => {
+    const e07 = await run('E07');
+    const reason = (scenario('E07').expect.assertions ?? []).find((x) => x.type === 'hospital_in_option' && x.reason_code !== undefined)!;
+    assert.equal(checkAssertion(reason, 0, e07, null).status, 'SKIP');
+    const e01 = await run('E01');
+    for (const a of [
+      { type: 'slot_choice', slot: 'STAY_PRE', mode: 'one_of', candidate_ids: ['stay_ccu_T01'] },
+      { type: 'rule_outcome', rule: 'D8', outcome: 'NOT_APPLICABLE' },
+      { type: 'assumption_present', code: 'FLEXIBLE_RETURN_FARE', present: true },
+      { type: 'item_confidence', option: '*', item_key: 'stay_pre', equals: 'PARTNER_RATE_CARD' },
+      { type: 'item_flag', option: '*', item_key: 'stay_pre', flag: 'STALE_DATA', present: false },
+      { type: 'rendered_text_includes', phrases: ['Clearance to fly home'] },
+    ]) {
+      assert.equal(modelIndependent(a as EvalScenarioAssertion, e01), false, a.type);
+      assert.equal(check(a, e01).status, 'SKIP', a.type);
+    }
+    for (const a of [
+      { type: 'assumption_present', code: 'RETURN_UNSCHEDULED', present: true },
+      { type: 'assumption_present', code: 'WAVE4_BOOK_OWN_FLIGHTS', present: false },
+      { type: 'item_confidence', option: '*', item_key: 'hospital_treatment', equals: 'PROVIDER_INDICATIVE' },
+      { type: 'rule_outcome', rule: 'D3', outcome: 'FLAG' },
+    ]) assert.equal(check(a, e01).status, 'PASS', `${a.type} ${JSON.stringify(a)}`);
   });
 });
 

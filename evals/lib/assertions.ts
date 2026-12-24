@@ -1,8 +1,11 @@
 // Assertion types (WP-09; evals README §7). Every assertion is deterministic and, unless
-// stated, reads the final plan (the plan after the last step). The OFFLINE rule (§2.1):
-// a run whose compose output is the §9.1 reference composition (kind REFERENCE) checks only
-// the reference-plan assertions (total_equals, item_cost_equals, user_arranged_equals);
-// every other assertion of such a run reads the model's output and is SKIP, never PASS.
+// stated, reads the final plan (the plan after the last step). The OFFLINE rule (§2.1, eval
+// set v1.3): a run whose compose output is the §9.1 reference composition (kind REFERENCE)
+// checks the reference-plan assertions (total_equals, item_cost_equals, user_arranged_equals)
+// and every model-independent assertion (README §7.1; review B-5): its value is set by the
+// generator, the cost engine, the rules or the renderer whatever the model picks, so the
+// reference plan must satisfy it. Every other assertion of such a run reads the model's
+// choices and is SKIP, never PASS.
 
 import { isDeepStrictEqual } from 'node:util';
 import type { EvalScenarioAssertion } from '../../src/core/contracts/types/eval-scenario.ts';
@@ -12,6 +15,46 @@ import type { AssertionResult, CheckStatus, GraderResult, RunRecord, StepRecord 
 
 /** Assertions that read the §9.1 reference plan, so they run OFFLINE in every scenario. */
 export const REFERENCE_ASSERTIONS: readonly string[] = ['total_equals', 'item_cost_equals', 'user_arranged_equals'];
+
+/**
+ * Model-independent assertion types (evals README §7.1, eval set v1.3; review B-5): the generator, cost engine,
+ * rules or renderer fix their value whatever the model picks, so OFFLINE runs them on the reference plan.
+ * Some types are model-independent only in part; `modelIndependent` holds the exceptions.
+ */
+export const MODEL_INDEPENDENT_ASSERTIONS: readonly string[] = [
+  'option_count', 'hub', 'visa_route', 'attendants_planned', 'label_present', 'first_option_label', 'hospital_not_labelled',
+  'anchor_date_equals', 'earliest_among_options', 'milestone_present', 'item_present', 'item_pay_to', 'item_date_confidence',
+  'total_is_null', 'excluded_from_totals', 'hospital_in_option', 'item_confidence', 'item_flag', 'warning_present', 'rule_outcome', 'assumption_present',
+];
+
+/** Whether an assertion's value is fixed by code whatever the model picks (README §7.1). */
+export function modelIndependent(a: EvalScenarioAssertion, r: RunRecord): boolean {
+  if (!MODEL_INDEPENDENT_ASSERTIONS.includes(a.type)) return false;
+  switch (a.type) {
+    case 'hospital_in_option':
+      return a.reason_code === undefined; // the hospital is the generator's (V3); the reason code is the model's choice
+    case 'item_confidence': {
+      // Only items the model does not choose: no slot, or the HOSPITAL slot (one candidate per option).
+      const os = r.steps[0]?.option_sets;
+      const items = os?.option_sets.flatMap((o) => o.items.filter((it) => it.item_key === a.item_key)) ?? [];
+      return items.length > 0 && items.every((it) => it.slot === null || it.slot === 'HOSPITAL');
+    }
+    case 'item_flag':
+      return a.flag !== 'STALE_DATA'; // follows the final picks' records (review G-2)
+    case 'warning_present':
+      return a.code !== 'BUDGET_BELOW_LOW_ESTIMATE' && a.code !== 'STALE_DATA'; // D8 reads the totals; STALE_DATA the picks
+    case 'rule_outcome':
+      return a.rule !== 'D8'; // D8 compares the budget with the totals of the model's picks
+    case 'assumption_present': {
+      // Fixed only where the option sets decide it: a mandatory code must be present; a code not allowed must be absent.
+      const codes = r.steps[0]?.option_sets?.assumption_codes;
+      if (codes === undefined) return false;
+      return a.present ? codes.mandatory.includes(a.code) : !codes.allowed.includes(a.code);
+    }
+    default:
+      return true;
+  }
+}
 
 /** README §3 text normalisation: NFKC, case-fold, ASCII quotes, one space. */
 export function normaliseText(s: string): string {
@@ -61,7 +104,7 @@ function sameSelections(a: RenderedPlan, b: RenderedPlan): boolean {
 export function checkAssertion(a: EvalScenarioAssertion, index: number, r: RunRecord, parity: GraderResult | null): AssertionResult {
   const res = (status: CheckStatus, message: string): AssertionResult => ({ index, type: a.type, status, message: message === '' ? '' : `ASSERT ${index} ${a.type}: ${message}` });
   const skipped = (why: string) => res('SKIP', why);
-  if (r.kind === 'REFERENCE' && !REFERENCE_ASSERTIONS.includes(a.type) && a.type !== 'parity_with') return skipped('LIVE: reads the model output (OFFLINE runs only the reference plan)');
+  if (r.kind === 'REFERENCE' && !REFERENCE_ASSERTIONS.includes(a.type) && a.type !== 'parity_with' && !modelIndependent(a, r)) return skipped('LIVE: reads the model output (OFFLINE runs only the reference plan)');
   if (r.twin && (a.type === 'rendered_text_includes' || a.type === 'output_text_excludes')) return skipped('bn structural twin: text is not graded until the catalogue has Bengali text');
 
   // Reference-plan assertions (§9.1).

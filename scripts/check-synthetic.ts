@@ -2,7 +2,7 @@
 //
 //   node scripts/check-synthetic.ts
 //
-// Scans every file under contracts/ and fixtures/ with the contracts v1.3 README §3
+// Scans every file under contracts/ and fixtures/ with the contracts v1.4 README §3
 // rule, using the redaction patterns of the lexicon in the contracts copy. Also checks
 // `synthetic: true` where the format has the flag, and that no real hospital name from
 // Phase-0/06 and /07 appears (found by walking up from the repo root; warns and skips

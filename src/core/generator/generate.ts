@@ -46,6 +46,7 @@ import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, GeneratorInputError, type Pl
 import { assignLabels, balancedScores, isFullTie, type HospitalMetrics, type LabelResult } from './labels.ts';
 import { buildOption, rankOneStayKm, type BuiltOption, type Flights, type HospitalPlan, type PlanContext } from './options.ts';
 import { buildSchedule, planVisa } from './skeleton.ts';
+import { staleRecordIds } from './stale.ts';
 
 export type GenerateInput = {
   request: PlanRequest;
@@ -150,7 +151,10 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
     : cs.hospitals.filter((h) => h.verification_status === 'VERIFIED' && h.publishable && h.hub_code === hub && h.procedure_codes.includes(request.procedure.code));
   const planFor = (h: (typeof hospitals)[number] | null): HospitalPlan => {
     const protocol = h === null ? null : (cs.procedure_protocols.find((p) => p.hospital_id === h.id && p.procedure_code === request.procedure.code) ?? null);
-    const pkg = h === null ? null : (cs.hospital_packages.find((p) => p.hospital_id === h.id && p.procedure_code === request.procedure.code && p.status === 'ACTIVE') ?? null);
+    // C-28 (A-2) and review G-1: an expired or non-ACTIVE package is never the hospital's
+    // package, so it is not cited and the hospital price is UNKNOWN (the same rule as cost.ts).
+    const usable = (p: CandidateSet['hospital_packages'][number]) => p.status === 'ACTIVE' && (p.valid_until === null || p.valid_until >= asOf);
+    const pkg = h === null ? null : (cs.hospital_packages.find((p) => p.hospital_id === h.id && p.procedure_code === request.procedure.code && usable(p)) ?? null);
     return { hospital: h, package: pkg, schedule: buildSchedule({ request, asOf, visa, protocol, config }), languages: h?.languages ?? hubRecord.languages };
   };
   const cost = (option: OptionSetsOptionSet): OptionCost =>
@@ -257,7 +261,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   const notices = new Set<NoticeCode>();
   const warnings: OptionSetsWarning[] = [];
   const runs: RuleRun[] = [];
-  const stale = staleRecords(cs);
+  const stale = staleRecordIds(cs, config.stale_after_months);
   for (const f of finals) {
     const option = f.built.option;
     const run = runRules(
@@ -297,9 +301,10 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
       }
       notices.add('MISSING_DATA_NO_INTERPRETER');
     }
-    // Stale records are still used, flagged STALE_DATA (E11).
-    for (const item of option.items) {
-      if (!item.source_record_ids.some((id) => stale.has(id))) continue;
+    // Stale records are still used, flagged STALE_DATA (E11). A slot item's price records come
+    // from its rank-1 pick (the cost engine's price_record_ids), not source_record_ids (review G-2).
+    for (const [j, item] of option.items.entries()) {
+      if (!recordsOf(item, f.cost, j).some((id) => stale.has(id))) continue;
       item.flags = inOrder(ITEM_FLAGS, [...item.flags, 'STALE_DATA'] as ItemFlag[]);
       warnings.push({ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: option.option_set_id, item_id: item.item_id });
       notices.add('STALE_DATA');
@@ -339,12 +344,10 @@ function selectionBasis(label: LabelCode, plan: HospitalPlan, c: OptionCost, m: 
   }
 }
 
-/** IDs of records whose valid_until is before as_of (still used, flagged STALE_DATA). */
-function staleRecords(cs: CandidateSet): Set<string> {
-  const out = new Set<string>();
-  const lists: readonly (readonly { id: string; valid_until?: string | null }[])[] = [cs.procedure_protocols, cs.hospital_packages, cs.rate_cards];
-  for (const list of lists) for (const r of list) if (typeof r.valid_until === 'string' && r.valid_until < cs.as_of) out.add(r.id);
-  return out;
+/** The records an item rests on: its own sources plus the price records of its (rank-1) pick. */
+function recordsOf(item: OptionSetsOptionSet['items'][number], cost: OptionCost, index: number): string[] {
+  const costed = cost.items[index];
+  return [...item.source_record_ids, ...(costed !== undefined && costed.item_id === item.item_id ? costed.price_record_ids : [])];
 }
 
 /** README §6.4 order for mandatory codes; the rest in Common.v1 order. */
@@ -379,7 +382,7 @@ function assumptionCodes(p: {
   if (finals.some((f) => f.run.assumptions.includes('VISA_ATTENDANT_LIMIT'))) mandatory.add('VISA_ATTENDANT_LIMIT');
   if (ctx.flights.payTo === 'USER_ARRANGED') mandatory.add('WAVE4_BOOK_OWN_FLIGHTS');
   if (items.some((i) => i.type === 'CARE_SERVICE')) mandatory.add('CARE_TO_BE_CONFIRMED');
-  if (items.some((i) => i.source_record_ids.some((id) => p.stale.has(id)))) mandatory.add('STALE_DATA_PRESENT');
+  if (finals.some((f) => f.built.option.items.some((i, j) => recordsOf(i, f.cost, j).some((id) => p.stale.has(id))))) mandatory.add('STALE_DATA_PRESENT');
   // PACKAGE_TIER is mandatory when no package was chosen (C-05, provisional; evals E42 reading of Q4).
   if (request.preferences?.package === undefined) mandatory.add('PACKAGE_TIER');
 
