@@ -95,3 +95,14 @@ A lock version copies its parent and changes only `locked` (the consult and the 
 - X-6: a P10 recompute keeps its generator run in `WorkingSet.generated`; ADD_ITEM restores from the latest generator run. N-3: IN_THE_PAST runs before the rules, on the hub's date (`hubDate`). N-6, N-7: lock marks in a recompose and a recompute follow the pins.
 - N-4: P13 drops the plan's run buffers (`RunRegistry.forgetPlan`). N-5: the eval harness carries the relabelled composition between user edits.
 - X-7: OUT_OF_SCOPE is `ntc_out_of_scope.v2` ("…you can ask our team when you request this journey."), Q27.
+
+## Fix pass of QA T-046 (API v1.2.3; contracts v1.5.4)
+
+- R-1: P16 stops a P5 chat turn and a P7 regenerate (`src/server/api/cancel.ts`: `checkpoint` before each model call and before a version or reply is stored; `untilCancelled` races a call with the cancel). The run ends `done` CANCELLED with nothing stored and nothing sent after the cancel point. A call in flight is discarded when it returns (the transport has no abort: the J-1(b) gate stands), and its trace is written, flagged cancelled.
+- R-2: `checkServerFile` in `scripts/lib/import-boundary.ts` keeps network, mail and process modules, packages, imports from outside `src/`, and `fetch`, `sendBeacon`, `XMLHttpRequest`, `WebSocket` and `EventSource` out of `src/server`. Only `node-adapter.ts` keeps `node:http`, to serve. The P17 tests spy on every outbound hook and find no address leaving.
+- R-3: in a CHAT stream a change block may end with its PLAN notice (NEED_UNMET), and the reply follows. Only a TURN notice ends the reply.
+- R-4: P13 during a P5 or P7 run keeps the paid call's trace, stored erased, and raises no alert.
+- R-5: PlanEvent pins OUT_OF_SCOPE's text by pattern.
+- R-6: an EMERGENCY text with a reused key is answered, not refused. It is filed under `emergencyKey(key, hash)`, and a retry replays it.
+- R-7: a P10 recompose keeps removed services out (`removedServices`, the generator's `removed` input, `src/core/generator/removed.ts`). The working set keeps their generator form, so ADD_ITEM can put them back.
+- R-8: the eval harness runs REMOVE_NIGHT as MOVE_ITEM_DATE end −1 (E95 runs offline), and its skip reasons say what is missing now that WP-16 exists.
