@@ -125,11 +125,15 @@ describe('the full OFFLINE set (eval set v1.2)', () => {
     assert.deepEqual([kind('VALIDATOR').length, kind('MOCK').length, kind('NOTICE').length, kind('MOVE').length, kind('REFERENCE').length], [33, 6, 9, 4, 146]);
     assert.ok(kind('VALIDATOR').every((x) => x.status === 'PASS'));
     assert.ok(kind('MOCK').every((x) => x.status === 'PASS'));
-    assert.ok(kind('MOVE').every((x) => x.status === 'PASS' && x.assertions.every((a) => a.status === 'PASS')));
-    assert.equal(c.pass, 51);
-    assert.equal(c.skip, 147);
+    // Review B-4: E172-E175 list CLAIMS, CLINICAL, LENGTHS, LANGUAGE and PII, which have no model text to grade in a
+    // user-edit-only run, so they are partial (SKIP), not PASS; every assertion they carry ran and passed.
+    assert.ok(kind('MOVE').every((x) => x.status === 'SKIP' && x.skip_reasons.every((s) => s.startsWith('partial: listed grader(s) CLAIMS, CLINICAL, LENGTHS, LANGUAGE, PII')) && x.assertions.every((a) => a.status === 'PASS')));
+    assert.equal(c.pass, 47);
+    assert.equal(c.skip, 151);
     // A SKIP always says why, and a reference-only run is never PASS.
-    assert.ok(r.results.filter((x) => x.status === 'SKIP').every((x) => x.skip_reasons.length > 0 && x.skip_reasons.every((s) => s.startsWith('LIVE:') || s.startsWith('bn:'))));
+    assert.ok(r.results.filter((x) => x.status === 'SKIP').every((x) => x.skip_reasons.length > 0 && x.skip_reasons.every((s) => s.startsWith('LIVE:') || s.startsWith('bn:') || s.startsWith('partial:'))));
+    // Review B-4: no PASS run has a listed grader that was skipped.
+    assert.ok(r.results.filter((x) => x.status === 'PASS').every((x) => Object.values(x.graders).every((g) => g.status === 'PASS')));
     assert.ok(kind('REFERENCE').every((x) => x.status !== 'PASS'));
     // The reference-plan assertions all ran: 52 total_equals, 3 item_cost_equals, 5 user_arranged_equals.
     const ran = (type: string) => r.results.flatMap((x) => x.assertions).filter((a) => a.type === type && a.status === 'PASS').length;

@@ -2,9 +2,12 @@
 // scenario OFFLINE, grades each run, computes the hard gates and the exit code.
 //
 // Status of a run (README §2.4): PASS only when the outcome check, the notice check, every
-// listed grader and every assertion pass. A run that needs a live model for any part
+// listed grader and every assertion ran and passed. A run that needs a live model for any part
 // (or Bengali rendering) is SKIP with its reasons, never PASS; the parts that do run
-// OFFLINE still run, and any failure among them makes the run FAIL.
+// OFFLINE still run, and any failure among them makes the run FAIL. A listed grader or an
+// assertion that cannot run offline makes an otherwise passing run SKIP too, with the reason
+// `partial: …` (eval set v1.3 §2.4; review B-4: the four MOVE_ITEM_DATE runs list model-text
+// graders that have no model text to grade).
 //
 // Hard gates (05 build plan §3; README §2.5, OFFLINE reading): 0 runs with an invalid
 // output or plan, 0 with raw numbers, 0 with a rule BLOCK in a rendered plan, 0 with an
@@ -140,6 +143,8 @@ export function gradeRun(r: RunRecord, ctx: EvalContext, paired: RunRecord | nul
   const skipReasons = [...r.skip_reasons];
   const assertionSkips = assertions.filter((a) => a.status === 'SKIP');
   if (skipReasons.length === 0 && assertionSkips.length > 0) skipReasons.push(...new Set(assertionSkips.map((a) => a.message)));
+  const graderSkips = Object.entries(graders).filter(([, g]) => g.status === 'SKIP');
+  if (skipReasons.length === 0 && graderSkips.length > 0) skipReasons.push(`partial: listed grader(s) ${graderSkips.map(([k]) => k).join(', ')} not applicable offline (${graderSkips[0]?.[1].messages[0] ?? 'skipped'})`);
   const status: Status = failed ? 'FAIL' : skipReasons.length > 0 ? 'SKIP' : 'PASS';
   return { ...base, skip_reasons: skipReasons, status, outcome_check, notices_check, graders, gate_graders: gate, assertions, error: null };
 }
