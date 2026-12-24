@@ -204,6 +204,12 @@ describe('§8 indexes and checks', () => {
     assert.ok(table('itinerary_items').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'version_id,id,type'));
   });
 
+  test('review D-1 (T-027): a PASS_THROUGH invoice line with neither a supplier nor an item is refused', () => {
+    const k = table('invoice_lines').constraints.find((c) => c.name === 'invoice_lines_pass_through_classified');
+    assert.ok(k !== undefined && k.kind === 'check');
+    for (const part of ["kind <> 'pass_through'", 'supplier_ref is not null', 'item_id is not null']) assert.ok(k.body.includes(part), part); // the reader lower-cases bodies
+  });
+
   test('C-12: margin_minor stays null in item costs and invoice lines', () => {
     assert.ok(table('itinerary_items').constraints.some((c) => c.name === 'itinerary_items_margin_null_c12' && c.body.includes("'margin_minor'")));
     assert.ok(table('invoice_lines').constraints.some((c) => c.name === 'invoice_lines_margin_null_c12' && c.body.includes('margin_minor is null')));

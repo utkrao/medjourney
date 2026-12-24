@@ -208,7 +208,11 @@ create table invoice_lines (
     or (item_version_id is not null and item_id is not null and item_type is not null)),
   constraint invoice_lines_no_hospital_item check (
     item_type is null or item_type not in ('HOSPITAL_CONSULT', 'HOSPITAL_TREATMENT', 'FOLLOWUP_VISIT', 'TELECONSULT')),
-  constraint invoice_lines_no_hospital_supplier check (supplier_ref is null or supplier_ref !~ '^hosp_')
+  constraint invoice_lines_no_hospital_supplier check (supplier_ref is null or supplier_ref !~ '^hosp_'),
+  -- D-1 (T-027): a pass-through line must say whose money it is, through its supplier or
+  -- its item, so the two checks above can refuse a hospital either way. An unclassified
+  -- PASS_THROUGH line (no supplier, no item) is refused. [VERIFY in WP-14]
+  constraint invoice_lines_pass_through_classified check (kind <> 'PASS_THROUGH' or supplier_ref is not null or item_id is not null)
 );
 create index invoice_lines_invoice_idx on invoice_lines (invoice_id);
 comment on table invoice_lines is 'SP. Invoice lines (Data Model v1 section 5): FEE, PASS_THROUGH or REFUND. Amounts in the invoice currency. margin_minor null (C-12). No hospital item or supplier (AC-L2, D3).';
