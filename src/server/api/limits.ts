@@ -1,0 +1,49 @@
+// Rate counters and the feature-flag store (WP-16 part 1; API contract v1.1 §2.7, §2.10).
+//
+// Both are interfaces with in-memory implementations. In production the counters live in the job store (Redis,
+// keyed by device hash or user ID, kept 24 h) and the kill switch in the flag store (cached at most 30 s, so it acts
+// within a minute without a deploy, AC-D11). The in-memory flag store has no cache: every read is live.
+
+/** A fixed-window counter per key. */
+export type RateCounter = {
+  /** Counts one hit if the key is under `limit` in its window; otherwise refuses with the seconds until the window ends. */
+  take(key: string, limit: number, windowMs: number, nowMs: number): Promise<{ allowed: boolean; count: number; retry_after_s: number }>;
+  /** Hits so far in the key's current window. */
+  peek(key: string, windowMs: number, nowMs: number): Promise<number>;
+};
+
+export function createMemoryRateCounter(): RateCounter {
+  const windows = new Map<string, { start: number; count: number }>();
+  const current = (key: string, windowMs: number, nowMs: number) => {
+    const w = windows.get(key);
+    return w === undefined || nowMs >= w.start + windowMs ? { start: nowMs, count: 0 } : w;
+  };
+  return {
+    async take(key, limit, windowMs, nowMs) {
+      const w = current(key, windowMs, nowMs);
+      const retry_after_s = Math.max(1, Math.ceil((w.start + windowMs - nowMs) / 1000));
+      if (w.count >= limit) return { allowed: false, count: w.count, retry_after_s };
+      windows.set(key, { start: w.start, count: w.count + 1 });
+      return { allowed: true, count: w.count + 1, retry_after_s };
+    },
+    async peek(key, windowMs, nowMs) {
+      return current(key, windowMs, nowMs).count;
+    },
+  };
+}
+
+/** FLAG-1 and later flags. Read at the start of a run and before every model call (API §2.10). */
+export type FlagStore = { killSwitch(): Promise<boolean> };
+
+/** A flag store in this process, starting from the configured value (`planner.kill_switch`, PLANNER_KILL_SWITCH). */
+export function createMemoryFlagStore(killSwitch: boolean): FlagStore & { setKillSwitch(on: boolean): void } {
+  let on = killSwitch;
+  return {
+    async killSwitch() {
+      return on;
+    },
+    setKillSwitch(value: boolean) {
+      on = value;
+    },
+  };
+}
