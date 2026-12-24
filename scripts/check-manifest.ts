@@ -8,7 +8,7 @@
 //                                           contracts/<version>/ folder, and write its manifest.
 //                                           Refuses if that folder already has a manifest: a
 //                                           frozen copy is never refreshed in place.
-//   --evals (with or without --copy)        the same for the eval set: evals/v1.2 against
+//   --evals (with or without --copy)        the same for the eval set: evals/v1.3 against
 //                                           Sprint-1/planner/evals (scenarios, fixtures)
 //
 // Exit code 1 on any problem.
