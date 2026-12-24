@@ -187,7 +187,8 @@ describe('§8 indexes and checks', () => {
   });
 
   test("AC-K1: flight_bookings status TICKETED requires payment_id (and a PNR and ticket numbers)", () => {
-    const k = table('flight_bookings').constraints.find((c) => c.kind === 'check' && c.body.includes("'ticketed'"));
+    // By name: B-10's status list also mentions 'ticketed'.
+    const k = table('flight_bookings').constraints.find((c) => c.kind === 'check' && c.name === 'flight_bookings_ticketed_needs_payment' && c.body.includes("'ticketed'"));
     assert.ok(k !== undefined);
     for (const part of ['payment_id is not null', 'pnr is not null', 'ticket_numbers is not null']) assert.ok(k.body.includes(part), part);
   });
@@ -195,13 +196,63 @@ describe('§8 indexes and checks', () => {
   test('AC-L2: no invoice line refers to a hospital item (type tied to the item by a composite foreign key) or a hospital supplier', () => {
     const k = table('invoice_lines').constraints;
     const fk = k.find((c) => c.kind === 'foreign-key' && c.references === 'itinerary_items');
-    assert.deepEqual(fk?.columns, ['item_version_id', 'item_id', 'item_type']);
+    // B-10 adds the item's payee to the key (was item_version_id, item_id, item_type).
+    assert.deepEqual(fk?.columns, ['item_version_id', 'item_id', 'item_type', 'item_pay_to']);
     const noHospital = k.find((c) => c.kind === 'check' && c.body.includes('item_type not in'));
     assert.ok(noHospital !== undefined);
     for (const type of ['hospital_consult', 'hospital_treatment']) assert.ok(noHospital.body.includes(`'${type}'`), type);
-    assert.ok(k.some((c) => c.kind === 'check' && c.body.includes("supplier_ref !~ '^hosp_'")));
+    assert.ok(k.some((c) => c.kind === 'check' && c.body.includes("supplier_ref !~* '^hosp_'")));
     // The composite key needs a matching unique constraint on the item.
-    assert.ok(table('itinerary_items').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'version_id,id,type'));
+    assert.ok(table('itinerary_items').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'version_id,id,type,pay_to'));
+  });
+
+  test('review B-10 (T-030), AC-L2: the item payee and the supplier type are tied in by composite keys; only MEDJOURNEY items, never a HOSPITAL partner', () => {
+    const k = table('invoice_lines').constraints;
+    const itemFk = k.find((c) => c.name === 'invoice_lines_item_fk');
+    assert.match(itemFk?.body ?? '', /match full/, 'all four item columns set, or none: a null payee cannot skip the key');
+    assert.ok(k.find((c) => c.name === 'invoice_lines_item_paid_to_medjourney')?.body.includes("item_pay_to = 'medjourney'"));
+    const supplierFk = k.find((c) => c.name === 'invoice_lines_supplier_fk');
+    assert.deepEqual([supplierFk?.kind, supplierFk?.references, supplierFk?.columns], ['foreign-key', 'partner_orgs', ['supplier_ref', 'supplier_type']]);
+    assert.match(supplierFk?.body ?? '', /match full/);
+    assert.ok(k.find((c) => c.name === 'invoice_lines_supplier_not_hospital')?.body.includes("supplier_type <> 'hospital'"));
+    assert.equal(column('invoice_lines', 'supplier_type')?.type, 'partner_type');
+    assert.equal(column('invoice_lines', 'item_pay_to')?.type, 'pay_to');
+    assert.ok(table('partner_orgs').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'id,type'));
+  });
+
+  test('review B-10 (T-030), AC-K1: closed flight status list, typed booking state, the payment of the same journey, no blank PNR', () => {
+    const fb = table('flight_bookings').constraints;
+    const status = fb.find((c) => c.name === 'flight_bookings_status');
+    assert.ok(status !== undefined);
+    for (const v of ['requested', 'ticketed', 'confirmed', 'cancelled']) assert.ok(status.body.includes(`'${v}'`), v);
+    const pay = fb.find((c) => c.name === 'flight_bookings_payment_fk');
+    assert.deepEqual([pay?.references, pay?.columns], ['payment_records', ['payment_id', 'journey_id']]);
+    assert.ok(table('payment_records').constraints.some((c) => c.kind === 'unique' && c.columns.join() === 'id,journey_id'));
+    assert.equal(column('flight_bookings', 'payment_id')?.references, null, 'only the composite key, so another journey\'s payment is refused');
+    assert.ok(fb.find((c) => c.name === 'flight_bookings_ticketed_needs_payment')?.body.includes("btrim(pnr) <> ''"));
+    assert.equal(column('booking_records', 'state')?.type, 'item_status');
+  });
+
+  test('every foreign key points at the primary key or a unique constraint of its target, column for column', () => {
+    const problems: string[] = [];
+    for (const t of full.tables.values()) {
+      for (const k of t.constraints.filter((c) => c.kind === 'foreign-key')) {
+        const m = /references ([a-z_][a-z0-9_]*)(?: \(([^)]*)\))?/.exec(k.body);
+        const target = full.tables.get(m?.[1] ?? '');
+        if (target === undefined) continue;
+        const cols = (m?.[2] ?? '').split(',').map((x) => x.trim()).filter((x) => x !== '');
+        const keys = target.constraints.filter((c) => c.kind === 'primary-key' || c.kind === 'unique').map((c) => c.columns.join());
+        const wanted = cols.length === 0 ? (target.constraints.find((c) => c.kind === 'primary-key')?.columns.join() ?? '') : cols.join();
+        if (!keys.includes(wanted)) problems.push(`${t.name}.${k.name ?? k.columns.join()} → ${target.name} (${wanted})`);
+      }
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  test('review D-1 (T-027): a PASS_THROUGH invoice line with neither a supplier nor an item is refused', () => {
+    const k = table('invoice_lines').constraints.find((c) => c.name === 'invoice_lines_pass_through_classified');
+    assert.ok(k !== undefined && k.kind === 'check');
+    for (const part of ["kind <> 'pass_through'", 'supplier_ref is not null', 'item_id is not null']) assert.ok(k.body.includes(part), part); // the reader lower-cases bodies
   });
 
   test('C-12: margin_minor stays null in item costs and invoice lines', () => {
@@ -215,6 +266,57 @@ describe('§8 indexes and checks', () => {
       const k = table(t).constraints.find((c) => c.kind === 'check' && /_(?:active|verified)_needs_source$/.test(c.name ?? ''));
       assert.ok(k !== undefined && k.body.includes('verified_at is not null'), t);
     }
+  });
+});
+
+describe('review B-11 (T-030): no source, no row on every planner-data table the planner reads', () => {
+  test('hubs, treatments, hospital_procedures and package_prices need a source and a verified date when the planner can use the row', () => {
+    const want: [string, string, RegExp][] = [
+      ['hubs', 'hubs_active_needs_source', /status <> 'active' or \(source_ref is not null and verified_at is not null\)/],
+      ['treatments', 'treatments_supported_needs_source', /not planner_supported or \(source_ref is not null and verified_at is not null\)/],
+      ['hospital_procedures', 'hospital_procedures_needs_source', /^check \(source_ref is not null and verified_at is not null\)$/],
+      ['package_prices', 'package_prices_active_needs_source', /not active or \(source_ref is not null and verified_at is not null\)/],
+    ];
+    for (const [t, name, body] of want) assert.match(table(t).constraints.find((c) => c.name === name)?.body ?? '', body, `${t}.${name}`);
+    for (const [t, c] of [['hubs', 'source_ref'], ['hubs', 'verified_at'], ['package_prices', 'verified_at']] as const) assert.notEqual(column(t, c), undefined, `${t}.${c}`);
+  });
+
+  test('planner_config (configuration, not verified data) names the source of every value; package fees are never active by default', () => {
+    assert.match(table('planner_config').constraints.find((c) => c.name === 'planner_config_needs_source')?.body ?? '', /source_ref is not null/);
+    assert.match(read(ups.find((f) => f.startsWith('0004')) as string), /\n {2}active boolean not null default false,\n/);
+  });
+
+  test('db/README section 4 states the rule per table', () => {
+    const readme = readFileSync(join(repoRoot, 'db', 'README.md'), 'utf8');
+    for (const t of ['hubs', 'treatments', 'hospital_procedures', 'package_prices', 'planner_config']) assert.match(readme, new RegExp(`\\b${t}\\b[^\\n]*(needs_source|source)`), t);
+  });
+});
+
+describe('review B-8 (T-030): chat message expiry is derived from the session', () => {
+  test('plan_messages has no per-row expiry column; plan_sessions holds expires_at and last_activity_at; the table comment and db/README §7 say so', () => {
+    assert.equal(column('plan_messages', 'expires_at'), undefined, 'a per-row expiry would need an UPDATE of an append-only table at claim (P14)');
+    assert.notEqual(column('plan_sessions', 'expires_at'), undefined);
+    assert.equal(column('plan_sessions', 'last_activity_at')?.notNull, true);
+    assert.match(table('plan_messages').comment ?? '', /derived from plan_sessions/);
+    const readme = readFileSync(join(repoRoot, 'db', 'README.md'), 'utf8');
+    const row = readme.split('\n').find((l) => l.startsWith('| Chat messages, redacted (DM-15r) |')) ?? '';
+    assert.doesNotMatch(row, /plan_messages\.expires_at/);
+    assert.match(row, /plan_sessions\.expires_at/);
+    assert.match(row, /plan_sessions\.last_activity_at/);
+  });
+
+  test('the plan_messages cascade from plan_sessions is what removes anonymous messages', () => {
+    const fk = table('plan_messages').constraints.find((k) => k.kind === 'foreign-key' && k.references === 'plan_sessions');
+    assert.match(fk?.body ?? '', /on delete cascade/);
+  });
+});
+
+describe('API v1.1 T05-m6: a NOTICE chat row keeps the text as shown', () => {
+  test('text_shown is allowed on ASSISTANT and NOTICE rows only, and required on NOTICE rows with the template ID', () => {
+    const k = table('plan_messages').constraints;
+    assert.match(k.find((c) => c.name === 'plan_messages_text_shown_reply_only')?.body ?? '', /role in \('assistant', 'notice'\) or text_shown is null/);
+    assert.match(k.find((c) => c.name === 'plan_messages_notice_has_template')?.body ?? '', /notice_template_id is not null and text_shown is not null/);
+    assert.equal(k.some((c) => c.name === 'plan_messages_text_shown_assistant_only'), false);
   });
 });
 

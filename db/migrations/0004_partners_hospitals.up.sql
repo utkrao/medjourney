@@ -28,7 +28,9 @@ create table partner_orgs (
   constraint partner_orgs_attributes_object check (jsonb_typeof(attributes) = 'object'),
   constraint partner_orgs_performance_object check (jsonb_typeof(performance) = 'object'),
   constraint partner_orgs_verification_status check (verification_status in ('CANDIDATE', 'IN_REVIEW', 'VERIFIED', 'SUSPENDED')),
-  constraint partner_orgs_verified_needs_source check (verification_status <> 'VERIFIED' or (source_ref is not null and verified_at is not null))
+  constraint partner_orgs_verified_needs_source check (verification_status <> 'VERIFIED' or (source_ref is not null and verified_at is not null)),
+  -- B-10: target of invoice_lines (supplier_ref, supplier_type), so an invoice line names a typed supplier.
+  constraint partner_orgs_id_type_uq unique (id, type)
 );
 comment on table partner_orgs is 'B. Stays, cab operators, interpreters, care providers and the travel agent (Data Model v1 section 3). contact is business contact data, never shown publicly.';
 comment on column partner_orgs.attributes is 'Type-specific facts CandidateSet.v1 needs and Data Model v1 has no column for: stay features and distances to hospitals, cab wheelchair_vehicle, care services, agent iata_accredited.';
@@ -77,7 +79,11 @@ create table hospital_procedures (
   quote_only boolean not null default false,
   source_ref text,
   verified_at date,
-  primary key (hospital_id, procedure_code)
+  primary key (hospital_id, procedure_code),
+  -- B-11 (T-030): which hospital offers which procedure is a hospital-supplied fact the planner
+  -- retrieves on (CandidateSet hospitals[].procedure_codes). The table has no status, so every
+  -- row needs its source. [VERIFY in WP-14]
+  constraint hospital_procedures_needs_source check (source_ref is not null and verified_at is not null)
 );
 comment on table hospital_procedures is 'B. Procedures a hospital offers (DM-5). price_basis is derived at retrieval (see the migration comment).';
 
@@ -185,8 +191,12 @@ create table package_prices (
   currency char(3) not null,
   effective_from date not null,
   effective_to date,
-  active boolean not null default true,
+  active boolean not null default false,
   source_ref text,
+  -- B-11: CandidateSet.v1 package_price requires verified_at; an active fee needs its source
+  -- (the founder's pricing decision of record, P-01). Never active by default. [VERIFY in WP-14]
+  verified_at date,
+  constraint package_prices_active_needs_source check (not active or (source_ref is not null and verified_at is not null)),
   constraint package_prices_variant check (variant ~ '^([A-C]|-)$'),
   constraint package_prices_fee_non_negative check (fee_minor >= 0),
   constraint package_prices_currency_format check (currency ~ '^[A-Z]{3}$'),
@@ -254,7 +264,10 @@ create table planner_config (
   value jsonb not null,
   effective_from date not null,
   source_ref text,
-  constraint planner_config_key_format check (key ~ '^[a-z][A-Za-z0-9_.]*$')
+  constraint planner_config_key_format check (key ~ '^[a-z][A-Za-z0-9_.]*$'),
+  -- B-11: configuration, not verified third-party data, so no verified_at; but every value
+  -- names the decision or document that set it (e.g. F-19 buffers, F-15 reply_time). [VERIFY in WP-14]
+  constraint planner_config_needs_source check (source_ref is not null)
 );
 create unique index planner_config_scope_uq on planner_config (coalesce(hub_code, ''), coalesce(procedure_code, ''), key, effective_from);
 comment on table planner_config is 'B. Planner configuration per hub and procedure (DM-13): planning buffers, limits, reply_time (F-15). Not seeded from the templates.';

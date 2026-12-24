@@ -64,9 +64,20 @@ describe('money: major units to integer minor units, never rounded (ADR-007)', (
   test('package fees: 400 USD is 40000 minor units; the [E] note stays in source_ref', () => {
     const out = run({ 'package_prices.csv': `${PRICES_HEADER}\nESSENTIAL,A,400,USD,2027-06-07,true,[E] arm A\nFREE,-,0,USD,2027-06-07,true,\n` })['package_prices.csv'];
     assert.deepEqual(out?.errors, []);
-    assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['fee_minor'], r['source_ref']]), [
-      ['pkgfee_ESSENTIAL_A', 40000, 'Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)'],
-      ['pkgfee_FREE', 0, 'Sprint-0/planner-data-templates/package_prices.csv'],
+    // B-11: the decision of record (P-01) leads the source, and its date is verified_at.
+    assert.deepEqual(out?.file.rows.map((r) => [r['id'], r['fee_minor'], r['source_ref'], r['verified_at']]), [
+      ['pkgfee_ESSENTIAL_A', 40000, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] arm A)', '2026-12-23'],
+      ['pkgfee_FREE', 0, 'ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv', '2026-12-23'],
+    ]);
+  });
+
+  test('review B-11 (T-030): an ACTIVE hub cites decision D2 and its date; a PLANNED hub only its template', () => {
+    const out = run({ 'hubs.csv': `${HUBS}DEL,Delhi,Delhi,DEL,hi|en,PLANNED,\n` })['hubs.csv'];
+    assert.deepEqual(out?.errors, []);
+    assert.deepEqual(out?.file.rows.map((r) => [r['code'], r['source_ref'], r['verified_at']]), [
+      ['CCU', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['BOM', 'ops/DECISIONS.md D2; Sprint-0/planner-data-templates/hubs.csv', '2026-12-23'],
+      ['DEL', 'Sprint-0/planner-data-templates/hubs.csv', null],
     ]);
   });
 });
@@ -111,7 +122,8 @@ describe('no source, no row (templates README rule 1)', () => {
   test('a VERIFIED hospital with a source but no verified_at is refused; with both it passes, as a placeholder', () => {
     const noDate = run({ 'hospitals.csv': hospitals(hospitalRow('hosp_ccu_001', 'CCU', 'Quillmark Hospital', 'VERIFIED', '', 'email 1')) })['hospitals.csv'];
     assert.match(noDate?.errors.join() ?? '', /without a verified_at date/);
-    const ok = run({ 'hospitals.csv': hospitals(hospitalRow('hosp_ccu_001', 'CCU', 'Quillmark Hospital', 'VERIFIED', '2027-05-10', 'email 1')) })['hospitals.csv'];
+    // D-2: the passing source must be a document, URL or email ("email 1" is not one any more).
+    const ok = run({ 'hospitals.csv': hospitals(hospitalRow('hosp_ccu_001', 'CCU', 'Quillmark Hospital', 'VERIFIED', '2027-05-10', 'verification-letter.pdf')) })['hospitals.csv'];
     assert.deepEqual(ok?.errors, []);
     assert.deepEqual(ok?.file.rows[0], {
       id: 'hosp_ccu_T01', hub_code: 'CCU', display_name: 'Test Hospital T01 (synthetic)', accreditations: [], verification_status: 'VERIFIED',
@@ -127,6 +139,26 @@ describe('no source, no row (templates README rule 1)', () => {
       'procedure_protocols.csv': 'id,hospital_id,procedure_code,preop_days_low,preop_days_high,inpatient_nights_low,inpatient_nights_high,stay_before_travel_days_low,stay_before_travel_days_high,followup_schedule,supplied_by_name,supplied_by_role,source_document,verified_at,valid_until\np1,hosp_ccu_001,ORTHO_TKR_UNI,1,2,4,5,10,14,,,,,2027-05-10,\n',
     })['procedure_protocols.csv'];
     assert.match(protocol?.errors.join() ?? '', /marked verified \(verified_at 2027-05-10\) without a source in source_document/);
+  });
+
+  test('review D-2 (T-027 W1): a VERIFIED row needs a document, URL or email as its source; "Priority A" is refused', () => {
+    const verified = (notes: string) => run({ 'hospitals.csv': hospitals(hospitalRow('hosp_ccu_001', 'CCU', 'Quillmark Hospital', 'VERIFIED', '2027-05-10', notes)) })['hospitals.csv'];
+    const refused = verified('Priority A');
+    assert.equal(refused?.file.rows.length, 0);
+    assert.deepEqual(refused?.errors, ['hospitals.csv:2: marked verified (verification_status VERIFIED), but source_notes is not a document, URL or email: no source, no row (templates README rule 1)']);
+    for (const good of ['quote.pdf', 'https://example.invalid/accreditation', 'desk@example.invalid', 'doc_SYN_letter_1', 'quote.pdf; https://example.invalid/x']) {
+      assert.deepEqual(verified(good)?.errors, [], good);
+    }
+    assert.match(verified('quote.pdf; Priority A')?.errors.join() ?? '', /not a document, URL or email/, 'every joined source must have a source form');
+  });
+
+  test('review D-2: a hospital package or protocol with a verified_at needs a document as source_document; a VERIFY reference row may cite research text', () => {
+    const pkg = (doc: string) =>
+      run({ 'hospitals.csv': oneHospital, 'hospital_packages.csv': `${PACKAGES_HEADER}\npkg1,hosp_ccu_001,ORTHO_TKR_UNI,STD,4000,5500,USD,,,2027-12-31,,,${doc},2027-05-10\n` })['hospital_packages.csv'];
+    assert.match(pkg('Priority A')?.errors.join() ?? '', /source_document is not a document, URL or email/);
+    assert.deepEqual(pkg('estimate-2027.pdf')?.errors, []);
+    const country = run({ 'countries.csv': 'iso2,name_en,wave,wave4_no_flight_packages,default_hubs,languages,currency,visa_route_summary,source_ref,verified_at,status,notes\nBD,Bangladesh,W1,false,CCU,bn,BDT,,PRD-1 §4.1,2026-11-07,VERIFY,\n' })['countries.csv'];
+    assert.deepEqual(country?.errors, [], 'VERIFY rows keep their research pointer and show [VERIFY]');
   });
 
   test('partners.csv has no source column, so a VERIFIED partner is always refused', () => {

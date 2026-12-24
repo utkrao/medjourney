@@ -22,7 +22,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv",
+      "verified_at": "2026-12-23",
       "synthetic": true
     },
     {
@@ -34,7 +35,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv ([E] price-test arm A)",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] price-test arm A)",
+      "verified_at": "2026-12-23",
       "synthetic": true
     },
     {
@@ -46,7 +48,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv ([E] price-test arm B)",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] price-test arm B)",
+      "verified_at": "2026-12-23",
       "synthetic": true
     },
     {
@@ -58,7 +61,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv ([E] price-test arm C)",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] price-test arm C)",
+      "verified_at": "2026-12-23",
       "synthetic": true
     },
     {
@@ -70,7 +74,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv ([E] Essential A + 300)",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] Essential A + 300)",
+      "verified_at": "2026-12-23",
       "synthetic": true
     },
     {
@@ -82,7 +87,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv ([E] Essential B + 400)",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] Essential B + 400)",
+      "verified_at": "2026-12-23",
       "synthetic": true
     },
     {
@@ -94,7 +100,8 @@
       "effective_from": "2027-06-07",
       "effective_to": null,
       "active": true,
-      "source_ref": "Sprint-0/planner-data-templates/package_prices.csv ([E] Essential C + 500)",
+      "source_ref": "ops/DECISIONS.md P-01; Sprint-0/planner-data-templates/package_prices.csv ([E] Essential C + 500)",
+      "verified_at": "2026-12-23",
       "synthetic": true
     }
   ]

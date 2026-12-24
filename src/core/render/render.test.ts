@@ -13,7 +13,7 @@ import { DEFAULT_PLANNER_CONFIG } from '../generator/config.ts';
 import { buildOptionRuleFacts } from '../rules/facts.ts';
 import { runRules } from '../rules/run.ts';
 import { clone, readContract } from '../test-support/contracts.ts';
-import { accreditationText, noticeText, planSignals, renderedWarnings, renderNoticePlan, renderPlan, RenderError, type RenderConfig, type RenderPlanInput } from './render.ts';
+import { accreditationText, noticeText, planSignals, renderedWarnings, renderNoticePlan, renderPlan, RenderError, stalePeriod, type RenderConfig, type RenderPlanInput } from './render.ts';
 
 const request = readContract('examples/PlanRequest.E01.json') as PlanRequest;
 const cs = readContract('examples/CandidateSet.E01.json') as CandidateSet;
@@ -284,6 +284,13 @@ describe('contracts v1.4 renderer rules', () => {
     assert.equal(plan.assumptions[i]?.template_id, 'asm_stale_data_present.v3');
     assert.match(plan.assumptions[i]?.text_template ?? '', /\[STALE_PERIOD\]/);
     assert.equal(plan.rendered.assumptions[i], 'Some details were last checked more than 6 months ago. We will check them again before we arrange anything.');
+  });
+
+  test('T-032b review Y-1: [STALE_PERIOD] is grammatical for any configured period ("1 month", "12 months")', () => {
+    assert.equal(noticeText('STALE_DATA', { ...CONFIG, stale_after_months: 1 }), "Some details were last checked more than 1 month ago. We'll check them again before anything is arranged.");
+    assert.equal(noticeText('STALE_DATA', { ...CONFIG, stale_after_months: 12 }), "Some details were last checked more than 12 months ago. We'll check them again before anything is arranged.");
+    const [chip] = renderedWarnings([{ code: 'STALE_DATA', severity: 'WARN', rule_ref: null, option_id: 'opt_A', item_id: 'it_A_stay_pre' }], { STALE_PERIOD: stalePeriod({ stale_after_months: 1 }) });
+    assert.equal(chip?.text, 'Last checked over 1 month ago');
   });
 
   test('design note §6.3 proposal 3: an unknown official visa fee shows "Fee not known yet", never "Awaiting quote"', () => {

@@ -85,6 +85,12 @@ comment on table idempotency_keys is 'B. Idempotency keys (DM-19), purged after 
 
 -- DM-15 (+ DM-18): chat messages, redacted only. Raw chat text is never stored or logged
 -- (API contract §2.12); model input rebuilds history from text_redacted.
+-- B-8 (T-030, C-30): no per-row expiry column. Message expiry is derived from the session:
+-- anonymous messages go when the anonymous session is purged (plan_sessions.expires_at;
+-- ON DELETE CASCADE under SET LOCAL mj.retention_delete), and a claimed plan's messages are
+-- kept as the plan session, at most 12 months after plan_sessions.last_activity_at (DM-15r).
+-- So a claim (API P14) changes only plan_sessions and never UPDATEs this append-only table.
+-- [VERIFY in WP-14: the cascade under the retention flag; the claimed purge job.]
 create table plan_messages (
   id text primary key,
   plan_session_id text not null references plan_sessions (id) on delete cascade,
@@ -99,17 +105,18 @@ create table plan_messages (
   model_called boolean not null default false,
   based_on_version_n integer,
   created_at timestamptz not null default now(),
-  expires_at timestamptz,
   constraint plan_messages_id_format check (id ~ '^pmsg_[A-Za-z0-9_]+$'),
   constraint plan_messages_turn_positive check (turn_n >= 1),
   constraint plan_messages_role check (role in ('USER', 'ASSISTANT', 'NOTICE')),
-  constraint plan_messages_text_shown_assistant_only check (role = 'ASSISTANT' or text_shown is null),
-  constraint plan_messages_notice_has_template check (role <> 'NOTICE' or notice_template_id is not null),
+  -- text_shown: the ASSISTANT reply as shown (DM-18) and, API v1.1 (T05-m6), a NOTICE's text as shown, so P6
+  -- serves what was promised, never a re-render with today's configuration. USER rows never carry it. [VERIFY in WP-14]
+  constraint plan_messages_text_shown_reply_only check (role in ('ASSISTANT', 'NOTICE') or text_shown is null),
+  constraint plan_messages_notice_has_template check (role <> 'NOTICE' or (notice_template_id is not null and text_shown is not null)),
   constraint plan_messages_redaction_counts_object check (jsonb_typeof(redaction_counts) = 'object'),
   constraint plan_messages_version_positive check (based_on_version_n is null or based_on_version_n >= 1)
 );
 create index plan_messages_session_turn_idx on plan_messages (plan_session_id, turn_n);
-comment on table plan_messages is 'PD, append-only. Planner chat messages, redacted and health-stripped text only (DM-15); run_id, based_on_version_n and text_shown (ASSISTANT replies as shown) are DM-18. redaction_counts holds class to count, never values. Retention (DM-15r): anonymous session 30 days unless claimed; claimed plan at most 12 months after last activity [VERIFY with counsel].';
+comment on table plan_messages is 'PD, append-only. Planner chat messages, redacted and health-stripped text only (DM-15); run_id, based_on_version_n and text_shown (ASSISTANT replies as shown) are DM-18; a NOTICE row stores its text as shown in text_shown too (API v1.1, T05-m6). redaction_counts holds class to count, never values. Retention (DM-15r): anonymous session 30 days unless claimed; claimed plan at most 12 months after last activity [VERIFY with counsel]. Expiry is derived from plan_sessions (expires_at, last_activity_at), never stored per row (B-8).';
 
 create trigger plan_messages_append_only
   before update or delete on plan_messages
@@ -207,7 +214,8 @@ create table itinerary_items (
   edited_by text not null default 'AI',
   explain jsonb not null default '{}',
   primary key (version_id, id),
-  constraint itinerary_items_version_id_type_uq unique (version_id, id, type),
+  -- AC-L2 (B-10): target of invoice_lines (item_version_id, item_id, item_type, item_pay_to).
+  constraint itinerary_items_version_id_type_pay_to_uq unique (version_id, id, type, pay_to),
   constraint itinerary_items_option_fk foreign key (version_id, option_id)
     references itinerary_options (version_id, id) on delete cascade,
   constraint itinerary_items_id_format check (id ~ '^it_[A-Z]_[a-z0-9_]+$'),

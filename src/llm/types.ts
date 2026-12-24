@@ -34,10 +34,11 @@ export type RouteConfig = {
  * Route defaults: ADR-004 model (F-18: Opus 5.5 for the spike), runbook S3 efforts (always
  * set explicitly; compose medium, chat and regenerate low), prompt IDs of contracts v1.3.
  */
-export const DEFAULT_ROUTES: Readonly<Record<LlmRoute, RouteConfig>> = Object.freeze({
-  compose: { model: 'claude-opus-5-5', effort: 'medium', prompt_version: 'compose.v1.3', schema_version: 'PlanComposition.v1 (contracts v1.3)' },
-  chat: { model: 'claude-opus-5-5', effort: 'low', prompt_version: 'chat-refine.v1.2', schema_version: null },
-  regenerate: { model: 'claude-opus-5-5', effort: 'low', prompt_version: 'regenerate-item.v1.3', schema_version: 'RegenerateItem.v1 (contracts v1.3)' },
+export const DEFAULT_ROUTES: Readonly<Record<LlmRoute, Readonly<RouteConfig>>> = Object.freeze({
+  // Each route object is frozen too (review W-3): a stray `DEFAULT_ROUTES.compose.model = …` throws instead of changing every later call.
+  compose: Object.freeze({ model: 'claude-opus-5-5', effort: 'medium', prompt_version: 'compose.v1.3', schema_version: 'PlanComposition.v1 (contracts v1.3)' }),
+  chat: Object.freeze({ model: 'claude-opus-5-5', effort: 'low', prompt_version: 'chat-refine.v1.2', schema_version: null }),
+  regenerate: Object.freeze({ model: 'claude-opus-5-5', effort: 'low', prompt_version: 'regenerate-item.v1.3', schema_version: 'RegenerateItem.v1 (contracts v1.3)' }),
 });
 
 /** A content block of a raw response. Only `text` and `tool_use` are read; others (e.g. `fallback`) are kept for the trace. */

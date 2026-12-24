@@ -95,6 +95,25 @@ describe('E19: hold-list country (NOTICE_ONLY)', () => {
     assert.deepEqual([plan.outcome, plan.notices, plan.warnings], ['NOTICE_ONLY', [{ code: 'HOLD_COUNTRY', template_id: 'ntc_hold_country.v2' }], [{ code: 'HOLD_COUNTRY', severity: 'BLOCK', rule_ref: 'D19' }]]);
     assert.equal(plan.rendered.notices[0]?.text, "We can't plan this journey online right now. Please leave your details. Our team will contact you.");
   });
+
+  test('review W-2 (T-027 P4): a bn request stops before retrieval and any model call, with LanguageNotAvailableError', async () => {
+    const bn = { ...clone(requestE01), language: 'bn' as const };
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(compE01), times: 3 }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    await assert.rejects(runPlanPipeline(bn, h.deps, config()), (e: unknown) => (e as Error).name === 'LanguageNotAvailableError' && (e as { language?: string }).language === 'bn');
+    assert.deepEqual([h.retrievals, h.transport.calls.length], [[], 0], 'no retrieval, no transport call');
+  });
+
+  test('review W-2 (T-027 P4b): a bn hold-list request (E62b) gets the same defined error, not a RenderError after the screen', { skip: EVALS_SKIP }, async () => {
+    const scenario = readEval('scenarios/E62b.json') as { request: PlanRequest };
+    const h = harness({ recordings: [], countryConfig: readEval('fixtures/cc_hold_ru_bd.json') as CandidateSet });
+    await assert.rejects(runPlanPipeline(scenario.request, h.deps, config()), (e: unknown) => (e as Error).name === 'LanguageNotAvailableError' && !(e as Error).message.includes('RU'));
+    assert.deepEqual([h.retrievals, h.transport.calls.length], [[], 0]);
+    // Its English twin (E62) still gets the hold notice.
+    const en = { ...clone(scenario.request), language: 'en' as const };
+    const h2 = harness({ recordings: [], countryConfig: readEval('fixtures/cc_hold_ru_bd.json') as CandidateSet });
+    const { plan } = await runPlanPipeline(en, h2.deps, config());
+    assert.deepEqual([plan.outcome, plan.notices.map((n) => n.code)], ['NOTICE_ONLY', ['HOLD_COUNTRY']]);
+  });
 });
 
 describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
@@ -173,6 +192,49 @@ describe('validation failures, retries and COORDINATOR_FALLBACK', () => {
     assert.deepEqual([plan.outcome, plan.validation.attempts, plan.validation.failures, plan.generated_by.model], ['COORDINATOR_FALLBACK', 1, [], null]);
     assert.equal(trace.fallback_reason, 'TRANSPORT_ERROR');
     assert.match(trace.attempts[0]?.transport_error ?? '', /no recorded compose response/);
+  });
+
+  test('review W-1 (T-027 P1, P1b): a malformed provider response is COORDINATOR_FALLBACK (TRANSPORT_ERROR), never a TypeError', async () => {
+    const good = endTurn(compE01) as unknown as Record<string, unknown>;
+    const { model: _model, ...noModel } = good;
+    const malformed: Record<string, unknown>[] = [
+      noModel, // P1: no model
+      { ...good, content: null }, // P1b
+      { ...good, content: [null] }, // a null block
+      { ...good, usage: { output_tokens: 1, iterations: 'x' } }, // iterations not a list
+      { ...good, stop_details: 'refused' },
+    ];
+    for (const [i, response] of malformed.entries()) {
+      const { plan, trace } = await runE01([{ route: 'compose', response: response as never }]).run;
+      assert.deepEqual([plan.outcome, trace.fallback_reason, plan.validation.attempts], ['COORDINATOR_FALLBACK', 'TRANSPORT_ERROR', 1], `case ${i}`);
+      assert.match(trace.attempts[0]?.transport_error ?? '', /^compose: malformed provider response/, `case ${i}`);
+      assert.equal((trace.attempts[0]?.transport_error ?? '').includes('Test Hospital'), false, 'the payload never reaches the trace');
+      assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), [], `case ${i}`);
+    }
+  });
+});
+
+describe('review W-3 (T-027 P8): safety defaults are frozen all the way down', () => {
+  test('the three P8 mutations throw in strict mode and change nothing', () => {
+    const d = DEFAULT_PIPELINE_CONFIG as unknown as { allowed_fallback_models: string[]; render: { explanation_shown: boolean; stale_after_months: number }; planner: { active_hubs: string[]; preop_days_buffer: { low: number } }; projection: { near_hospital_km: number } };
+    assert.throws(() => { d.allowed_fallback_models.push('x'); }, TypeError);
+    assert.throws(() => { d.render.explanation_shown = true; }, TypeError);
+    assert.throws(() => { d.render.stale_after_months = 0; }, TypeError, 'the v1.4 key too');
+    assert.throws(() => { d.planner.active_hubs.push('DEL'); }, TypeError);
+    assert.throws(() => { d.planner.preop_days_buffer.low = 0; }, TypeError);
+    assert.throws(() => { d.projection.near_hospital_km = 99; }, TypeError);
+    assert.deepEqual([d.allowed_fallback_models, d.render.explanation_shown, d.render.stale_after_months, d.planner.active_hubs], [[], false, 6, ['CCU', 'BOM']]);
+  });
+
+  test('every object and array reachable from DEFAULT_PIPELINE_CONFIG is frozen', () => {
+    const open: string[] = [];
+    const walk = (v: unknown, path: string) => {
+      if (v === null || typeof v !== 'object') return;
+      if (!Object.isFrozen(v)) open.push(path || '(root)');
+      for (const [k, c] of Object.entries(v)) walk(c, `${path}.${k}`);
+    };
+    walk(DEFAULT_PIPELINE_CONFIG, '');
+    assert.deepEqual(open, []);
   });
 });
 

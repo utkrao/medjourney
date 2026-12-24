@@ -11,16 +11,40 @@ import { ASSUMPTION_TEMPLATES, CATALOGUE_INLINE, CATALOGUE_TABLES, chipText, HEA
 
 const lines = readFileSync(join(CONTRACTS_DIR, 'safety', 'notice-templates.md'), 'utf8').split('\n');
 
+/** The cells of a Markdown table row, trimmed (the empty ends removed). */
+const cells = (row: string): string[] => row.split('|').slice(1, -1).map((c) => c.trim());
+
+/**
+ * The one row that defines a template ID: its first cell is the ID, or (catalogue §4) its "Headline template ID" cell is.
+ * Other rows may only cite the ID (the slot table cites ntc_emergency.v2; the changelog cites many); they never count (review Y-2).
+ */
+function definingRow(rows: readonly string[], id: string): string | null {
+  const key = `\`${id}\``;
+  const found = rows.filter((l) => l.startsWith('|') && (cells(l)[0] === key || (id.startsWith('hdl_') && cells(l)[3] === key)));
+  return found.length === 1 ? (found[0] as string) : null;
+}
+
 describe('catalogue strings equal notice-templates.md (contracts v1.4)', () => {
-  test('every table string is a cell of the row that carries its template ID', () => {
+  test('every table string is a cell of the row that defines its template ID', () => {
     const problems: string[] = [];
     for (const [id, value] of Object.entries(CATALOGUE_TABLES)) {
-      // A template ID can also be cited in another table (v1.4: the slot table cites ntc_emergency.v2), so any row that carries the ID and has the text as a cell counts.
-      const rows = lines.filter((l) => l.startsWith('|') && l.includes(`\`${id}\``));
-      if (rows.length === 0) problems.push(`${id}: no row`);
-      else if (!rows.some((row) => row.split('|').map((c) => c.trim()).includes(value))) problems.push(`${id}: text differs`);
+      const row = definingRow(lines, id);
+      if (row === null) problems.push(`${id}: no defining row (or more than one)`);
+      else if (!cells(row).includes(value)) problems.push(`${id}: text differs`);
     }
     assert.deepEqual(problems, []);
+  });
+
+  test('T-032b review Y-2: a row that only cites an ID (slot table, changelog) never stands in for its defining row', () => {
+    const sample = [
+      '| `[EMERGENCY NUMBER]` | Config | Fills the sentence of `ntc_emergency.v2` | Old text |',
+      '| `ntc_emergency.v2` | EMERGENCY | When | Effect | New text | [BN pending] |',
+      '| `lbl_custom.v1` | CUSTOM | Changed by you | `hdl_custom.v1` | {{hospital:H}}: your changed plan |',
+    ];
+    assert.equal(definingRow(sample, 'ntc_emergency.v2'), sample[1]);
+    assert.equal(cells(definingRow(sample, 'ntc_emergency.v2') ?? '').includes('Old text'), false, 'the citing row\'s cell is not accepted');
+    assert.equal(definingRow(sample, 'hdl_custom.v1'), sample[2], 'a headline is defined by the label row\'s headline-ID cell');
+    assert.equal(definingRow([...sample, sample[1] as string], 'ntc_emergency.v2'), null, 'two defining rows are ambiguous');
   });
 
   test('every inline string follows its template ID on a catalogue line (then " ·", " (", "." or the line end)', () => {

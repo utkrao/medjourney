@@ -15,6 +15,7 @@
 
 import {
   DEFAULT_ROUTES,
+  LlmTransportError,
   type ChatRequest,
   type ComposeRequest,
   type LlmResult,
@@ -65,11 +66,21 @@ export function isFallbackAnswer(raw: RawResponse): boolean {
   return iterations.some((i) => i.type === 'fallback_message') || raw.content.some((b) => b.type === 'fallback');
 }
 
-/** Normalises one raw response for the route that asked for it. Pure. */
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Normalises one raw response for the route that asked for it. Pure. Throws TypeError on a malformed shape (W-1: `call` maps it to LlmTransportError). */
 export function normaliseResponse(raw: RawResponse, request: TransportRequest): LlmResult {
   if (raw === null || typeof raw !== 'object' || !Array.isArray(raw.content) || typeof raw.stop_reason !== 'string' || typeof raw.model !== 'string') {
     throw new TypeError('LLM response: expected an object with model, content[] and stop_reason');
   }
+  // Every block must be an object with a string type, and usage (if any) an object whose iterations (if any) are objects:
+  // otherwise the readers below would throw a bare TypeError of their own (T-027 W-1).
+  if (!raw.content.every((b) => isObject(b) && typeof b.type === 'string')) throw new TypeError('LLM response: every content block needs a string type');
+  const usage: unknown = raw.usage;
+  if (usage !== undefined && usage !== null && !isObject(usage)) throw new TypeError('LLM response: usage must be an object');
+  const iterations: unknown = isObject(usage) ? usage.iterations : undefined;
+  if (iterations !== undefined && !(Array.isArray(iterations) && iterations.every(isObject))) throw new TypeError('LLM response: usage.iterations must be a list of objects');
+  if (raw.stop_details !== undefined && raw.stop_details !== null && !isObject(raw.stop_details)) throw new TypeError('LLM response: stop_details must be an object');
   const stop = raw.stop_reason;
   const refused = stop === 'refusal';
   const structured = request.route !== 'chat';
@@ -103,7 +114,15 @@ export function createPlannerLlm(transport: LlmTransport, options: PlannerLlmOpt
     if ((attempt === 1) !== (retry === null)) throw new RangeError('a retry (attempt 2-3) carries block R; a first call carries none');
     const c = routes[route];
     const request: TransportRequest = { route, model: c.model, effort: c.effort, prompt_version: c.prompt_version, schema_version: c.schema_version, attempt, language, input, retry_message: retry };
-    return normaliseResponse(await transport.send(request), request);
+    const raw = await transport.send(request);
+    try {
+      return normaliseResponse(raw, request);
+    } catch (e) {
+      // W-1 (T-027): a malformed provider response is a provider error, so the pipeline ends in COORDINATOR_FALLBACK
+      // (TRANSPORT_ERROR) instead of a 500. The message names the shape problem only, never the payload.
+      if (e instanceof TypeError) throw new LlmTransportError(`${route}: malformed provider response (${e.message})`);
+      throw e;
+    }
   };
   return {
     compose: (r: ComposeRequest) => call('compose', r.attempt, r.language, r.view, r.retry_message),

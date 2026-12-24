@@ -7,6 +7,7 @@
 
 import type { HubCode } from '../contracts/types/common.ts';
 import { DEFAULT_COST_CONFIG, type CostConfig } from '../cost/cost.ts';
+import { deepFreeze } from '../freeze.ts';
 import { DEFAULT_RULES_CONFIG, type RulesConfig } from '../rules/types.ts';
 
 export const GENERATOR_VERSION = 'optgen-1.4.0'; // contracts v1.4: G-1, G-2, G-3
@@ -40,7 +41,7 @@ export type PlannerConfig = {
   cost: CostConfig;
 };
 
-export const DEFAULT_PLANNER_CONFIG: Readonly<PlannerConfig> = Object.freeze({
+export const DEFAULT_PLANNER_CONFIG: Readonly<PlannerConfig> = deepFreeze({
   preop_days_buffer: { low: 1, high: 2 },
   inpatient_nights_buffer: { low: 3, high: 5 },
   stay_before_travel_days_buffer: { low: 10, high: 21 },
