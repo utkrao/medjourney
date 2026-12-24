@@ -37,6 +37,7 @@ import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } from '../../core/cost/cost.ts';
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
 import { generateOptionSets, planHub, type GenerateResult } from '../../core/generator/generate.ts';
+import { runRulesWithPins, type LockedOption, type PinAudit } from '../../core/generator/pins.ts';
 import { buildComposeView, DEFAULT_PROJECTION_CONFIG, ProjectionError, type ProjectionConfig } from '../../core/projections/projections.ts';
 import { canRender, RENDER_LANGUAGES, renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
 import { screenRequest, screenTreatment, type ScreenStop } from '../../core/render/request-screen.ts';
@@ -143,6 +144,8 @@ export type PipelineTrace = {
   retrieved_ids: string[];
   /** The composition the plan was rendered from (ai_traces.output); null when no attempt passed. */
   composition: PlanComposition | null;
+  /** PC-7 (P10 recompose): the locks kept and dropped; null when the generator didn't run or no lock was given. */
+  pins?: PinAudit | null;
 };
 
 /**
@@ -216,8 +219,11 @@ export function recordIds(cs: CandidateSet): string[] {
   return [...ids].sort();
 }
 
+/** What a compose run on an existing plan adds (API P10 recompose): the parent version's locked items (PC-7, §7.3). */
+export type PipelineExtras = { locked?: readonly LockedOption[] };
+
 /** Runs one plan request through the offline pipeline. */
-export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG): Promise<PipelineResult> {
+export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG, extras: PipelineExtras = {}): Promise<PipelineResult> {
   assertSchema(deps, 'PlanRequest.v1.json', request, 'the plan request');
   // 0. Review W-2: a language the catalogue can't render stops here, before the screen, retrieval or any model call.
   if (!canRender(request.language)) throw new LanguageNotAvailableError(request.language);
@@ -228,9 +234,10 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
   const attempts: AttemptTrace[] = [];
   const retrieved = new Set<string>();
   let labels: LabelAudit | null = null;
+  let pins: PinAudit | null = null;
   let hub: HubCode | null = null;
   const sofar = () => ({ attempts, labels, retrieved_ids: [...retrieved].sort() });
-  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition });
+  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition, ...(pins === null ? {} : { pins }) });
   // P16 checkpoints: a cancelled run stops before its next stage or model call, and discards an answer that arrives after it.
   const checkpoint = (): void => {
     if (control.cancelled?.() === true) throw new PipelineCancelledError(sofar());
@@ -276,9 +283,13 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
 
     // 3. Generator: skeleton (scheduling) and options; its label audit goes to the trace (H-1).
     stage('scheduling');
-    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
+    const locked = extras.locked ?? [];
+    const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner, ...(locked.length > 0 ? { locked } : {}) });
     const os = generated.optionSets;
     labels = generated.labels;
+    if (locked.length > 0) pins = generated.pins;
+    // PC-7 (§7.3): V5 runs the rules with the locked-item exception on options that kept locks (none without `locked`).
+    const pinsOf = new Map(generated.pins.options.map((o) => [o.option_id, o]));
     stage('generating_options');
     const displayCurrency = cs.countries.find((c) => c.iso2 === request.origin.country)?.currency ?? null;
 
@@ -363,7 +374,9 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       const runs: RuleRun[] = os.option_sets.map((option, i) => {
         const totals = (costs[i] as OptionCost).totals;
         const optionLowMinor = request.budget === undefined ? undefined : optionLowForBudget(totals, request.budget.currency, cs.fx_rates);
-        return runRules(buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules }), 'AI_DRAFT', planner.rules);
+        const facts = buildOptionRuleFacts({ optionSets: os, option, candidateSet: cs, request, selections: picks[i], activeHubs: planner.active_hubs, optionLowMinor, config: planner.rules });
+        const pinned = pinsOf.get(option.option_set_id);
+        return pinned === undefined ? runRules(facts, 'AI_DRAFT', planner.rules) : runRulesWithPins(facts, planner.rules, pinned);
       });
       const stage2 = validatePostCosting(stage1, {
         rule_results: runs.flatMap((run, i) => run.results.map((r) => ({ option_id: os.option_sets[i]?.option_set_id ?? null, rule: r.rule, outcome: r.outcome, codes: r.codes }))),

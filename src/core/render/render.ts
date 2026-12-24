@@ -509,7 +509,8 @@ function structuredItem(ctx: Ctx, option: OptionSetsOptionSet, item: OptionSetsI
     pay_to: item.pay_to,
     depends_on: [...item.depends_on],
     rule_refs: [...item.rule_refs],
-    locked: false,
+    // PC-7 (contracts §7.3): an item the generator pinned for the user (P10 recompose) is still locked.
+    locked: item.fixed_by === 'LOCKED_BY_USER',
     edited_by: 'AI',
     explain: { reason_codes: [...reasons] as RenderedPlanItem['explain']['reason_codes'], text_template: null },
   };
