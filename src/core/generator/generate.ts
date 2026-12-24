@@ -26,6 +26,7 @@ import {
   REQUIRED_CONFIRMATIONS,
   WARNING_CODES,
   type AssumptionCode,
+  type HubCode,
   type ItemFlag,
   type LabelCode,
   type NoticeCode,
@@ -89,6 +90,16 @@ function pickFare(cs: CandidateSet, leg: 'OUTBOUND' | 'RETURN', hubAirports: rea
   return fare;
 }
 
+/**
+ * D18: the plan's hub. The user's preferred hub when it is active, else the residence country's first active default
+ * hub; null when there is none (a coordinator plans it). Exported so the planner API can name the hub in its first
+ * progress event, before retrieval (API §5.1 [HUB_CITY]; WP-16).
+ */
+export function planHub(request: PlanRequest, residence: Pick<CandidateSetCountry, 'default_hubs'>, activeHubs: readonly HubCode[]): HubCode | null {
+  const preferredHub = request.preferences?.hub ?? null;
+  return preferredHub !== null && activeHubs.includes(preferredHub) ? preferredHub : (residence.default_hubs.find((h) => activeHubs.includes(h)) ?? null);
+}
+
 /** Builds OptionSets.v1 from a request and its candidate set. Throws GeneratorInputError when the generator must not plan. */
 export function generateOptionSets(input: GenerateInput): GenerateResult {
   const { request, candidateSet: cs } = input;
@@ -108,7 +119,7 @@ export function generateOptionSets(input: GenerateInput): GenerateResult {
   if (mobility.includes('STRETCHER_NEEDED')) throw new GeneratorInputError('STRETCHER_NEEDED goes to a coordinator (screen)');
   if (1 + request.travellers.attendants > MAX_TRAVELLERS) throw new GeneratorInputError(`more than ${MAX_TRAVELLERS} travellers go to a coordinator (TOO_MANY_TRAVELLERS)`);
   const preferredHub = request.preferences?.hub ?? null;
-  const expectedHub = preferredHub !== null && config.active_hubs.includes(preferredHub) ? preferredHub : (residence.default_hubs.find((h) => config.active_hubs.includes(h)) ?? null);
+  const expectedHub = planHub(request, residence, config.active_hubs);
   if (expectedHub === null || expectedHub !== hubRecord.code) throw new GeneratorInputError(`D18: the plan hub must be ${expectedHub ?? 'none (coordinator)'}, but the candidate set is for ${hubRecord.code}`);
   const hub = hubRecord.code;
 

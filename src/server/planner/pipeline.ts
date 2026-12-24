@@ -16,17 +16,28 @@
 // COORDINATOR_FALLBACK, with the answering model recorded. A transport error (no recording,
 // provider error, timeout) is COORDINATOR_FALLBACK too. Every attempt goes to the trace
 // (ai_traces.validation, WP-16 writes it).
+//
+// WP-16 (T-038) adds optional run controls (`deps.control`), absent for every WP-08 caller:
+// - `onStage(stage, hub)` as each Engine Spec §1 stage starts, for the API's progress events (§5.1);
+// - `killSwitch()` (FLAG-1), read before every model call: on → COORDINATOR_FALLBACK with the
+//   KILL_SWITCH notice and no call (API §2.10);
+// - `cancelled()`, read at every stage and before and after every model call: true →
+//   PipelineCancelledError, no plan (P16).
+// A ProjectionError (a record breaks the ModelView projection, before any call) is the coordinator
+// hand-off too: COORDINATOR_FALLBACK, fallback_reason PROJECTION_ERROR (API §2.6; T-030 §5 note).
+// The trace now carries the generator's label audit, so an unplaced preferred hospital is on record
+// (review H-1, C-34), the retrieved record IDs and the accepted composition (ai_traces).
 
 import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
-import type { IsoDateTime, NoticeCode, ReviewState } from '../../core/contracts/types/common.ts';
+import type { HubCode, IsoDateTime, NoticeCode, ReviewState } from '../../core/contracts/types/common.ts';
 import type { OptionSets, OptionSetsWarning } from '../../core/contracts/types/option-sets.ts';
 import type { PlanComposition } from '../../core/contracts/types/plan-composition.ts';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../../core/contracts/types/rendered-plan.ts';
 import { COST_ENGINE_VERSION, costOption, optionLowForBudget, type OptionCost } from '../../core/cost/cost.ts';
 import { DEFAULT_PLANNER_CONFIG, GENERATOR_VERSION, type PlannerConfig } from '../../core/generator/config.ts';
-import { generateOptionSets } from '../../core/generator/generate.ts';
-import { buildComposeView, DEFAULT_PROJECTION_CONFIG, type ProjectionConfig } from '../../core/projections/projections.ts';
+import { generateOptionSets, planHub, type GenerateResult } from '../../core/generator/generate.ts';
+import { buildComposeView, DEFAULT_PROJECTION_CONFIG, ProjectionError, type ProjectionConfig } from '../../core/projections/projections.ts';
 import { canRender, RENDER_LANGUAGES, renderNoticePlan, renderPlan, type PlanIds, type RenderConfig } from '../../core/render/render.ts';
 import { screenRequest, screenTreatment, type ScreenStop } from '../../core/render/request-screen.ts';
 import { buildOptionRuleFacts } from '../../core/rules/facts.ts';
@@ -53,6 +64,21 @@ export type PipelineDeps = {
   clock: () => IsoDateTime;
   /** Mints a new ID of each kind (plan `pln_…`, itinerary `iti_…`, trace `trc_…`, option sets `os_…`). */
   newId: (kind: 'plan' | 'itinerary' | 'trace' | 'option_sets') => string;
+  /** WP-16 run controls (progress, kill switch, cancel). Absent: the pipeline runs as in WP-08. */
+  control?: PipelineControl;
+};
+
+/** Engine Spec §1 steps 3–10, as the API's progress events name them (API §5.1). */
+export type PipelineStage = 'screening' | 'retrieving' | 'scheduling' | 'generating_options' | 'composing' | 'validating' | 'costing' | 'rendering';
+
+/** Optional run controls (WP-16). Each is read by the pipeline; none may change the plan's content. */
+export type PipelineControl = {
+  /** Called as each stage starts (again on a retry), with the plan's hub when known (D18; null for a hold-list or hubless country). */
+  onStage?: (stage: PipelineStage, hub: HubCode | null) => void;
+  /** FLAG-1, read before every model call (API §2.10). true → COORDINATOR_FALLBACK with the KILL_SWITCH notice, no call. */
+  killSwitch?: () => boolean | Promise<boolean>;
+  /** P16: read at every stage and before and after every model call. true → PipelineCancelledError. */
+  cancelled?: () => boolean;
 };
 
 export type PipelineConfig = {
@@ -100,13 +126,23 @@ export type AttemptTrace = {
   transport_error: string | null;
 };
 
-export type FallbackReason = 'VALIDATION_FAILED' | 'REFUSAL' | 'FALLBACK_MODEL_NOT_CLEARED' | 'TRANSPORT_ERROR';
+/** KILL_SWITCH (FLAG-1 on before a model call) and PROJECTION_ERROR (API §2.6) are WP-16's. */
+export type FallbackReason = 'VALIDATION_FAILED' | 'REFUSAL' | 'FALLBACK_MODEL_NOT_CLEARED' | 'TRANSPORT_ERROR' | 'KILL_SWITCH' | 'PROJECTION_ERROR';
+
+/** The generator's label audit (README §6.1): superlatives skipped, and preferred hospitals that got no option (H-1). */
+export type LabelAudit = GenerateResult['labels'];
 
 export type PipelineTrace = {
   outcome: RenderedPlan['outcome'];
   /** Why the run ended in COORDINATOR_FALLBACK, else null. */
   fallback_reason: FallbackReason | null;
   attempts: AttemptTrace[];
+  /** Review H-1: the generator's label audit, null when the generator didn't run (a screen stop). */
+  labels: LabelAudit | null;
+  /** IDs of the records retrieval returned (country configuration, then the candidate set), sorted (ai_traces.retrieved_ids). */
+  retrieved_ids: string[];
+  /** The composition the plan was rendered from (ai_traces.output); null when no attempt passed. */
+  composition: PlanComposition | null;
 };
 
 export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionSets: OptionSets | null };
@@ -114,6 +150,16 @@ export type PipelineResult = { plan: RenderedPlan; trace: PipelineTrace; optionS
 /** A request or a produced plan that fails its schema. Paths and keywords only, never values (they may be personal data). */
 export class PipelineSchemaError extends Error {
   override name = 'PipelineSchemaError';
+}
+
+/** P16: the run was cancelled at a checkpoint. No plan; the trace so far, so the API writes one when a model call had started. */
+export class PipelineCancelledError extends Error {
+  override name = 'PipelineCancelledError';
+  readonly trace: Omit<PipelineTrace, 'outcome' | 'fallback_reason' | 'composition'>;
+  constructor(trace: Omit<PipelineTrace, 'outcome' | 'fallback_reason' | 'composition'>) {
+    super(`run cancelled after ${trace.attempts.length} model call(s)`);
+    this.trace = trace;
+  }
 }
 
 /**
@@ -139,14 +185,42 @@ function assertSchema(deps: PipelineDeps, schema: string, value: unknown, what: 
 
 const byNumber = (checks: Iterable<CheckId>): CheckId[] => [...new Set(checks)].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 
+/** The record IDs a candidate set holds (its own ID, top-level records and lists of records), for ai_traces.retrieved_ids. */
+export function recordIds(cs: CandidateSet): string[] {
+  const ids = new Set<string>([cs.candidate_set_id]);
+  const add = (v: unknown): void => {
+    if (v !== null && typeof v === 'object' && !Array.isArray(v) && typeof (v as { id?: unknown }).id === 'string') ids.add((v as { id: string }).id);
+  };
+  for (const value of Object.values(cs)) {
+    if (Array.isArray(value)) value.forEach(add);
+    else add(value);
+  }
+  return [...ids].sort();
+}
+
 /** Runs one plan request through the offline pipeline. */
 export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, config: PipelineConfig = DEFAULT_PIPELINE_CONFIG): Promise<PipelineResult> {
   assertSchema(deps, 'PlanRequest.v1.json', request, 'the plan request');
   // 0. Review W-2: a language the catalogue can't render stops here, before the screen, retrieval or any model call.
   if (!canRender(request.language)) throw new LanguageNotAvailableError(request.language);
   const planner = config.planner;
+  const control = deps.control ?? {};
   const ids: PlanIds = { plan_id: deps.newId('plan'), itinerary_id: deps.newId('itinerary'), ai_trace_id: deps.newId('trace') };
   const versions = { generator_version: GENERATOR_VERSION, rules_version: RULES_VERSION, cost_engine_version: COST_ENGINE_VERSION, explanation_shown: config.render.explanation_shown };
+  const attempts: AttemptTrace[] = [];
+  const retrieved = new Set<string>();
+  let labels: LabelAudit | null = null;
+  let hub: HubCode | null = null;
+  const sofar = () => ({ attempts, labels, retrieved_ids: [...retrieved].sort() });
+  const traceOf = (outcome: RenderedPlan['outcome'], fallback_reason: FallbackReason | null, composition: PlanComposition | null): PipelineTrace => ({ outcome, fallback_reason, ...sofar(), composition });
+  // P16 checkpoints: a cancelled run stops before its next stage or model call, and discards an answer that arrives after it.
+  const checkpoint = (): void => {
+    if (control.cancelled?.() === true) throw new PipelineCancelledError(sofar());
+  };
+  const stage = (s: PipelineStage): void => {
+    checkpoint();
+    control.onStage?.(s, hub);
+  };
   const finish = (plan: RenderedPlan, trace: PipelineTrace, optionSets: OptionSets | null): PipelineResult => {
     assertSchema(deps, 'RenderedPlan.v1.json', plan, 'the rendered plan');
     return { plan, trace, optionSets };
@@ -158,33 +232,43 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
         generated_by: { mode: 'NONE', model: null, answered_by_model: null, effort: null, prompt_version: null, schema_version: null, ...versions },
         validation: { passed: true, attempts: 0, checks_run: [], failures: [] }, plan_currency: planner.plan_currency, config: config.render,
       }),
-      { outcome: 'NOTICE_ONLY', fallback_reason: null, attempts: [] },
+      traceOf('NOTICE_ONLY', null, null),
       null,
     );
 
-  // 1. Screen, before retrieval: the country configuration only.
+  // 1. Screen, before retrieval: the country configuration only. The hub (D18) is known from it already.
   const countryConfig = await deps.retrieval.countryConfig(request);
+  for (const id of recordIds(countryConfig)) retrieved.add(id);
+  const residence = countryConfig.countries.find((c) => c.iso2 === request.origin.country);
+  hub = residence === undefined ? null : planHub(request, residence, planner.active_hubs);
+  stage('screening');
   const stop = screenRequest(request, countryConfig.countries);
   if (stop !== null) return noticeOnly(stop, countryConfig.as_of);
 
   // 2. Retrieval, then the treatment screen.
+  stage('retrieving');
   const cs = await deps.retrieval.candidates(request);
+  for (const id of recordIds(cs)) retrieved.add(id);
+  hub = cs.hub?.code ?? hub;
   const treatmentStop = screenTreatment(request, cs.treatment);
   if (treatmentStop !== null) return noticeOnly(treatmentStop, cs.as_of);
 
-  // 3. Generator, 4. projections (checked against ModelView before any call).
-  const { optionSets: os } = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
-  const view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
+  // 3. Generator: skeleton (scheduling) and options; its label audit goes to the trace (H-1).
+  stage('scheduling');
+  const generated = generateOptionSets({ request, candidateSet: cs, optionSetsId: deps.newId('option_sets'), priceVariant: config.price_variant, config: planner });
+  const os = generated.optionSets;
+  labels = generated.labels;
+  stage('generating_options');
   const displayCurrency = cs.countries.find((c) => c.iso2 === request.origin.country)?.currency ?? null;
 
   // 5. Compose, validate, cost, rules, V5/V12/V16; retry with block R.
-  const attempts: AttemptTrace[] = [];
   const failures: RenderedPlan['validation']['failures'] = [];
   const checks: CheckId[] = [];
   let retry: string | null = null;
   let last: LlmResult | null = null;
   const fallback = (reason: FallbackReason): PipelineResult => {
-    const notices: NoticeCode[] = ['COORDINATOR_FALLBACK'];
+    // API §2.10: the kill switch's own notice (PLAN scope, ntc_kill_switch.v2); every other reason is COORDINATOR_FALLBACK.
+    const notices: NoticeCode[] = [reason === 'KILL_SWITCH' ? 'KILL_SWITCH' : 'COORDINATOR_FALLBACK'];
     const warnings: OptionSetsWarning[] = [];
     return finish(
       renderNoticePlan({
@@ -201,12 +285,26 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
         validation: { passed: false, attempts: attempts.length, checks_run: byNumber(checks), failures },
         context: { candidateSet: cs, optionSets: os, planCurrency: planner.plan_currency }, plan_currency: planner.plan_currency, config: config.render,
       }),
-      { outcome: 'COORDINATOR_FALLBACK', fallback_reason: reason, attempts },
+      traceOf('COORDINATOR_FALLBACK', reason, null),
       os,
     );
   };
 
+  // 4. Projections P0–P2, checked against ModelView before any call. A record that breaks them goes to a coordinator
+  //    (API §2.6: a ProjectionError is the coordinator hand-off, never a raw exception; the API raises the alert).
+  let view: ReturnType<typeof buildComposeView>;
+  try {
+    view = buildComposeView({ request, candidateSet: cs, optionSets: os }, deps.validator.checker, config.projection);
+  } catch (e) {
+    if (e instanceof ProjectionError) return fallback('PROJECTION_ERROR');
+    throw e;
+  }
+
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    // FLAG-1 is read before every model call (API §2.10): on → the coordinator hand-off, with no call.
+    checkpoint();
+    if ((await control.killSwitch?.()) === true) return fallback('KILL_SWITCH');
+    stage('composing');
     const trace: AttemptTrace = { attempt, stop_reason: null, requested_model: null, answered_by_model: null, fallback: null, refusal_category: null, usage: null, failures: [], transport_error: null };
     attempts.push(trace);
     let result: LlmResult;
@@ -215,10 +313,12 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
     } catch (e) {
       if (!(e instanceof LlmTransportError)) throw e;
       trace.transport_error = e.message;
+      checkpoint();
       return fallback('TRANSPORT_ERROR');
     }
     last = result;
     Object.assign(trace, { stop_reason: result.stop_reason, requested_model: result.requested_model, answered_by_model: result.answered_by_model, fallback: result.fallback, refusal_category: result.refusal?.category ?? null, usage: result.usage });
+    checkpoint(); // P16: an answer that arrives after a cancel is discarded (the trace keeps the call)
     if (result.fallback !== null && !config.allowed_fallback_models.includes(result.answered_by_model)) return fallback('FALLBACK_MODEL_NOT_CLEARED');
 
     const record = (list: readonly Failure[], ran: readonly CheckId[]) => {
@@ -226,6 +326,7 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       failures.push(...list.map((f) => ({ attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })));
       checks.push(...ran);
     };
+    stage('validating');
     const stage1 = validateComposition({ response: { stop_reason: result.stop_reason, output: result.output }, option_sets: os, language: request.language }, deps.validator);
     if (!stage1.passed || stage1.value === null) {
       record(stage1.failures, stage1.checks_run);
@@ -234,6 +335,7 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       continue;
     }
     const comp: PlanComposition = stage1.value;
+    stage('costing');
     const computedAt = deps.clock();
     const picks = os.option_sets.map((o) => Object.fromEntries((comp.options.find((c) => c.option_set_id === o.option_set_id)?.selections ?? []).map((s) => [s.slot, s.candidate_id])));
     const costs: OptionCost[] = os.option_sets.map((option, i) => costOption({ option, selections: picks[i], candidateSet: cs, planCurrency: planner.plan_currency, displayCurrency, computedAt, config: planner.cost }));
@@ -258,13 +360,14 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
     }
 
     // 6. Render, then check the plan against its schema.
+    stage('rendering');
     const plan = renderPlan({
       ids, created_at: deps.clock(), review_state: config.review_state, request, candidateSet: cs, optionSets: os, composition: comp, costs, runs,
       generated_by: { mode: 'AI_DRAFT', model: result.requested_model, answered_by_model: result.answered_by_model, effort: result.effort, prompt_version: result.prompt_version, schema_version: result.schema_version, ...versions },
       validation: { passed: true, attempts: attempt, checks_run: byNumber(checks), failures },
       config: config.render,
     });
-    return finish(plan, { outcome: plan.outcome, fallback_reason: null, attempts }, os);
+    return finish(plan, traceOf(plan.outcome, null, comp), os);
   }
   return fallback('VALIDATION_FAILED');
 }
