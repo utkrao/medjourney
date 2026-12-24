@@ -178,6 +178,24 @@ export async function readBody(request: Request, limit: number = BODY_LIMIT_BYTE
   }
 }
 
+/**
+ * The body of a route whose body is optional (P13 DELETE, P16 cancel; review K-9): no body, or an empty one, is `{}`
+ * with or without a Content-Type; a body that is there must be JSON (415 otherwise) and one object.
+ */
+export async function optionalJsonBody(request: Request): Promise<Record<string, unknown>> {
+  const text = await readBody(request);
+  if (text.trim() === '') return {};
+  if (!isJson(request)) throw new ApiError('UNSUPPORTED_MEDIA_TYPE');
+  return parseObject(text);
+}
+
+/** A 204 with the §2.1 headers and no body (P13). */
+export function noContent(ctx: ResponseContext): Response {
+  const h = baseHeaders(ctx, JSON_TYPE);
+  h.delete('Content-Type');
+  return new Response(null, { status: 204, headers: h });
+}
+
 /** Parses a body that must be one JSON object (an empty body is `{}` where allowed). */
 export function parseObject(text: string, emptyIs: Record<string, unknown> | null = null): Record<string, unknown> {
   if (text.trim() === '' && emptyIs !== null) return emptyIs;

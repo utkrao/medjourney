@@ -170,6 +170,56 @@ export type ConsentRecord = {
   recorded_at: IsoDateTime;
 };
 
+/** audit_events (Data Model v1 §8): what happened, by whom, IDs and codes only (API §2.12: P12, P13, P14), append-only. */
+export type AuditRecord = {
+  id: string;
+  action: 'PLAN_SESSION_DELETED' | 'JOURNEY_REQUESTED' | 'PLAN_CLAIMED';
+  plan_session_id: string;
+  journey_id: string | null;
+  user_id: string | null;
+  at: IsoDateTime;
+};
+
+/**
+ * Trace flags that are metrics (planner cost and quality reports), the only ones an erased trace keeps (P13, DM-17).
+ * The rest name the user's choices or the plan's records (chosen hospitals, locks, slots, the base version, tool names)
+ * and go with the plan.
+ */
+export const METRIC_TRACE_FLAGS: readonly string[] = Object.freeze(['kill_switch', 'explanation_shown', 'cancelled', 'fault', 'error_code', 'outcome', 'fallback_reason', 'transport_error', 'text_dropped']);
+
+/**
+ * P13 erasure of one ai_traces row (API §4 P13; DM-17; review J-10): no output, inputs hash, refusal, session or run;
+ * metric flags only; `erased_at` set. `dropRetrievedIds` is the J-10 setting (`erasure_drop_retrieved_ids`, pending
+ * counsel FA-3, DM-17): retrieved record IDs name the procedure (trt_…, prot_hosp_…_<procedure>), so they go unless
+ * counsel agrees they may stay. Stage, model and engine versions, attempts, tokens, cost, latency and validation codes stay.
+ */
+export function metricsOnly(t: AiTraceRecord, at: IsoDateTime, dropRetrievedIds: boolean): AiTraceRecord {
+  return {
+    ...t,
+    plan_session_id: null,
+    run_id: null,
+    inputs_hash: null,
+    output: null,
+    refusal: null,
+    retrieved_ids: dropRetrievedIds ? [] : [...t.retrieved_ids],
+    flags: Object.fromEntries(Object.entries(t.flags).filter(([k]) => METRIC_TRACE_FLAGS.includes(k))),
+    erased_at: t.erased_at ?? at,
+  };
+}
+
+/** P13: everything of one plan session, in one transaction (API §4 P13). */
+export type EraseSessionInput = {
+  planSessionId: string;
+  at: IsoDateTime;
+  /** The C8 withdrawal, appended (consent rows are never updated; it keeps IDs and times only). */
+  withdrawal: ConsentRecord;
+  audit: AuditRecord;
+  /** P13's own key, kept (scoped to the caller, not to the plan), so a retry replays 204. */
+  idempotency: IdempotencyRecord;
+  /** Review J-10, pending counsel (FA-3, DM-17): drop `retrieved_ids` from the session's traces. */
+  dropRetrievedIds: boolean;
+};
+
 /** What P1 writes before its stream opens, in one transaction (API §2.5: the key is claimed with the run). */
 export type BeginComposeInput = {
   session: PlanSessionRecord;
@@ -243,4 +293,13 @@ export type PlanStore = {
   commitVersion(p: { version: VersionRecord; idempotency: IdempotencyRecord }): Promise<CommitVersionResult>;
   /** P7 (and a P5 change): version n = current + 1 and the run's trace (if a model was called), in one transaction; nothing is written if `version.parent_n` is no longer current. */
   appendRunVersion(p: { version: VersionRecord; trace: AiTraceRecord | null }): Promise<{ created: true } | { created: false; current_version: number | null }>;
+  /**
+   * P13 (API §4 P13; DM-17; review J-10): delete the session's messages, versions (with their working sets), runs,
+   * keys, itinerary and the session (with its inputs); rewrite its traces to metrics only (metricsOnly); append the C8
+   * withdrawal and the audit row; claim P13's key. Nothing is written if the key exists. The session's ID stays as a
+   * tombstone, so a late write of one of its runs ends quietly: a run end is a no-op and a trace is stored erased.
+   */
+  eraseSession(p: EraseSessionInput): Promise<ClaimResult>;
+  /** The audit rows (IDs and codes only), oldest first. */
+  listAudit(): Promise<AuditRecord[]>;
 };

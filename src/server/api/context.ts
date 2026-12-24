@@ -21,8 +21,8 @@ export type HandlerContext = {
   alert(a: Omit<ApiAlert, 'error'> & { error: unknown }): void;
   /** The caller's own anonymous plan, or 404; 410 once expired (API §2.4). */
   ownedSession(planId: string, device: string | null): Promise<PlanSessionRecord>;
-  /** Origin (403), JSON (415) and Idempotency-Key (400) checks of a write; returns the key. */
-  writeChecks(request: Request): string;
+  /** Origin (403), JSON (415, unless `bodyOptional` and no Content-Type) and Idempotency-Key (400) checks of a write; returns the key. */
+  writeChecks(request: Request, opts?: { bodyOptional?: boolean }): string;
   sseResponse(body: ReadableStream<Uint8Array>, ctx: ResponseContext, planId: string, runId: string): Response;
   /** Keeps a run's background work until it settles (PlannerApi.idle). */
   track(work: Promise<void>): void;

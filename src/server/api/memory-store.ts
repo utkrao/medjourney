@@ -10,7 +10,7 @@
 // Records are deep-copied in and out, so no caller can change a stored row.
 
 import type { IsoDateTime } from '../../core/contracts/types/common.ts';
-import { StoreConstraintError, type AiTraceRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
+import { metricsOnly, StoreConstraintError, type AiTraceRecord, type AuditRecord, type BeginComposeInput, type ClaimResult, type ConsentRecord, type IdempotencyRecord, type ItineraryRecord, type PlanMessageRecord, type PlanSessionRecord, type PlanStore, type RunRecord, type RunState, type VersionRecord } from './store.ts';
 
 const copy = <T>(value: T): T => structuredClone(value);
 
@@ -96,6 +96,10 @@ export function createMemoryStore(): PlanStore {
   const traces = new Map<string, AiTraceRecord>();
   const consents: ConsentRecord[] = [];
   const messages: PlanMessageRecord[] = [];
+  const audit: AuditRecord[] = [];
+  /** P13 tombstones: an erased session's ID (with its J-10 setting) and its runs' IDs. IDs only. */
+  const erased = new Map<string, { dropRetrievedIds: boolean; at: IsoDateTime }>();
+  const erasedRuns = new Set<string>();
   const keyOf = (scope: string, route: string, key: string) => JSON.stringify([scope, route, key]);
   const live = (k: IdempotencyRecord | undefined, now: IsoDateTime): IdempotencyRecord | null => (k !== undefined && k.expires_at > now ? k : null);
 
@@ -186,6 +190,7 @@ export function createMemoryStore(): PlanStore {
     },
 
     async finishRun(runId, end) {
+      if (erasedRuns.has(runId)) return; // P13 deleted the run (an UPDATE that matches no row)
       const r = runs.get(runId);
       rule(r !== undefined, 'plan_runs_pkey (no such run)');
       rule((r as RunRecord).state === 'RUNNING', 'a run ends once');
@@ -208,7 +213,10 @@ export function createMemoryStore(): PlanStore {
       return { created: true };
     },
 
-    async insertTrace(trace) {
+    async insertTrace(input) {
+      // P13: a late trace of an erased session (its run was still finishing) is stored erased, never with its content.
+      const tomb = input.plan_session_id === null ? undefined : erased.get(input.plan_session_id);
+      const trace = tomb === undefined ? input : metricsOnly(input, tomb.at, tomb.dropRetrievedIds);
       checkTrace(trace);
       rule(!traces.has(trace.id), 'ai_traces_pkey');
       rule(trace.plan_session_id === null || sessions.has(trace.plan_session_id), 'ai_traces_plan_session_id_fkey');
@@ -288,6 +296,10 @@ export function createMemoryStore(): PlanStore {
     },
 
     async finishRunWithTrace(runId, end, trace) {
+      if (erasedRuns.has(runId)) {
+        if (trace !== null) await this.insertTrace(trace);
+        return;
+      }
       const r = runs.get(runId);
       rule(r !== undefined && r.state === 'RUNNING', 'a run ends once');
       const next: RunRecord = { ...(r as RunRecord), ...end };
@@ -318,6 +330,42 @@ export function createMemoryStore(): PlanStore {
       (itinerary as ItineraryRecord).current_version_n = version.n;
       if (trace !== null) traces.set(trace.id, copy(trace));
       return { created: true };
+    },
+
+    async eraseSession(p) {
+      const existing = live(keys.get(keyOf(p.idempotency.scope_hash, p.idempotency.route, p.idempotency.key)), p.idempotency.created_at);
+      if (existing !== null) return { created: false, existing: copy(existing) };
+      const session = sessions.get(p.planSessionId);
+      rule(session !== undefined, 'plan_sessions_pkey (no such session)');
+      checkConsent(p.withdrawal);
+      rule(p.withdrawal.type === 'C8' && p.withdrawal.withdrawn_at !== null && p.withdrawal.plan_session_id === p.planSessionId, 'consent_records: the C8 withdrawal names the session');
+      checkKey(p.idempotency);
+      rule(p.audit.action === 'PLAN_SESSION_DELETED' && p.audit.plan_session_id === p.planSessionId, 'audit_events: the deletion names the session');
+      // Checked; now one transaction.
+      const sessionRuns = [...runs.values()].filter((r) => r.plan_session_id === p.planSessionId).map((r) => r.id);
+      for (const id of sessionRuns) {
+        runs.delete(id);
+        erasedRuns.add(id);
+      }
+      for (const [id, it] of [...itineraries]) {
+        if (it.plan_session_id !== p.planSessionId) continue;
+        versions.delete(id);
+        itineraries.delete(id);
+      }
+      for (let i = messages.length - 1; i >= 0; i--) if (messages[i]?.plan_session_id === p.planSessionId) messages.splice(i, 1);
+      const planPath = `/plans/${p.planSessionId}`;
+      for (const [k, v] of [...keys]) if (v.route.includes(`${planPath}/`) || v.route.endsWith(planPath) || (v.run_id !== null && sessionRuns.includes(v.run_id))) keys.delete(k);
+      for (const [id, t] of traces) if (t.plan_session_id === p.planSessionId) traces.set(id, metricsOnly(t, p.at, p.dropRetrievedIds));
+      sessions.delete(p.planSessionId);
+      erased.set(p.planSessionId, { dropRetrievedIds: p.dropRetrievedIds, at: p.at });
+      consents.push(copy(p.withdrawal));
+      audit.push(copy(p.audit));
+      keys.set(keyOf(p.idempotency.scope_hash, p.idempotency.route, p.idempotency.key), copy(p.idempotency));
+      return { created: true };
+    },
+
+    async listAudit() {
+      return audit.map(copy);
     },
 
     async commitVersion({ version, idempotency }) {

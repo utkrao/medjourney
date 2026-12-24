@@ -37,9 +37,10 @@ import { editItem, lockItem, undo } from './edits.ts';
 import { regenerateItem } from './regenerate.ts';
 import { chatHistoryList, chatTurn } from './chat.ts';
 import { requestChanges } from './request-changes.ts';
+import { deletePlan } from './lifecycle.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
-export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg';
+export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
 export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
@@ -88,6 +89,7 @@ type Route =
   | { id: 'P7'; plan: string; item: string }
   | { id: 'P9'; plan: string }
   | { id: 'P10'; plan: string }
+  | { id: 'P13'; plan: string }
   | { id: 'P11'; plan: string }
   | { id: 'P8'; plan: string; item: string }
   | { id: 'P15'; plan: string; run: string }
@@ -99,7 +101,7 @@ function match(method: string, path: string): Route | null {
   const parts = path.slice(BASE.length + 1).split('/');
   const [plan, a, b, c] = parts;
   if (plan === undefined || plan === '') return null;
-  if (parts.length === 1) return method === 'GET' ? { id: 'P2', plan } : null;
+  if (parts.length === 1) return method === 'GET' ? { id: 'P2', plan } : method === 'DELETE' ? { id: 'P13', plan } : null;
   if (parts.length === 2 && a === 'versions') return method === 'GET' ? { id: 'P4', plan } : null;
   if (parts.length === 2 && a === 'edits') return method === 'POST' ? { id: 'P9', plan } : null;
   if (parts.length === 2 && a === 'undo') return method === 'POST' ? { id: 'P11', plan } : null;
@@ -171,11 +173,14 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
 
   // ---------------------------------------------------------------- writes (API §2.1, §2.4, §2.5)
 
-  /** Origin allow-list (403), JSON content type (415) and a ULID or UUIDv4 Idempotency-Key (400), before the body is read. */
-  function writeChecks(request: Request): string {
+  /**
+   * Origin allow-list (403), JSON content type (415) and a ULID or UUIDv4 Idempotency-Key (400), before the body is read.
+   * `bodyOptional` (P13, P16; review K-9): a request with no Content-Type may come without a body (optionalJsonBody).
+   */
+  function writeChecks(request: Request, opts: { bodyOptional?: boolean } = {}): string {
     const origin = request.headers.get('origin');
     if (origin === null || !config.allowed_origins.includes(origin)) throw new ApiError('ORIGIN_NOT_ALLOWED');
-    if (!isJson(request)) throw new ApiError('UNSUPPORTED_MEDIA_TYPE');
+    if (!isJson(request) && !(opts.bodyOptional === true && request.headers.get('content-type') === null)) throw new ApiError('UNSUPPORTED_MEDIA_TYPE');
     const key = request.headers.get('idempotency-key');
     if (key === null || !(ULID_PATTERN.test(key) || UUID_V4_PATTERN.test(key))) throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
     return key;
@@ -627,6 +632,8 @@ export function createPlannerApi(deps: PlannerApiDeps, config: ApiConfig): Plann
             return await requestChanges(hc, request, url, route, device, ctx);
           case 'P11':
             return await undo(hc, request, url, route, device, ctx);
+          case 'P13':
+            return await deletePlan(hc, request, url, route, device, ctx);
           case 'P15':
             return await resume(request, route, device, ctx);
           case 'P16':

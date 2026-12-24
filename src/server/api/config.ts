@@ -45,6 +45,12 @@ export type ApiConfig = {
   kill_switch: boolean;
   /** Review K-2, TEST-ONLY: lets an all-zero synthetic emergency_number ("0000-0000") start the server. Tests and the local demo set it; a deployed configuration never does. */
   allow_synthetic_emergency_number: boolean;
+  /**
+   * Review J-10 — PENDING COUNSEL (FA-3, DM-17): whether P13's erasure drops `ai_traces.retrieved_ids` (record IDs that
+   * name the procedure, e.g. trt_ORTHO_TKR_UNI). true (default) drops them, so an erased trace keeps metrics only; false
+   * keeps them for the planner quality reports, and only counsel's written answer may set it. Not final until then.
+   */
+  erasure_drop_retrieved_ids: boolean;
   /** The WP-08 pipeline's configuration, including `render` (reply_time, hotline, emergency_number, explanation_shown). */
   pipeline: PipelineConfig;
 };
@@ -71,6 +77,7 @@ export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'a
   anon_session_days: 30,
   kill_switch: false,
   allow_synthetic_emergency_number: false,
+  erasure_drop_retrieved_ids: true, // J-10: pending counsel (FA-3, DM-17)
   pipeline: DEFAULT_PIPELINE_CONFIG,
 });
 
