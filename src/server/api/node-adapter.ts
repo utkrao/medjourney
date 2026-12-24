@@ -104,6 +104,8 @@ export function localServer(p: { port: number; emergencyNumber: string | null; k
     c8_text_version: 'c8.en.v1',
     allowed_origins: [origin],
     kill_switch: p.killSwitch,
+    // Review K-2: the local demo is offline and never deployed, so it may run on the zero-filled synthetic number.
+    allow_synthetic_emergency_number: true,
     pipeline: { ...DEFAULT_API_CONFIG.pipeline, render: { ...DEFAULT_API_CONFIG.pipeline.render, emergency_number: p.emergencyNumber } },
   };
   const e01 = JSON.parse(readFileSync(join(contracts, 'examples', 'CandidateSet.E01.json'), 'utf8')) as CandidateSet;

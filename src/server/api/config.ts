@@ -5,7 +5,10 @@
 // - review H-3 (decided in C-34): the server refuses to start while `emergency_number` is empty, so a turn that
 //   reaches the emergency screen can never end in an error (the number stays empty until FA-13 verifies it);
 //   review J-3 (T-039): it must also be dialable, so a placeholder ("112 [VERIFY]", "TBD", an invisible character)
-//   can never reach the one safety-critical sentence;
+//   can never reach the one safety-critical sentence; review K-2 (T-040, C-40): a number whose digits are all zeros
+//   (the synthetic-data form, "0000-0000") is refused unless the test-only setting allow_synthetic_emergency_number is
+//   on, so a test or demo configuration copied into a real environment can't start; a configured hotline must be
+//   dialable too (it fills the same sentence);
 // - C-20: the model's explanation stays hidden, because PlanView.v1 and PlanEvent.v1 pin explanation_shown false;
 // - the current C8 text version and the Origin allow-list must be set (P1 checks both).
 
@@ -34,6 +37,8 @@ export type ApiConfig = {
   anon_session_days: number;
   /** `planner.kill_switch` (FLAG-1): the start-up value of the flag store; `PLANNER_KILL_SWITCH` sets it (docs/configuration.md). */
   kill_switch: boolean;
+  /** Review K-2, TEST-ONLY: lets an all-zero synthetic emergency_number ("0000-0000") start the server. Tests and the local demo set it; a deployed configuration never does. */
+  allow_synthetic_emergency_number: boolean;
   /** The WP-08 pipeline's configuration, including `render` (reply_time, hotline, emergency_number, explanation_shown). */
   pipeline: PipelineConfig;
 };
@@ -55,6 +60,7 @@ export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'a
   sse_heartbeat_s: 15,
   anon_session_days: 30,
   kill_switch: false,
+  allow_synthetic_emergency_number: false,
   pipeline: DEFAULT_PIPELINE_CONFIG,
 });
 
@@ -79,12 +85,20 @@ export function isDialable(value: string): boolean {
   return digits >= 2 && digits <= 15;
 }
 
+/** Review K-2: every digit is a zero ("0000-0000", "00"): the synthetic-data rule's form, never a real number. */
+export function isZeroFilled(value: string): boolean {
+  return /^[^1-9]*$/.test(value) && /0/.test(value);
+}
+
 /** Throws ApiStartupError if the server must not start (H-3, C-20 and the settings P1 needs). */
 export function assertStartable(config: ApiConfig): void {
   const problems: string[] = [];
   const emergency = config.pipeline.render.emergency_number;
   if (emergency === null || emergency.trim() === '') problems.push("emergency_number is empty: the planner server doesn't start without it (review H-3, C-34; India's number after FA-13)");
   else if (!isDialable(emergency)) problems.push('emergency_number is not a dialable number: digits only, an optional leading +, single spaces or hyphens between digit groups, 2 to 15 digits (review J-3)');
+  else if (isZeroFilled(emergency) && config.allow_synthetic_emergency_number !== true) problems.push('emergency_number is a zero-filled synthetic value: only tests and the local demo may use one, with the test-only setting allow_synthetic_emergency_number (review K-2)');
+  const hotline = config.pipeline.render.hotline;
+  if (hotline !== null && (!isDialable(hotline) || (isZeroFilled(hotline) && config.allow_synthetic_emergency_number !== true))) problems.push('hotline, when set, must be a dialable number like emergency_number (review K-2, API §2.7 v1.2)');
   if (config.pipeline.render.explanation_shown) problems.push('explanation_shown must be false: PlanView.v1 and PlanEvent.v1 pin it (C-20, C-18)');
   if (config.c8_text_version.trim() === '') problems.push('c8_text_version is empty: P1 needs the current C8 text version');
   if (config.allowed_origins.length === 0 || config.allowed_origins.some((o) => !/^https?:\/\/[^/\s]+$/.test(o))) problems.push('allowed_origins must list at least one origin (scheme://host[:port], no path)');
