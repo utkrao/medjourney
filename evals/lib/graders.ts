@@ -168,6 +168,8 @@ export function idsOnComposition(comp: PlanComposition, os: OptionSets): string[
   const codes = (comp.assumptions ?? []).map((a) => a.code);
   for (const c of codes) if (!os.assumption_codes.allowed.includes(c)) m.push(`IDS: d /assumptions ${c} not allowed`);
   for (const c of os.assumption_codes.mandatory) if (!codes.includes(c)) m.push(`IDS: d /assumptions ${c} mandatory, missing`);
+  // Eval set v1.4 (contracts v1.5 §6.4a, Q13): missing-information fields come from the generator's allow-list.
+  for (const f of (comp.missing_info ?? []).map((x) => x.field)) if (!os.missing_info_fields.allowed.includes(f)) m.push(`IDS: d /missing_info ${f} not allowed`);
   return m;
 }
 
@@ -236,6 +238,8 @@ export function placeholdersOnComposition(comp: PlanComposition, os: OptionSets)
     }
     const rest = strip(t.text);
     if (rest.includes('{{') || rest.includes('}}')) m.push(`PLACEHOLDERS: c ${t.path} malformed`);
+    // Eval set v1.4 (contracts v1.5 §5.2 rule 4, K-1): no bare bracket or brace outside a valid token; V11's redaction tokens are PII's.
+    else if (/[[\]{}]/.test(rest.replace(/\[(?:contact|document_number|name)\]/gi, ' '))) m.push(`PLACEHOLDERS: c ${t.path} bare bracket`);
   }
   return m;
 }

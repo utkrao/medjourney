@@ -5,3 +5,4 @@ export * from './candidates.ts';
 export * from './labels.ts';
 export * from './options.ts';
 export * from './generate.ts';
+export * from './missing-info.ts';

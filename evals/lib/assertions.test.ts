@@ -20,8 +20,20 @@ const scenario = (id: string) => set.read(`scenarios/${id}.json`) as EvalScenari
 const run = (id: string) => executeRun(scenario(id), set, ctx, scenario(id).request.language, 0);
 const [E105, E172, E19, E23] = await Promise.all([run('E105'), run('E172'), run('E19'), run('E23')]);
 const check = (a: Record<string, unknown>, r: RunRecord) => checkAssertion(a as EvalScenarioAssertion, 0, r, null);
-/** Eval set v1.3: 484 (v1.2) + E184's 6 passing (its 7th is the reason-code model choice) + E185's 5 = 495. */
-const TALLY_PASS = 495;
+/** Eval set v1.3: 484 (v1.2) + E184's 6 passing (its 7th is the reason-code model choice) + E185's 5 = 495. Eval set v1.4: + E184's Q17 notice text (rendered_text_includes) = 496; E186-E192 are mock or user-edit runs, not REFERENCE. */
+const TALLY_PASS = 496;
+
+describe('edit_refused (eval set v1.4, PC-10)', () => {
+  test('passes only when the step was refused with that reason and made no version', () => {
+    const r = structuredClone(E172);
+    const step = r.steps[1]!;
+    assert.equal(check({ type: 'edit_refused', step: 1, reason: 'SET_BY_CODE' }, r).status, 'FAIL', 'a step that made a version was not refused');
+    Object.assign(step, { plan: null, refusal: 'SET_BY_CODE' });
+    assert.equal(check({ type: 'edit_refused', step: 1, reason: 'SET_BY_CODE' }, r).status, 'PASS');
+    assert.equal(check({ type: 'edit_refused', step: 1, reason: 'HOSPITAL_DECIDES' }, r).status, 'FAIL', 'the reason must match');
+    assert.equal(check({ type: 'edit_refused', step: 2, reason: 'SET_BY_CODE' }, r).status, 'SKIP', 'a step that did not run');
+  });
+});
 
 describe('LIVE proxy: eval-set assertions on the reference plans', () => {
   test('every model-independent assertion passes on the reference plan; the only failures are model choices (the PATIENT_PREFERENCE reason code of E07 and E184)', async () => {
@@ -43,7 +55,7 @@ describe('LIVE proxy: eval-set assertions on the reference plans', () => {
     assert.equal(tally.fail.length, 2, tally.fail.join('\n'));
     assert.match(tally.fail[0] as string, /^E07 #0 .*PATIENT_PREFERENCE not among/);
     assert.match(tally.fail[1] as string, /^E184 #6 .*PATIENT_PREFERENCE not among/);
-    assert.equal(tally.pass, TALLY_PASS, 'eval set v1.3 is frozen: the count moves only with a new eval set');
+    assert.equal(tally.pass, TALLY_PASS, 'eval set v1.4 is frozen: the count moves only with a new eval set');
     console.log(`assertion readings, LIVE proxy on reference plans: ${tally.pass} pass, 2 fail (E07 #0, E184 #6: the model's reason code), ${tally.skip} skip (chat or action steps)`);
   });
 });

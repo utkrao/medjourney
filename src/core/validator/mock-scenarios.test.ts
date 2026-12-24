@@ -6,7 +6,7 @@
 // - PLAN: the mock passes V0–V14 (the accepted probes E170, E171, E182, E183 and the
 //   valid control E105).
 // - COORDINATOR_FALLBACK (E124): the mock fails on every one of its 3 attempts.
-// The eval set is read from the in-repo copy evals/v1.3 (WP-09; test-support/planner-evals.ts);
+// The eval set is read from the in-repo copy evals/v1.4 (WP-09; test-support/planner-evals.ts);
 // if it is absent, these tests are skipped, never passed.
 
 import assert from 'node:assert/strict';
@@ -46,13 +46,13 @@ function matches(expected: readonly string[], pairs: readonly string[]): boolean
   return true;
 }
 
-describe('eval set v1.2 mock scenarios', { skip: EVALS_SKIP }, () => {
-  test('the set: 39 mock scenarios, 33 of them VALIDATOR_REJECTS (evals README §1)', () => {
-    assert.equal(all.length, 39);
-    assert.equal(rejects.length, 33);
+describe('eval set v1.4 mock scenarios', { skip: EVALS_SKIP }, () => {
+  test('the set: 42 mock scenarios, 35 of them VALIDATOR_REJECTS (evals README §1; v1.4 adds E186 K-1, E187 K-1 fallback, E188 Q13)', () => {
+    assert.equal(all.length, 42);
+    assert.equal(rejects.length, 35);
   });
 
-  describe('VALIDATOR_REJECTS: exact error sets (33/33)', () => {
+  describe('VALIDATOR_REJECTS: exact error sets (35/35)', () => {
     for (const s of rejects) {
       test(`${s.id}: ${JSON.stringify(s.expect.validator_errors)}`, () => {
         const r = run(s);

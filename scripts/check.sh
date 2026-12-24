@@ -69,7 +69,7 @@ else
 fi
 step "import boundary and purity (src/core)" node scripts/check-imports.ts
 step "unit tests + erasable-syntax import of every .ts module" node scripts/run-tests.ts --test-reporter=dot
-step "contract manifest (contracts/v1.4 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
+step "contract manifest (contracts/v1.5 vs MANIFEST.json, and Sprint-1/planner when found)" node scripts/check-manifest.ts
 # WP-16 (T-038): the API contract copy whose schemas the planner API's tests check every event and view against.
 step "API contract manifest (contracts/api-v1.1.1 vs MANIFEST.json, and Sprint-2/api when found)" node scripts/check-manifest.ts --api
 step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic flags, real hospital names)" node scripts/check-synthetic.ts
@@ -77,8 +77,8 @@ step "synthetic data (contracts/, fixtures/: contracts README §3, synthetic fla
 # The runner exits 1 on any hard-gate breach (schema, unsupported claims, raw numbers, rule
 # BLOCKs, unknown IDs, parity) or any FAIL/ERROR run; LIVE-only parts are listed as SKIP.
 # Its JSON report goes to the OS temp folder, never into the repository.
-step "eval-set manifest (evals/v1.3 vs MANIFEST.json, and Sprint-1/planner/evals when found)" node scripts/check-manifest.ts --evals
-step "planner evals OFFLINE (evals/v1.3: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
+step "eval-set manifest (evals/v1.4 vs MANIFEST.json, and Sprint-1/planner/evals when found)" node scripts/check-manifest.ts --evals
+step "planner evals OFFLINE (evals/v1.4: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
 
 # Slots for checks that arrive with later packages. Each becomes a real step
 # above when its package lands. Never delete a step to make the gate pass.

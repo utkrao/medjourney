@@ -46,7 +46,7 @@ describe('fixtures/seed', () => {
   });
 
   test('the synthetic-data rule passes: no real names, numbers or hospital names (contracts README §3, Phase-0/06, /07)', () => {
-    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.4/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
+    const lexicon = JSON.parse(readFileSync(join(repoRoot, 'contracts/v1.5/safety/lexicons.v0.json'), 'utf8')) as Lexicon;
     const { tokens } = loadHospitalTokens(repoRoot);
     const rules = compileRules(lexicon, tokens);
     const findings = seedFiles.flatMap((f) => scanJson(load(f), `${SEED_DIR}/${f}`, rules));
@@ -84,14 +84,14 @@ describe('fixtures/seed', () => {
   });
 
   test('review D-3 (T-024): no placeholder ID of the seed names a record in the contracts examples or the eval set', () => {
-    // Every string value in contracts/v1.4/examples and evals/v1.3 (scenarios and fixtures).
+    // Every string value in contracts/v1.5/examples and evals/v1.4 (scenarios and fixtures).
     const strings = new Set<string>();
     const collect = (v: unknown): void => {
       if (typeof v === 'string') strings.add(v);
       else if (Array.isArray(v)) v.forEach(collect);
       else if (v !== null && typeof v === 'object') Object.values(v).forEach(collect);
     };
-    for (const dir of [join(repoRoot, 'contracts', 'v1.4', 'examples'), join(repoRoot, 'evals', 'v1.3')]) {
+    for (const dir of [join(repoRoot, 'contracts', 'v1.5', 'examples'), join(repoRoot, 'evals', 'v1.4')]) {
       for (const rel of walkFiles(dir)) if (rel.endsWith('.json')) collect(JSON.parse(readFileSync(join(dir, rel), 'utf8')));
     }
     assert.ok(strings.has('hosp_ccu_T01'), 'the contract and eval hospitals are scanned');

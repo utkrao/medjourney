@@ -1,4 +1,4 @@
-// EvalScenario.v1 types: contracts v1.4, contracts/v1.4/schemas/EvalScenario.v1.json (ADR-013).
+// EvalScenario.v1 types: contracts v1.5, contracts/v1.5/schemas/EvalScenario.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
@@ -21,10 +21,10 @@ export type EvalScenarioChatStep = {
   language?: Language;
 };
 
-/** v1.2 adds MOVE_ITEM_DATE (G-19): a user edit that moves one date of one item; give option, item_key, date_field and exactly one of new_date or offset_days. */
+/** v1.3 (contracts v1.5, PC-10) adds REMOVE_ITEM and ADD_ITEM (option, item_key; ADD_ITEM may name candidate_id), user edits with the limits of README §7.4. v1.2 adds MOVE_ITEM_DATE (G-19): a user edit that moves one date of one item; give option, item_key, date_field and exactly one of new_date or offset_days. */
 export type EvalScenarioActionStep = {
   kind: 'action';
-  action: 'LOCK_ITEM' | 'UNLOCK_ITEM' | 'SHIFT_WINDOW' | 'SET_REQUEST_FIELD' | 'REGENERATE_ITEM' | 'REMOVE_NIGHT' | 'TOGGLE_KILL_SWITCH' | 'CLAIM_PLAN' | 'MOVE_ITEM_DATE';
+  action: 'LOCK_ITEM' | 'UNLOCK_ITEM' | 'SHIFT_WINDOW' | 'SET_REQUEST_FIELD' | 'REGENERATE_ITEM' | 'REMOVE_NIGHT' | 'TOGGLE_KILL_SWITCH' | 'CLAIM_PLAN' | 'MOVE_ITEM_DATE' | 'REMOVE_ITEM' | 'ADD_ITEM';
   option?: OptionSelector;
   item_key?: ItemKey;
   days?: number;
@@ -34,6 +34,8 @@ export type EvalScenarioActionStep = {
   new_date?: IsoDate;
   /** MOVE_ITEM_DATE: days added to the field's earliest and latest dates (negative = earlier). */
   offset_days?: number;
+  /** ADD_ITEM (v1.3, PC-10): the candidate to add, from the slot's top 3 in the compose run's OptionSets; omitted = rank 1. */
+  candidate_id?: RecordId;
   /** PlanRequest path for SET_REQUEST_FIELD, e.g. travellers.attendants. */
   field?: string;
   /** New value for SET_REQUEST_FIELD (any JSON). */
@@ -212,6 +214,11 @@ export type EvalScenarioAssertion = {
   type: 'validation_attempts_equals';
   step?: number;
   value: number;
+} | {
+  /** v1.3 (contracts v1.5 README §7.4, PC-10): the user edit of step `step` was refused with this reason, so it made no version. */
+  type: 'edit_refused';
+  step: number;
+  reason: 'HOSPITAL_DECIDES' | 'REQUIRED_BY_RULES' | 'NEEDED_FOR_DATES' | 'SET_BY_CODE' | 'ITEM_LOCKED' | 'NOT_IN_OPTION' | 'ALREADY_PRESENT' | 'CANDIDATE_NOT_LISTED' | 'EDIT_BLOCKED';
 };
 
 /** One JSON file per scenario. */

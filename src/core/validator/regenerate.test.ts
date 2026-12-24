@@ -95,6 +95,10 @@ describe('V15 and the slot rules', () => {
     ctx.placeholders = optionSetsE01.placeholders;
     assert.deepEqual(run({ ...e29, explanation: 'It costs {{cost:it_B_stay_recovery}}.' }, ctx).pairs, ['V4:CROSS_OPTION_REF']);
   });
+
+  test('review K-1: a bare bracket in the regenerate explanation is V4:BARE_BRACKET', () => {
+    assert.deepEqual(run({ ...e29, explanation: 'This stay is closer, [see the map].' }).pairs, ['V4:BARE_BRACKET']);
+  });
 });
 
 describe('checkRegenerationApplied (AC-D4)', () => {

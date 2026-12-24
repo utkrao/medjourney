@@ -36,7 +36,7 @@ describe('notice payloads (PLAN scope, API §4 P1, §5)', () => {
 
   test('T05-m3: every notice code a version can carry validates as a PLAN notice with its pinned template, severity and catalogue text', () => {
     const planCodes = NOTICE_CODES.filter((c) => !TURN_ONLY.includes(c));
-    assert.equal(planCodes.length, 16);
+    assert.equal(planCodes.length, 17); // v1.5 (Q17) adds PREFERRED_HOSPITAL_NOT_PLACED; API v1.1.1 does not pin it yet (T-042a pins it in v1.2)
     for (const code of planCodes) {
       const [data] = planNoticeData(planWith([code]), render);
       assert.deepEqual(apiChecker.check('PlanEvent.v1.json', envelope('notice', data)), [], code);

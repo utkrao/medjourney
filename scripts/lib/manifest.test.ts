@@ -27,7 +27,9 @@ describe('manifest', () => {
   test('only the five copied folders and the two root files belong in the copy (no evals, no OS clutter; R-5)', () => {
     for (const ok of ['schemas/A.json', 'examples/invalid/B.json', 'rules/x.md', 'safety/l.json', 'prompts/p.txt', 'README.md', 'spike-runbook.md']) assert.equal(isContractPath(ok), true, ok);
     for (const no of ['MANIFEST.json', 'NOTES.md', 'evals/E01.json', 'schemas', 'schemas/.DS_Store', 'examples/Thumbs.db', '.gitkeep', 'docs/README.md']) assert.equal(isContractPath(no), false, no);
-    assert.equal(isContractPath('README.md', EVALS_SPEC), false, 'the eval-set copy freezes no root file');
+    // Review H-8 (eval set v1.4): the eval README, coverage and rubric are frozen with the scenarios and fixtures.
+    for (const ok of ['README.md', 'coverage.md', 'human-rubric.md', 'scenarios/E01.json']) assert.equal(isContractPath(ok, EVALS_SPEC), true, ok);
+    for (const no of ['NOTES.md', 'spike-runbook.md', 'MANIFEST.json']) assert.equal(isContractPath(no, EVALS_SPEC), false, no);
   });
 
   test('the API contract copy (T-038): schemas, examples and api-contract-v1.md only, with its own version key', () => {
@@ -58,7 +60,7 @@ describe('manifest', () => {
     const variant = (patch: Record<string, unknown>) => JSON.stringify({ ...good, ...patch });
     assert.throws(() => parseManifest('[]'), /not a JSON object/);
     assert.throws(() => parseManifest(variant({ manifest_version: 2 })), /manifest_version/);
-    assert.throws(() => parseManifest(variant({ contracts_version: 'v1.3' })), /expected v1\.4/);
+    assert.throws(() => parseManifest(variant({ contracts_version: 'v1.3' })), /expected v1\.5/);
     assert.throws(() => parseManifest(variant({ files: {} })), /files must be an array/);
     assert.throws(() => parseManifest(variant({ files: [{ path: 'schemas/A.json', bytes: 1 }] })), /needs path/);
     assert.throws(() => parseManifest(variant({ files: [{ path: 'schemas/A.json', bytes: 1, sha256: 'abc' }] })), /sha256:<64 hex>/);

@@ -10,7 +10,7 @@ import { DEFAULT_COST_CONFIG, type CostConfig } from '../cost/cost.ts';
 import { deepFreeze } from '../freeze.ts';
 import { DEFAULT_RULES_CONFIG, type RulesConfig } from '../rules/types.ts';
 
-export const GENERATOR_VERSION = 'optgen-1.4.0'; // contracts v1.4: G-1, G-2, G-3
+export const GENERATOR_VERSION = 'optgen-1.5.0'; // contracts v1.5: Q13 allow-list, Q17 notice (v1.4: G-1, G-2, G-3)
 
 export type LowHigh = { low: number; high: number };
 

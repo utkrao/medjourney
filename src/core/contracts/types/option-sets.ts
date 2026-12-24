@@ -1,4 +1,4 @@
-// OptionSets.v1 types: contracts v1.4, contracts/v1.4/schemas/OptionSets.v1.json (ADR-013).
+// OptionSets.v1 types: contracts v1.5, contracts/v1.5/schemas/OptionSets.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
@@ -11,7 +11,7 @@
 //   then edited by hand. types.test.ts checks every property name and enum value
 //   against the schema copy; WP-12's tsc checks the examples against these types.
 
-import type { AssumptionCode, Bcp47, Currency, DateConfidence, DateRange, DurationSource, HospitalId, HubCode, IsoDate, ItemFlag, ItemId, ItemKey, ItemType, LabelCode, Language, LowHighMinor, MilestoneId, MilestoneKey, NoticeCode, OptionId, PackageTier, PayTo, ReasonCode, RecordId, RequiredConfirmation, RuleId, Severity, Slot, VisaRoute, WarningCode } from './common.ts';
+import type { AssumptionCode, Bcp47, Currency, DateConfidence, DateRange, DurationSource, HospitalId, HubCode, IsoDate, ItemFlag, ItemId, ItemKey, ItemType, LabelCode, Language, LowHighMinor, MilestoneId, MilestoneKey, MissingField, NoticeCode, OptionId, PackageTier, PayTo, ReasonCode, RecordId, RequiredConfirmation, RuleId, Severity, Slot, VisaRoute, WarningCode } from './common.ts';
 
 export type OptionSetsWarning = {
   code: WarningCode;
@@ -177,6 +177,10 @@ export type OptionSets = {
     mandatory: AssumptionCode[];
     /** Superset of mandatory. The model may not use any other code. */
     allowed: AssumptionCode[];
+  };
+  /** v1.5 (Q13): the missing-information fields the model may name, computed from the request (README §6.4a); V14 refuses any other. */
+  missing_info_fields: {
+    allowed: MissingField[];
   };
   warnings: OptionSetsWarning[];
   option_sets: OptionSetsOptionSet[];

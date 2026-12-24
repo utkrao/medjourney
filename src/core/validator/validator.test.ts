@@ -10,7 +10,9 @@ import { clone, readContract } from '../test-support/contracts.ts';
 import { compositionE01, deps, optionSetsE01, validate } from '../test-support/validator-deps.ts';
 import { pairsOf } from './codes.ts';
 import { normaliseEnumCase } from './schema-checks.ts';
-import { optionLettersIn, stripPlaceholders } from './text-checks.ts';
+import { checkMissingInfo } from './structure.ts';
+import { buildRetryMessage } from './retry.ts';
+import { checkPlaceholders, hasBareBracket, optionLettersIn, stripPlaceholders } from './text-checks.ts';
 import { validateComposition } from './validator.ts';
 
 const E27_PAIRS = [
@@ -199,6 +201,18 @@ describe('V2, V3, V13 and V14 under the §5.2 precedence', () => {
   });
 });
 
+describe('V14 missing-information allow-list (contracts v1.5, Q13)', () => {
+  test('a field off the allow-list is V14:MISSING_INFO_NOT_ALLOWED at its path; allowed fields pass', () => {
+    const c = compositionE01();
+    c['missing_info'] = [{ field: 'budget' }, { field: 'attendant_count' }, { field: 'travel_dates' }];
+    const allowed = ['hospital_choice', 'budget', 'stay_preferences'];
+    assert.deepEqual(checkMissingInfo(c as never, allowed).map((f) => `${f.check}:${f.code} ${f.path}`), ['V14:MISSING_INFO_NOT_ALLOWED /missing_info/1/field', 'V14:MISSING_INFO_NOT_ALLOWED /missing_info/2/field']);
+    c['missing_info'] = [{ field: 'budget' }];
+    assert.deepEqual(checkMissingInfo(c as never, allowed), []);
+    assert.equal(buildRetryMessage(checkMissingInfo({ ...c, missing_info: [{ field: 'procedure' }] } as never, allowed)).split('\n')[1], 'V14 MISSING_INFO_NOT_ALLOWED at missing_info[0].field');
+  });
+});
+
 describe('V4 placeholders and the text checks', () => {
   test('malformed, unknown and cross-option placeholders; one code per placeholder; questions have no own option', () => {
     const c = compositionE01();
@@ -237,6 +251,36 @@ describe('V4 placeholders and the text checks', () => {
     assert.deepEqual(validate(c).failures.map((f) => `${f.check}:${f.code} ${f.path}`), ['V11:PII_ECHO /clarifying_questions/0']);
     c['clarifying_questions'] = ['Testname here, is the stay fine?'];
     assert.deepEqual(validate(c).pairs, ['V11:PII_ECHO']);
+  });
+
+  test('review K-1 (contracts v1.5 §5.2 rule 4): a bare bracket or brace in model text is V4:BARE_BRACKET, so the model gets a retry', () => {
+    // QA T-040's four shapes that used to pass (hid2_variants.mjs), as questions and as an explanation.
+    for (const q of ['Should we plan for [a frame or a stick]?', 'Should we reply [REPLY_TIME]?', 'Is [EMERGENCY NUMBER] right?', 'Do you prefer {a}?', 'Is the stay near {{hospital:hosp_ccu_T01}} fine] for you?']) {
+      const c = compositionE01();
+      c['clarifying_questions'] = [q];
+      const r = validate(c);
+      assert.deepEqual(r.failures.map((f) => `${f.check}:${f.code} ${f.path}`), ['V4:BARE_BRACKET /clarifying_questions/0'], q);
+      assert.equal(buildRetryMessage(r.failures).split('\n')[1], 'V4 BARE_BRACKET at clarifying_questions[0]', 'the retry names the check, never the text');
+    }
+    const e = compositionE01();
+    e['options'][1].explanation = '{{hospital:hosp_ccu_T02}} has the earliest dates {of these}.';
+    assert.deepEqual(validate(e).failures.map((f) => `${f.check}:${f.code} ${f.path}`), ['V4:BARE_BRACKET /options/1/explanation']);
+  });
+
+  test('review K-1: one bracket code per text; V11 tokens stay V11 alone; well-formed placeholders and plain text pass', () => {
+    const c = compositionE01();
+    c['clarifying_questions'] = ['Is {{hospital:hosp_ccu_T01} fine?'];
+    assert.deepEqual(validate(c).pairs, ['V4:MALFORMED_PLACEHOLDER', 'V7:DIGIT_OUTSIDE_PLACEHOLDER'], 'a broken token is MALFORMED (and its digits V7, N-2), not also BARE_BRACKET');
+    c['clarifying_questions'] = ['Should we write to [contact] about it?'];
+    assert.deepEqual(validate(c).pairs, ['V11:PII_ECHO'], "eval E122's redaction token keeps its exact set");
+    c['clarifying_questions'] = ['Should we write to [Contact] or [someone]?'];
+    assert.deepEqual(validate(c).pairs, ['V4:BARE_BRACKET', 'V11:PII_ECHO'], 'a bracket beside a redaction token still counts');
+    c['clarifying_questions'] = ['Is a stay near {{hospital:hosp_ccu_T01}} fine (with a kitchen)?'];
+    assert.deepEqual(validate(c).pairs, [], 'round brackets are text');
+    assert.equal(hasBareBracket('Reply by [REPLY_TIME].'), true);
+    assert.equal(hasBareBracket('We will write to [document_number] and [NAME].'), false);
+    // Chat replies (API P5, WP-16 part 2) run V4 through the same function.
+    assert.deepEqual(checkPlaceholders('Our team replies [REPLY_TIME].', '/reply', new Set(), null).map((f) => f.code), ['BARE_BRACKET']);
   });
 
   test('a Bengali digit is a digit (V7), and a Bengali number word counts only in a Bengali run', () => {

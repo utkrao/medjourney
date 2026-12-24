@@ -3,10 +3,12 @@
 // access lives in scripts/check-manifest.ts.
 //
 // Two frozen copies use these rules, each described by a CopySpec:
-// - contracts/v1.4/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
-//   files README.md and spike-runbook.md (T-032a; review R-5: the README defines the
-//   validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
-// - evals/v1.3/: Sprint-1/planner/evals/{scenarios,fixtures} (eval set v1.3, T-032a; WP-09);
+// - contracts/v1.5/: Sprint-1/planner/{schemas,examples,rules,safety,prompts} plus the root
+//   files README.md and spike-runbook.md (T-041; since T-032a, review R-5: the README defines
+//   the validator precedence, the exact E27 set and the synthetic rule, so it is frozen too);
+// - evals/v1.4/: Sprint-1/planner/evals/{scenarios,fixtures} plus the root files README.md,
+//   coverage.md and human-rubric.md (eval set v1.4, T-041; review H-8: the eval README holds
+//   rules the harness implements, so it is frozen like the contracts README);
 // - contracts/api-v1.1.1/: Sprint-2/api/{schemas,examples} plus api-contract-v1.md (API contract
 //   v1.1, T-032b, with T-035's nits H-4 and H-6; v1.1.1 adds T-039's documentation lines J-1, J-4,
 //   J-6; T-038 freezes it for WP-16's contract tests).
@@ -16,7 +18,7 @@
 
 import { createHash } from 'node:crypto';
 
-export const CONTRACTS_VERSION = 'v1.4';
+export const CONTRACTS_VERSION = 'v1.5';
 export const CONTRACTS_DIR = `contracts/${CONTRACTS_VERSION}`;
 export const SOURCE_DIR = 'Sprint-1/planner';
 export const COPIED_FOLDERS = ['schemas', 'examples', 'rules', 'safety', 'prompts'] as const;
@@ -53,17 +55,17 @@ export const CONTRACTS_SPEC: Readonly<CopySpec> = Object.freeze({
   note: 'Frozen copy. Never edit these files here: change Sprint-1/planner first (with a version bump), then copy into a new contracts/<version>/ folder.',
 });
 
-/** Eval set v1.3 (T-032a, bound to contracts v1.4): scenarios and fixtures (mocks are under fixtures/mock). */
-export const EVALSET_VERSION = 'evalset-1.3.0';
+/** Eval set v1.4 (T-041, bound to contracts v1.5): scenarios and fixtures (mocks are under fixtures/mock), plus the eval README, coverage and rubric (H-8). */
+export const EVALSET_VERSION = 'evalset-1.4.0';
 export const EVALS_SPEC: Readonly<CopySpec> = Object.freeze({
   label: 'eval-set manifest',
-  dir: 'evals/v1.3',
+  dir: 'evals/v1.4',
   source: 'Sprint-1/planner/evals',
   folders: Object.freeze(['scenarios', 'fixtures']),
-  rootFiles: Object.freeze([]),
+  rootFiles: Object.freeze(['README.md', 'coverage.md', 'human-rubric.md']),
   versionKey: 'evalset_version',
   version: EVALSET_VERSION,
-  note: 'Frozen copy of eval set v1.3. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
+  note: 'Frozen copy of eval set v1.4. Never edit these files here: change Sprint-1/planner/evals first (new eval set version), then copy into a new evals/<version>/ folder.',
 });
 
 /**

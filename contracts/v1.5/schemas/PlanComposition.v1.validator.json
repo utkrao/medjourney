@@ -1,0 +1,52 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "PlanComposition.v1.validator.json",
+ "title": "PlanComposition.v1 + keywords the API does not enforce (validator V1 and V10)",
+ "description": "Validator-side schema. Never sent to the API. = PlanComposition.v1.json AND the constraints moved out of it because structured outputs reject them (maxItems, uniqueItems) or accept but ignore them (maxLength). Run AFTER enum-case normalisation (Opus 5.5 does not guarantee enum capitalisation). Cross-object checks (IDs, eligible reason codes, placeholders, digits, claims) are V2-V16 in code, README section 5. v1.3: no headline, assumption text or missing-information reason to limit; assumption codes and missing-information fields must not repeat (V10 DUPLICATE_ITEMS).",
+ "allOf": [
+  {
+   "$ref": "PlanComposition.v1.json"
+  },
+  {
+   "properties": {
+    "options": {
+     "maxItems": 3,
+     "items": {
+      "properties": {
+       "selections": {
+        "maxItems": 8,
+        "items": {
+         "properties": {
+          "reason_codes": {
+           "maxItems": 4,
+           "uniqueItems": true
+          }
+         }
+        }
+       },
+       "explanation": {
+        "minLength": 1,
+        "maxLength": 300
+       }
+      }
+     }
+    },
+    "assumptions": {
+     "uniqueItems": true
+    },
+    "missing_info": {
+     "uniqueItems": true
+    },
+    "clarifying_questions": {
+     "maxItems": 3,
+     "uniqueItems": true,
+     "items": {
+      "minLength": 1,
+      "maxLength": 160
+     }
+    }
+   }
+  }
+ ],
+ "$comment": "contracts v1.5 (T-041, 24 Dec 2026). Changelog: Sprint-1/planner/README.md section 0. Unchanged in v1.5. The API-bound PlanComposition.v1.json and RegenerateItem.v1.json are unchanged since v1.3, so no grammar or prompt cache resets; the missing-information allow-list is checked by V14 against OptionSets (Q13), not by the schema."
+}

@@ -14,7 +14,7 @@ import type { OptionSets } from '../contracts/types/option-sets.ts';
 import type { PlanRequest } from '../contracts/types/plan-request.ts';
 import type { RenderedPlan } from '../contracts/types/rendered-plan.ts';
 import { clone, loadSchemas, readContract } from '../test-support/contracts.ts';
-import { buildChatView, buildComposeView, DEFAULT_PROJECTION_CONFIG, projectP0, projectP1, projectP2, ProjectionError } from './projections.ts';
+import { buildChatView, buildComposeView, chatHistory, clarifyingQuestionsTurn, DEFAULT_PROJECTION_CONFIG, projectP0, projectP1, projectP2, ProjectionError } from './projections.ts';
 
 const checker = createChecker(loadSchemas());
 const request = readContract('examples/PlanRequest.E01.json') as PlanRequest;
@@ -211,5 +211,35 @@ describe('P3 (chat) from RenderedPlan.E01', () => {
     const bad = clone(rendered) as unknown as Record<string, unknown>;
     bad['patient_name'] = 'Test Person';
     assert.throws(() => buildChatView(bad as unknown as RenderedPlan, checker), (e: Error) => e instanceof ProjectionError && e.schema === 'RenderedPlan.v1.json');
+  });
+});
+
+describe('PC-8 (contracts v1.5 §4.1): clarifying questions as an earlier ASSISTANT turn in chat history', () => {
+  const plan = clone(rendered);
+  plan.clarifying_questions = ['Is {{hospital:hosp_ccu_T01}} the hospital you had in mind?', 'Do you have a budget in mind for the part you pay to MedJourney?'];
+  plan.rendered.clarifying_questions = ['Is Test Hospital T01 (synthetic) the hospital you had in mind?', 'Do you have a budget in mind for the part you pay to MedJourney?'];
+
+  test('the stored questions, placeholders unresolved, one per line, before the earlier turns', () => {
+    const earlier = [
+      { role: 'user' as const, text: 'Can you find a cheaper stay?' },
+      { role: 'assistant' as const, text: 'I changed the stay to {{provider:stay_ccu_T02}}.' },
+    ];
+    assert.deepEqual(chatHistory(plan, earlier), [
+      { role: 'assistant', text: 'Is {{hospital:hosp_ccu_T01}} the hospital you had in mind?\nDo you have a budget in mind for the part you pay to MedJourney?' },
+      ...earlier,
+    ]);
+  });
+
+  test('never the resolved text: no display name reaches the model', () => {
+    const turn = clarifyingQuestionsTurn(plan);
+    assert.ok(turn !== null && !turn.text.includes('Test Hospital'));
+  });
+
+  test('no questions, no turn: the history is the earlier turns alone (E01 asks one, so it gets one)', () => {
+    const none = clone(rendered);
+    none.clarifying_questions = [];
+    assert.equal(clarifyingQuestionsTurn(none), null);
+    assert.deepEqual(chatHistory(none, [{ role: 'user', text: 'Hello' }]), [{ role: 'user', text: 'Hello' }]);
+    assert.deepEqual(chatHistory(rendered, []), [{ role: 'assistant', text: 'Do you have a budget in mind for the part you pay to MedJourney?' }]);
   });
 });

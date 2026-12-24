@@ -1,4 +1,4 @@
-// Common.v1 types: contracts v1.4, contracts/v1.4/schemas/Common.v1.json (ADR-013).
+// Common.v1 types: contracts v1.5, contracts/v1.5/schemas/Common.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
@@ -350,6 +350,7 @@ export const NOTICE_CODES = [
   'STALE_DATA',
   'NO_ALTERNATIVE',
   'CHANGE_FAILED',
+  'PREFERRED_HOSPITAL_NOT_PLACED',
 ] as const;
 export type NoticeCode = (typeof NOTICE_CODES)[number];
 

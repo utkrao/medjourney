@@ -22,6 +22,8 @@
 //   its label (PATIENT_CHOICE, ACCREDITATION) now beats one, it becomes CUSTOM too.
 // The renderer (WP-08) renders the new version from the edited option sets, so its warnings
 // and texts come from the same code as any plan.
+//
+// REMOVE_ITEM and ADD_ITEM (contracts v1.5 README §7.4, PC-10; EvalScenario v1.3) are at the end.
 
 import { isDeepStrictEqual } from 'node:util';
 import type { CandidateSet } from '../../src/core/contracts/types/candidate-set.ts';
@@ -42,7 +44,7 @@ import { EvalHarnessError } from './offline.ts';
 
 export type Change = { option_id: string; item_id: string; field: 'cost' | 'dates' | 'provider_ref'; before: unknown; after: unknown };
 
-export type EditResult = { plan: RenderedPlan; optionSets: OptionSets; changes: Change[]; moved_item_ids: string[] };
+export type EditResult = { plan: RenderedPlan; optionSets: OptionSets; composition: PlanComposition; changes: Change[]; moved_item_ids: string[] };
 
 type Picks = Record<string, string>[];
 
@@ -66,9 +68,9 @@ export function costAndRules(p: { os: OptionSets; cs: CandidateSet; request: Pla
 
 /** Index of the option an action names: `opt_X` or a label code (evals README §3 option selector). */
 export function optionIndex(os: OptionSets, selector: string | undefined): number {
-  if (selector === undefined || selector === '*' || selector === 'any') throw new EvalHarnessError(`MOVE_ITEM_DATE needs one option, got ${String(selector)}`);
+  if (selector === undefined || selector === '*' || selector === 'any') throw new EvalHarnessError(`an edit step needs one option, got ${String(selector)}`);
   const i = os.option_sets.findIndex((o) => o.option_set_id === selector || o.label_code === (selector as LabelCode));
-  if (i < 0) throw new EvalHarnessError(`MOVE_ITEM_DATE: no option ${selector}`);
+  if (i < 0) throw new EvalHarnessError(`edit step: no option ${selector}`);
   return i;
 }
 
@@ -197,17 +199,39 @@ export function moveItemDate(p: {
   // 5. Labels after a user change (contracts v1.4 §7.2, PC-6).
   const comp = relabelAfterUserChange(os, p.comp, i, costs);
 
-  // 6. Render the new version.
+  // 6. Render the new version; 7. the change list.
+  const { plan, changes } = renderUserVersion({ ...p, os, comp, costs, runs, editedItemIds: moved });
+  return { plan, optionSets: os, composition: comp, changes, moved_item_ids: [...moved] };
+}
+
+/**
+ * Renders a user version from edited option sets (WP-08 renderer, so warnings and texts come from
+ * the same code as any plan): version + 1, created_by USER, edited_by USER on `editedItemIds`, no
+ * AI trace. Returns it with the change list (evals README §4 `changes`, = PlanDiff.v1 changes); an
+ * item that was removed or added shows as provider_ref and cost changes to or from null (PC-10).
+ */
+function renderUserVersion(p: {
+  plan: RenderedPlan;
+  os: OptionSets;
+  comp: PlanComposition;
+  cs: CandidateSet;
+  request: PlanRequest;
+  config: PipelineConfig;
+  clock: string;
+  costs: OptionCost[];
+  runs: RuleRun[];
+  editedItemIds: ReadonlySet<string>;
+}): { plan: RenderedPlan; changes: Change[] } {
   const rendered = renderPlan({
     ids: { plan_id: p.plan.plan_id, itinerary_id: p.plan.itinerary_id, ai_trace_id: null },
     created_at: p.clock,
     review_state: p.plan.review_state,
     request: structuredClone(p.request),
     candidateSet: p.cs,
-    optionSets: os,
-    composition: comp,
-    costs,
-    runs,
+    optionSets: p.os,
+    composition: p.comp,
+    costs: p.costs,
+    runs: p.runs,
     generated_by: p.plan.generated_by,
     validation: p.plan.validation,
     config: p.config.render,
@@ -215,19 +239,162 @@ export function moveItemDate(p: {
   rendered.version = p.plan.version + 1;
   rendered.parent_version = p.plan.version;
   rendered.created_by = 'USER';
-  for (const o of rendered.options) for (const it of o.items) if (moved.has(it.item_id)) it.edited_by = 'USER';
+  for (const o of rendered.options) for (const it of o.items) if (p.editedItemIds.has(it.item_id)) it.edited_by = 'USER';
 
-  // 7. The change list (evals README §4 `changes`).
   const changes: Change[] = [];
   for (const o of rendered.options) {
     const before = p.plan.options.find((x) => x.option_id === o.option_id);
     for (const it of o.items) {
       const b = before?.items.find((x) => x.item_id === it.item_id);
-      if (b === undefined) continue;
+      if (b === undefined) {
+        changes.push({ option_id: o.option_id, item_id: it.item_id, field: 'provider_ref', before: null, after: it.provider_ref });
+        changes.push({ option_id: o.option_id, item_id: it.item_id, field: 'cost', before: null, after: it.cost });
+        continue;
+      }
       if (!isDeepStrictEqual(b.dates, it.dates)) changes.push({ option_id: o.option_id, item_id: it.item_id, field: 'dates', before: b.dates, after: it.dates });
       if (!isDeepStrictEqual(b.cost, it.cost)) changes.push({ option_id: o.option_id, item_id: it.item_id, field: 'cost', before: b.cost, after: it.cost });
       if (b.provider_ref !== it.provider_ref) changes.push({ option_id: o.option_id, item_id: it.item_id, field: 'provider_ref', before: b.provider_ref, after: it.provider_ref });
     }
+    for (const b of before?.items ?? []) {
+      if (o.items.some((it) => it.item_id === b.item_id)) continue;
+      changes.push({ option_id: o.option_id, item_id: b.item_id, field: 'provider_ref', before: b.provider_ref, after: null });
+      changes.push({ option_id: o.option_id, item_id: b.item_id, field: 'cost', before: b.cost, after: null });
+    }
   }
-  return { plan: rendered, optionSets: os, changes, moved_item_ids: [...moved] };
+  return { plan: rendered, changes };
+}
+
+// ---------------------------------------------------------------------------------
+// PC-10 (contracts v1.5 README §7.4): REMOVE_ITEM and ADD_ITEM, with their limits.
+
+/** Why an item edit is refused (contracts v1.5 §7.4; API: 422 with this reason, or 409 for ITEM_LOCKED and EDIT_BLOCKED). */
+export type EditRefusal = 'HOSPITAL_DECIDES' | 'REQUIRED_BY_RULES' | 'NEEDED_FOR_DATES' | 'SET_BY_CODE' | 'ITEM_LOCKED' | 'NOT_IN_OPTION' | 'ALREADY_PRESENT' | 'CANDIDATE_NOT_LISTED' | 'EDIT_BLOCKED';
+
+/** Item keys a user may remove (contracts v1.5 §7.4): services the traveller may arrange or decline. */
+export const REMOVABLE_ITEM_KEYS: readonly string[] = Object.freeze(['transfer', 'care_physio', 'care_nursing', 'equipment']);
+
+/** Every other item key, and why it is not removable (contracts v1.5 §7.4 table). */
+export const NOT_REMOVABLE: Readonly<Record<string, EditRefusal>> = Object.freeze({
+  hospital_consult: 'HOSPITAL_DECIDES',
+  hospital_treatment: 'HOSPITAL_DECIDES',
+  followup: 'HOSPITAL_DECIDES',
+  visa: 'REQUIRED_BY_RULES',
+  interpreter: 'REQUIRED_BY_RULES',
+  flight_out: 'NEEDED_FOR_DATES',
+  flight_return: 'NEEDED_FOR_DATES',
+  ground_travel_out: 'NEEDED_FOR_DATES',
+  ground_travel_return: 'NEEDED_FOR_DATES',
+  stay_pre: 'NEEDED_FOR_DATES',
+  stay_recovery: 'NEEDED_FOR_DATES',
+  stay_attendant_inpatient: 'NEEDED_FOR_DATES',
+  package_fee: 'SET_BY_CODE',
+  contingency: 'SET_BY_CODE',
+});
+
+/** A REMOVE_ITEM or ADD_ITEM step (EvalScenario v1.3: option, item_key; ADD_ITEM may name candidate_id). */
+export type ItemEditStep = { kind: 'action'; action: 'REMOVE_ITEM' | 'ADD_ITEM'; option?: string; item_key?: string; candidate_id?: string };
+
+export type ItemEditResult = EditResult & { refusal: EditRefusal | null };
+
+type ItemEditInput = {
+  step: ItemEditStep;
+  plan: RenderedPlan;
+  os: OptionSets;
+  comp: PlanComposition;
+  cs: CandidateSet;
+  request: PlanRequest;
+  config: PipelineConfig;
+  clock: string;
+  /** ADD_ITEM: the generator's option sets and the plan of the compose run (step 0), which define what can come back. */
+  origin?: { os: OptionSets; plan: RenderedPlan };
+};
+
+function refused(p: ItemEditInput, refusal: EditRefusal): ItemEditResult {
+  return { plan: p.plan, optionSets: p.os, composition: p.comp, changes: [], moved_item_ids: [], refusal };
+}
+
+/** Cost, USER_EDIT rules, labels and render after an item edit on option i; a rule BLOCK on any option refuses it (EDIT_BLOCKED). */
+function finishItemEdit(p: ItemEditInput, os: OptionSets, comp: PlanComposition, i: number, edited: ReadonlySet<string>): ItemEditResult {
+  const { costs, runs } = costAndRules({ os, cs: p.cs, request: p.request, picks: picksOf(os, comp), config: p.config, computedAt: p.clock, context: 'USER_EDIT' });
+  if (runs.some((r) => r.blocked.length > 0)) return refused(p, 'EDIT_BLOCKED');
+  const relabelled = relabelAfterUserChange(os, comp, i, costs);
+  const { plan, changes } = renderUserVersion({ ...p, os, comp: relabelled, costs, runs, editedItemIds: edited });
+  return { plan, optionSets: os, composition: relabelled, changes, moved_item_ids: [...edited], refusal: null };
+}
+
+/**
+ * REMOVE_ITEM (contracts v1.5 §7.4). Only REMOVABLE_ITEM_KEYS, unlocked. The item, its slot and
+ * the slot's selection leave the option (so no rule reads the slot's rank-1 candidate and no
+ * "Why this?" line names it); an item anchored to it keeps its dates. Cost recomputes, rules run
+ * in USER_EDIT, the option relabels (§7.2).
+ */
+export function removeItem(p: ItemEditInput): ItemEditResult {
+  if (p.step.action !== 'REMOVE_ITEM') throw new EvalHarnessError(`not a REMOVE_ITEM step: ${p.step.action}`);
+  const os = structuredClone(p.os);
+  const i = optionIndex(os, p.step.option);
+  const option = os.option_sets[i] as OptionSets['option_sets'][number];
+  const key = String(p.step.item_key);
+  const target = option.items.filter((it) => it.item_key === key).sort((a, b) => (a.item_id < b.item_id ? -1 : 1))[0];
+  if (target === undefined) throw new EvalHarnessError(`REMOVE_ITEM: ${option.option_set_id} has no ${key}`);
+  if (!REMOVABLE_ITEM_KEYS.includes(key)) return refused(p, NOT_REMOVABLE[key] ?? 'SET_BY_CODE');
+  const rendered = p.plan.options.find((o) => o.option_id === option.option_set_id)?.items.find((it) => it.item_id === target.item_id);
+  if (rendered?.locked === true) return refused(p, 'ITEM_LOCKED');
+  option.items = option.items.filter((it) => it.item_id !== target.item_id);
+  const slot = option.slots.find((s) => s.item_id === target.item_id);
+  option.slots = option.slots.filter((s) => s.item_id !== target.item_id);
+  const comp = structuredClone(p.comp);
+  const entry = comp.options.find((c) => c.option_set_id === option.option_set_id);
+  if (entry !== undefined && slot !== undefined) entry.selections = entry.selections.filter((s) => s.slot !== slot.slot);
+  return finishItemEdit(p, os, comp, i, new Set());
+}
+
+/**
+ * ADD_ITEM (contracts v1.5 §7.4). Puts back an item the generator planned for this option (its
+ * compose run's OptionSets) that the version lacks, with `candidate_id` from that slot's top 3
+ * (default rank 1). Dates are the generator's, and an anchored start follows its anchor item's
+ * current date (one level, as §7.1). No reason code is added without the model, so no "Why
+ * this?" line. Cost recomputes, rules run in USER_EDIT, the option relabels (§7.2).
+ */
+export function addItem(p: ItemEditInput): ItemEditResult {
+  if (p.step.action !== 'ADD_ITEM') throw new EvalHarnessError(`not an ADD_ITEM step: ${p.step.action}`);
+  if (p.origin === undefined) throw new EvalHarnessError('ADD_ITEM needs the compose run\'s option sets and plan');
+  const os = structuredClone(p.os);
+  const i = optionIndex(os, p.step.option);
+  const option = os.option_sets[i] as OptionSets['option_sets'][number];
+  const key = String(p.step.item_key);
+  const originOption = p.origin.os.option_sets.find((o) => o.option_set_id === option.option_set_id);
+  const planned = originOption?.items.filter((it) => it.item_key === key).sort((a, b) => (a.item_id < b.item_id ? -1 : 1))[0];
+  if (planned === undefined || originOption === undefined) return refused(p, 'NOT_IN_OPTION');
+  if (option.items.some((it) => it.item_id === planned.item_id)) return refused(p, 'ALREADY_PRESENT');
+  const slot = originOption.slots.find((s) => s.item_id === planned.item_id);
+  const candidate = slot === undefined ? undefined : p.step.candidate_id === undefined ? [...slot.candidates].sort((a, b) => a.rank - b.rank)[0] : slot.candidates.find((c) => c.candidate_id === p.step.candidate_id);
+  if (slot !== undefined && candidate === undefined) return refused(p, 'CANDIDATE_NOT_LISTED');
+
+  const item = structuredClone(planned);
+  // An anchored start follows its anchor item's current date (one level), as a MOVE_ITEM_DATE follower would.
+  const anchor = p.origin.plan.options.find((o) => o.option_id === option.option_set_id)?.items.find((it) => it.item_id === item.item_id)?.dates.anchor ?? null;
+  if (anchor !== null) {
+    const was = originOption.items.find((it) => it.item_id === anchor.item_id)?.dates;
+    const now = option.items.find((it) => it.item_id === anchor.item_id)?.dates;
+    const field = anchor.field === 'end' ? 'end' : 'start';
+    const latest = anchor.field === 'end' ? 'end_latest' : 'start_latest';
+    if (was !== undefined && now !== undefined && was[field] !== null && now[field] !== null) {
+      item.dates.start = shift(item.dates.start, daysBetween(was[field] as IsoDate, now[field] as IsoDate));
+      const wl = was[latest] ?? was[field];
+      const nl = now[latest] ?? now[field];
+      if (wl !== null && nl !== null) item.dates.start_latest = shift(item.dates.start_latest, daysBetween(wl, nl));
+    }
+  }
+  const order = (id: string) => originOption.items.findIndex((it) => it.item_id === id);
+  option.items = [...option.items, item].sort((a, b) => order(a.item_id) - order(b.item_id));
+  const comp = structuredClone(p.comp);
+  if (slot !== undefined && candidate !== undefined) {
+    const slotOrder = (s: string) => originOption.slots.findIndex((x) => x.slot === s);
+    option.slots = [...option.slots, structuredClone(slot)].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
+    const entry = comp.options.find((c) => c.option_set_id === option.option_set_id);
+    if (entry !== undefined) {
+      entry.selections = [...entry.selections, { slot: slot.slot, candidate_id: candidate.candidate_id, reason_codes: [] }].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
+    }
+  }
+  return finishItemEdit(p, os, comp, i, new Set([item.item_id]));
 }

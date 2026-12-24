@@ -57,7 +57,7 @@ export function createProgressTracker(): { next(stage: PipelineStage, hub: HubCo
   };
 }
 
-/** Catalogue v1.4 §1 "Priority" when several notices apply to one screen. Codes not listed (chat replies, change turns) come after, in stored order. */
+/** Catalogue v1.5 §1 "Priority" when several notices apply to one screen. Codes not listed (chat replies, change turns) come after, in stored order. */
 export const NOTICE_PRIORITY: readonly NoticeCode[] = Object.freeze([
   'EMERGENCY',
   'HOLD_COUNTRY',
@@ -68,6 +68,7 @@ export const NOTICE_PRIORITY: readonly NoticeCode[] = Object.freeze([
   'TOO_MANY_TRAVELLERS',
   'MISSING_DATA_NO_VERIFIED_HOSPITAL',
   'PROCEDURE_NOT_DECIDED',
+  'PREFERRED_HOSPITAL_NOT_PLACED',
   'WAVE4_BOOK_OWN_FLIGHTS',
   'MISSING_DATA_VISA_ROUTE',
   'MISSING_DATA_NO_ACCESSIBLE_STAY',
@@ -105,6 +106,7 @@ export const NOTICE_SEVERITY: Readonly<Record<NoticeCode, Severity>> = Object.fr
   STALE_DATA: 'INFO',
   NO_ALTERNATIVE: 'INFO',
   CHANGE_FAILED: 'WARN',
+  PREFERRED_HOSPITAL_NOT_PLACED: 'INFO', // contracts v1.5 (Q17)
 });
 
 /** The configuration slots a template's text was filled from (a dropped slot is not listed). */

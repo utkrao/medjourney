@@ -1,4 +1,4 @@
-// ModelView.v1 types: contracts v1.4, contracts/v1.4/schemas/ModelView.v1.json (ADR-013).
+// ModelView.v1 types: contracts v1.5, contracts/v1.5/schemas/ModelView.v1.json (ADR-013).
 //
 // A hand-maintained TypeScript view of the schema. The schema is the contract of
 // record and wins on any difference. Erasable syntax only (ADR-011).
@@ -11,7 +11,7 @@
 //   then edited by hand. types.test.ts checks every property name and enum value
 //   against the schema copy; WP-12's tsc checks the examples against these types.
 
-import type { AssumptionCode, Bcp47, Confidence, DateConfidence, DurationSource, HospitalId, HubCode, Iso2, ItemFlag, ItemId, ItemKey, LabelCode, MilestoneId, MilestoneKey, NoticeCode, OptionId, PackageTier, ProcedureCode, ReasonCode, RecordId, RecordStatus, RequiredConfirmation, Slot, VisaRoute, WarningCode } from './common.ts';
+import type { AssumptionCode, Bcp47, Confidence, DateConfidence, DurationSource, HospitalId, HubCode, Iso2, ItemFlag, ItemId, ItemKey, LabelCode, MilestoneId, MilestoneKey, MissingField, NoticeCode, OptionId, PackageTier, ProcedureCode, ReasonCode, RecordId, RecordStatus, RequiredConfirmation, Slot, VisaRoute, WarningCode } from './common.ts';
 
 /** Letters and punctuation only: no digits. */
 export type ModelViewWordText = string;
@@ -94,6 +94,8 @@ export type ModelViewP2 = {
   visa_route: VisaRoute;
   duration_source: DurationSource;
   warning_codes: WarningCode[];
+  /** v1.5 (Q13): OptionSets.missing_info_fields.allowed, the only fields the model may name in missing_info (validator V14). */
+  missing_info_fields: MissingField[];
   option_sets: {
     option_set_id: OptionId;
     label_code: LabelCode;

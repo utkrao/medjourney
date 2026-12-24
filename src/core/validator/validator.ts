@@ -21,7 +21,7 @@ import type { OutputLanguage } from '../safety/output-check.ts';
 import { dedupe, pairsOf, type CheckId, type Failure } from './codes.ts';
 import { checkRules, checkLabels, type PostCostingInput } from './post-costing.ts';
 import { checkV0, checkV1, checkV10, type ModelResponse } from './schema-checks.ts';
-import { checkAssumptions, checkOptionsAndSelections } from './structure.ts';
+import { checkAssumptions, checkMissingInfo, checkOptionsAndSelections } from './structure.ts';
 import { checkModelText, checkPlaceholders } from './text-checks.ts';
 
 export const COMPOSE_SCHEMA_ID = 'PlanComposition.v1.json';
@@ -101,6 +101,7 @@ export function validateComposition(input: ComposeValidationInput, deps: Validat
   });
   failures.push(...checkV10(deps.checker, COMPOSE_VALIDATOR_SCHEMA_ID, comp));
   failures.push(...checkAssumptions(comp, input.option_sets));
+  failures.push(...checkMissingInfo(comp, input.option_sets.missing_info_fields.allowed)); // v1.5, Q13
   return makeResult(failures, ['V0', 'V1', ...STAGE1_AFTER_V1], comp);
 }
 

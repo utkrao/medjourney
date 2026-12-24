@@ -9,6 +9,11 @@
 //
 // V4, one code per placeholder at most:
 // - any `{{` or `}}` outside a well-formed token → MALFORMED_PLACEHOLDER;
+// - otherwise, any bare `[`, `]`, `{` or `}` outside a well-formed token → BARE_BRACKET
+//   (contracts v1.5, K-1): to a user, "[REPLY_TIME]" or "{a}" in a question looks like an
+//   unfilled slot, and PlanView/PlanEvent refuse it, so the model gets a retry instead. One
+//   bracket code per text: a text that is already MALFORMED_PLACEHOLDER gets no BARE_BRACKET,
+//   and V11's redaction tokens ([contact], [document_number], [name]) are V11's alone;
 // - a token not on the run's allow-list → UNKNOWN_PLACEHOLDER (covers unknown options);
 // - inside an option's explanation, an allow-listed token naming another option's item,
 //   milestone or ID (it_<L>_, ms_<L>_, opt_<L>) → CROSS_OPTION_REF. Only for entries
@@ -38,12 +43,24 @@ export function optionLettersIn(token: string): string[] {
   return letters;
 }
 
+const REDACTION_TOKENS = /\[(?:contact|document_number|name)\]/gi;
+
+/**
+ * K-1 (contracts v1.5 §5.2 rule 4): a bracket or brace left in stripped model text, once
+ * V11's redaction tokens are set aside. Callers pass text with well-formed placeholders
+ * already stripped.
+ */
+export function hasBareBracket(stripped: string): boolean {
+  return /[[\]{}]/.test(stripped.replace(REDACTION_TOKENS, ' '));
+}
+
 /** V4 on one model text. `ownLetter` is the option letter for an explanation of a known option, else null. */
 export function checkPlaceholders(text: string, path: string, allowList: ReadonlySet<string>, ownLetter: string | null): Failure[] {
   const out: Failure[] = [];
   const tokens = text.match(PLACEHOLDER_TOKEN) ?? [];
   const rest = stripPlaceholders(text);
   if (rest.includes('{{') || rest.includes('}}')) out.push(failure('V4', 'MALFORMED_PLACEHOLDER', path));
+  else if (hasBareBracket(rest)) out.push(failure('V4', 'BARE_BRACKET', path));
   for (const token of tokens) {
     if (!allowList.has(token)) out.push(failure('V4', 'UNKNOWN_PLACEHOLDER', path));
     else if (ownLetter !== null && optionLettersIn(token).some((l) => l !== ownLetter)) out.push(failure('V4', 'CROSS_OPTION_REF', path));
