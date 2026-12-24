@@ -19,10 +19,9 @@ import { RULES_VERSION } from '../../src/core/rules/types.ts';
 import { DEFAULT_ROUTES } from '../../src/llm/types.ts';
 import { CONTRACTS_VERSION, EVALSET_VERSION } from '../../scripts/lib/manifest.ts';
 import { checkAssertion } from './assertions.ts';
-import { loadContext, type EvalContext } from './context.ts';
+import { knownDefectsOf, loadContext, type EvalContext } from './context.ts';
 import { fixturePaths, openEvalSet, type EvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
-import { KNOWN_DEFECTS } from './known-defects.ts';
 import { CHAT_NOTICES, GATE_GRADERS, plansOf, runGrader, type GraderKey } from './graders.ts';
 import type { CheckStatus, GraderResult, ResultLine, RunRecord, Status } from './types.ts';
 
@@ -236,7 +235,7 @@ export async function runEvalSet(opts: RunOptions = {}): Promise<Report> {
         ...x.integrity,
       ],
     }));
-  const known_defects = KNOWN_DEFECTS.map((d) => ({
+  const known_defects = knownDefectsOf(ctx).map((d) => ({
     id: d.id,
     match: d.match,
     fix: d.fix,

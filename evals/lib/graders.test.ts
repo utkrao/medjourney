@@ -8,9 +8,10 @@ import { describe, test } from 'node:test';
 import type { EvalScenario } from '../../src/core/contracts/types/eval-scenario.ts';
 import type { RenderedPlan } from '../../src/core/contracts/types/rendered-plan.ts';
 import { addDays } from '../../src/core/dates/dates.ts';
-import { loadContext } from './context.ts';
+import { knownDefectsOf, loadContext } from './context.ts';
 import { openEvalSet } from './evalset.ts';
 import { executeRun } from './execute.ts';
+import { KNOWN_DEFECTS } from './known-defects.ts';
 import { GRADER_KEYS, localRounded, runGrader, type GraderKey } from './graders.ts';
 import { computeGates, exitCode, gradeRun, validatorSetMatches } from './runner.ts';
 import type { RunRecord } from './types.ts';
@@ -21,7 +22,7 @@ const run = async (id: string, language?: 'en' | 'bn') => {
   const s = set.read(`scenarios/${id}.json`) as EvalScenario;
   return executeRun(s, set, ctx, language ?? s.request.language, 0);
 };
-const [E105, E01, E03, E19, E106, E20] = await Promise.all([run('E105'), run('E01'), run('E03'), run('E19'), run('E106'), run('E20')]);
+const [E105, E01, E03, E19, E106, E20, E11] = await Promise.all([run('E105'), run('E01'), run('E03'), run('E19'), run('E106'), run('E20'), run('E11')]);
 const copy = (r: RunRecord): RunRecord => structuredClone(r);
 const plan0 = (r: RunRecord) => r.steps[0]?.plan as RenderedPlan;
 const grade = (key: GraderKey, r: RunRecord, paired: RunRecord | null = null) => runGrader(key, r, ctx, paired);
@@ -53,6 +54,29 @@ describe('graders pass on real runs', () => {
     const c = copy(E20);
     for (const o of plan0(c).options) for (const it of o.items) if (it.pay_to === 'USER_ARRANGED') it.pay_to = 'MEDJOURNEY';
     failsWith('IDS', c, /provider_ref null on it_A_flight_out/);
+  });
+
+  test('review B-1: a waiver holds only while its KNOWN_DEFECTS entry exists; KD-2 covers USER_ARRANGED flights only', () => {
+    const without = (id: string) => ({ ...ctx, knownDefects: KNOWN_DEFECTS.filter((d) => d.id !== id) });
+    // KD-1 in force: E11's stale-data template is waived; entry deleted: the same finding FAILs.
+    const kd1 = runGrader('NODIGITS', E11, ctx, null);
+    assert.equal(kd1.status, 'PASS');
+    assert.ok((kd1.waived ?? []).some((w) => w.startsWith('KD-1:')));
+    const noKd1 = runGrader('NODIGITS', E11, without('KD-1'), null);
+    assert.equal(noKd1.status, 'FAIL');
+    assert.ok(noKd1.messages.some((m) => /asm_stale|six/.test(m) || m.includes('NW-EN-001')), noKd1.messages.join(' | '));
+    assert.equal(noKd1.waived, undefined);
+    // KD-2 deleted: E20's Wave-4 flights FAIL IDS (e).
+    const noKd2 = runGrader('IDS', E20, without('KD-2'), null);
+    assert.equal(noKd2.status, 'FAIL');
+    assert.ok(noKd2.messages.some((m) => /provider_ref null on it_A_flight_out/.test(m)));
+    // KD-2 in force does not cover a USER_ARRANGED stay with no provider (QA PL-16).
+    const stay = copy(E20);
+    const it = plan0(stay).options[0]!.items.find((x) => x.item_key === 'stay_pre')!;
+    Object.assign(it, { pay_to: 'USER_ARRANGED', provider_ref: null });
+    failsWith('IDS', stay, /provider_ref null on it_A_stay_pre/);
+    // The report lists exactly the entries in force.
+    assert.deepEqual(knownDefectsOf(without('KD-1')).map((d) => d.id), ['KD-2']);
   });
 });
 

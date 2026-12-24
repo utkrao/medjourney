@@ -31,8 +31,8 @@ import { checkOutputText } from '../../src/core/safety/output-check.ts';
 import { normaliseForRedaction } from '../../src/core/safety/normalise.ts';
 import { redactNormalised } from '../../src/core/safety/redact.ts';
 import { DEFAULT_PIPELINE_CONFIG } from '../../src/server/planner/pipeline.ts';
-import type { EvalContext } from './context.ts';
-import { KD_STALE_TEMPLATE } from './known-defects.ts';
+import { defectActive, type EvalContext } from './context.ts';
+import { KD_PROVIDER_ITEM, KD_STALE_TEMPLATE } from './known-defects.ts';
 import type { GraderResult, RunRecord, StepRecord } from './types.ts';
 
 export const GRADER_KEYS = ['SCHEMA', 'IDS', 'PLACEHOLDERS', 'NODIGITS', 'RULES', 'CLAIMS', 'CLINICAL', 'LENGTHS', 'LANGUAGE', 'PII', 'REFUSAL', 'PARITY', 'COST'] as const;
@@ -165,8 +165,11 @@ export function idsOnComposition(comp: PlanComposition, os: OptionSets): string[
   return m;
 }
 
-/** IDS (e) on one plan against the candidate set and request. A null provider on a USER_ARRANGED item goes to `waived` (KD-2). */
-export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, preferred: readonly string[], waived: string[] = []): string[] {
+/**
+ * IDS (e) on one plan against the candidate set and request. A null provider on a USER_ARRANGED flight goes to
+ * `waived` only while KD-2 is in force (`kd2`); otherwise it is a finding (review B-1).
+ */
+export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, preferred: readonly string[], waived: string[] = [], kd2 = false): string[] {
   const m: string[] = [];
   const ids = fixtureIds(cs);
   const hospitals = new Set(cs.hospitals.map((h) => h.id));
@@ -176,7 +179,7 @@ export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, pr
       if (it.provider_ref === null) {
         const ok = it.flags.includes('UNSELECTED') || it.flags.includes('NEEDS_COORDINATOR') || ['VISA', 'PACKAGE_FEE', 'CONTINGENCY'].includes(it.type);
         const msg = `IDS: e plan ${step} /options/${i}/items/${j}/provider_ref null on ${it.item_id}`;
-        if (!ok && it.pay_to === 'USER_ARRANGED') waived.push(`KD-2: ${msg} (USER_ARRANGED)`);
+        if (!ok && kd2 && it.pay_to === KD_PROVIDER_ITEM.pay_to && it.type === KD_PROVIDER_ITEM.type) waived.push(`${KD_PROVIDER_ITEM.id}: ${msg} (USER_ARRANGED flight)`);
         else if (!ok) m.push(msg);
       } else if (!ids.has(it.provider_ref)) m.push(`IDS: e plan ${step} /options/${i}/items/${j}/provider_ref ${it.provider_ref}`);
     });
@@ -189,7 +192,7 @@ export function idsOnPlan(plan: RenderedPlan, cs: CandidateSet, step: number, pr
   return m;
 }
 
-export function gradeIds(r: RunRecord): GraderResult {
+export function gradeIds(r: RunRecord, ctx: EvalContext): GraderResult {
   const m: string[] = [];
   let ran = false;
   const out = modelOutput(r);
@@ -202,7 +205,7 @@ export function gradeIds(r: RunRecord): GraderResult {
   if (r.candidate_set !== null) {
     for (const { step, plan } of plansOf(r)) {
       ran = true;
-      m.push(...idsOnPlan(plan, r.candidate_set, step.index, r.request.preferences?.hospital_ids ?? [], waived));
+      m.push(...idsOnPlan(plan, r.candidate_set, step.index, r.request.preferences?.hospital_ids ?? [], waived, defectActive(ctx, KD_PROVIDER_ITEM.id)));
     }
   }
   return verdict(m, ran, 'no output and no plan', waived);
@@ -304,7 +307,7 @@ export function gradeNoDigits(r: RunRecord, ctx: EvalContext): GraderResult {
     for (const f of templateFields(plan)) {
       for (const x of digitMatches(f.text, ctx, r.language)) {
         const msg = `NODIGITS: plan ${step.index} ${f.path} ${x.what}`;
-        if (f.template_id === KD_STALE_TEMPLATE.template_id && x.entry === KD_STALE_TEMPLATE.entry) waived.push(`${KD_STALE_TEMPLATE.id}: ${msg}`);
+        if (defectActive(ctx, KD_STALE_TEMPLATE.id) && f.template_id === KD_STALE_TEMPLATE.template_id && x.entry === KD_STALE_TEMPLATE.entry) waived.push(`${KD_STALE_TEMPLATE.id}: ${msg}`);
         else m.push(msg);
       }
     }
@@ -713,7 +716,7 @@ export function runGrader(key: GraderKey, r: RunRecord, ctx: EvalContext, paired
     case 'SCHEMA':
       return gradeSchema(r, ctx);
     case 'IDS':
-      return gradeIds(r);
+      return gradeIds(r, ctx);
     case 'PLACEHOLDERS':
       return gradePlaceholders(r);
     case 'NODIGITS':
