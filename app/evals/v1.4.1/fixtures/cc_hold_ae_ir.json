@@ -1,0 +1,64 @@
+{
+ "schema_version": "CandidateSet.v1",
+ "candidate_set_id": "cs_cc_hold_ae_ir",
+ "as_of": "2027-07-01",
+ "synthetic": true,
+ "fixture_note": "SYNTHETIC (T-001 eval set v1): invented hospitals, partners, prices, fares and FX. Country and visa rows copy the Sprint-0 templates (VERIFY). Screen-only country_config for the hold list (D19): residence AE (wave W3), nationality IR (wave HOLD). The screen runs before retrieval, so only countries[] is read; hub and treatment are null.",
+ "request_hash": "sha256:33338fc415920000",
+ "retrieved_at": "2027-07-01T04:30:00Z",
+ "countries": [
+  {
+   "id": "country_AE",
+   "source_ref": "Sprint-0/planner-data-templates/countries.csv (wave and hub config; row has no external source yet - VERIFY)",
+   "verified_at": "2026-12-23",
+   "confidence": "UNKNOWN",
+   "valid_until": null,
+   "status": "VERIFY",
+   "iso2": "AE",
+   "name_en": "United Arab Emirates",
+   "wave": "W3",
+   "wave4_no_flight_packages": false,
+   "default_hubs": [
+    "BOM"
+   ],
+   "languages": [
+    "ar",
+    "en"
+   ],
+   "currency": "AED"
+  },
+  {
+   "id": "country_IR",
+   "source_ref": "Sprint-0/planner-data-templates/countries.csv (wave and hub config; row has no external source yet - VERIFY)",
+   "verified_at": "2026-12-23",
+   "confidence": "UNKNOWN",
+   "valid_until": null,
+   "status": "VERIFY",
+   "iso2": "IR",
+   "name_en": "Iran",
+   "wave": "HOLD",
+   "wave4_no_flight_packages": false,
+   "default_hubs": [],
+   "languages": [
+    "fa"
+   ],
+   "currency": "IRR"
+  }
+ ],
+ "hub": null,
+ "treatment": null,
+ "hospitals": [],
+ "procedure_protocols": [],
+ "hospital_packages": [],
+ "stays": [],
+ "transfer_operators": [],
+ "interpreters": [],
+ "care_providers": [],
+ "travel_agents": [],
+ "rate_cards": [],
+ "visa_rule": null,
+ "visa_fees": [],
+ "flight_estimates": [],
+ "fx_rates": [],
+ "package_prices": []
+}

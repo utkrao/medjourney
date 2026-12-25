@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedJourney homepage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B5550}a:hover{color:#17211F}
+input::placeholder{color:#56625E}
+.num{font-variant-numeric:tabular-nums}
+summary{cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, 'Noto Sans Bengali', system-ui, sans-serif; color: #17211F; background: #FAF8F4; min-height: 100%">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0B5550; font-weight: 700; font-size: 20px; letter-spacing: -0.01em"><span style="width: 12px; height: 12px; border-radius: 3px; background: #E39A2D; display: inline-block"></span>MedJourney</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 15px; font-weight: 500">
+<a href="#how" style="text-decoration: none; color: #17211F">How it works</a>
+<a href="#destinations" style="text-decoration: none; color: #17211F">Destinations</a>
+<a href="#" style="text-decoration: none; color: #17211F">Hospitals</a>
+<a href="#pricing" style="text-decoration: none; color: #17211F">Pricing</a>
+<a href="#trust" style="text-decoration: none; color: #17211F">Trust &amp; safety</a>
+</nav>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="#" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 18px; border: 1px solid #8A938F; border-radius: 10px; text-decoration: none; color: #17211F; font-weight: 600; font-size: 15px">Talk to a person</a>
+<a href="Planner-Options.dc.html" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 18px; background: #0E6B65; border-radius: 10px; text-decoration: none; color: #FFFFFF; font-weight: 600; font-size: 15px">Plan my journey</a>
+</div>
+</div>
+</header>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 72px 24px 88px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 56px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<span style="align-self: flex-start; background: #FDF1E0; color: #8A520C; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px">Medical travel to India · Kolkata and Mumbai</span>
+<h1 style="margin: 0; font-size: 56px; line-height: 64px; font-weight: 650; letter-spacing: -0.02em">Treatment in India, without the uncertainty.</h1>
+<p style="margin: 0; font-size: 18px; line-height: 28px; color: #56625E">We take care of everything except the medicine: flights, visa support, your stay, every conversation with the hospital, and care after you go home. See your whole journey and its real cost before you commit.</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 16px; line-height: 24px">
+<li style="display: flex; gap: 10px; align-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D6537" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>Every hospital checked at the source</li>
+<li style="display: flex; gap: 10px; align-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D6537" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>Hospital bills paid directly to the hospital</li>
+<li style="display: flex; gap: 10px; align-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D6537" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>A person on call 24/7 while you're in India</li>
+</ul>
+</div>
+
+<form aria-label="Plan your journey" style="background: #FFFFFF; border-radius: 16px; box-shadow: 0 12px 32px rgba(23,33,31,.12); padding: 32px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600">Plan your journey</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #56625E">Free. No sign-up needed. A person is one tap away.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="from" style="font-size: 14px; font-weight: 600">Travelling from</label><input id="from" placeholder="Country, e.g. Kenya" style="height: 48px; box-sizing: border-box; border: 1px solid #8A938F; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px" /></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="treat" style="font-size: 14px; font-weight: 600">Treatment</label><input id="treat" placeholder="e.g. Knee replacement, or not sure" style="height: 48px; box-sizing: border-box; border: 1px solid #8A938F; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px" /></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="who" style="font-size: 14px; font-weight: 600">Who's travelling</label><input id="who" placeholder="Patient + 1" style="height: 48px; box-sizing: border-box; border: 1px solid #8A938F; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px; min-width: 0" /></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="when" style="font-size: 14px; font-weight: 600">When</label><input id="when" placeholder="Month, or not sure" style="height: 48px; box-sizing: border-box; border: 1px solid #8A938F; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 16px; min-width: 0" /></div>
+</div>
+<a href="Planner-Options.dc.html" style="height: 52px; display: flex; align-items: center; justify-content: center; background: #0E6B65; color: #FFFFFF; border-radius: 10px; font-weight: 600; font-size: 16px; text-decoration: none">Plan my journey</a>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #56625E">Our AI trip planner uses verified information only. Your hospital's doctors make every medical decision.</p>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #56625E; border-top: 1px solid #ECE8E0; padding-top: 12px">Please don't type medical details here. If you request a journey, you'll share reports securely with the hospitals you choose.</p>
+</form>
+</section>
+
+<section style="background: #FFFFFF; border-top: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 40px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600; max-width: 720px">One company, from your first question to your last follow-up</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px">
+<div style="background: #FAF8F4; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E6F2F0; color: #0B5550; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">One team responsible for your journey</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">No more chasing agents, hotels and hospital desks. We handle every booking and every conversation with the hospital, and you always know who to call.</p></div>
+<div style="background: #FAF8F4; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E6F2F0; color: #0B5550; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg></span><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">See the real cost first</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">Before you commit, you get one quote with every line: what it costs, who you pay, and our margin. Hospital bills go straight to the hospital.</p></div>
+<div style="background: #FAF8F4; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E6F2F0; color: #0B5550; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></span><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Care doesn't stop at discharge</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">We arrange recovery care from licensed providers, following your hospital's plan, and keep your follow-ups on track for six months after you go home.</p><p style="margin: 0; font-size: 13px; line-height: 18px; color: #56625E; font-weight: 500">With Journey Complete</p></div>
+</div>
+</div>
+</section>
+
+<section id="how" style="border-top: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 640px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">How it works</h2>
+<p style="margin: 0; font-size: 18px; line-height: 28px; color: #56625E">One company looks after the whole journey. You always know what's confirmed and what isn't.</p>
+</div>
+<ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px">
+<li style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 999px; background: #E6F2F0; color: #0B5550; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span><h3 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">Plan in minutes</h3><p style="margin: 0; font-size: 14px; line-height: 20px; color: #56625E">Our planner shows hospital options, visa timing, flights, stay and costs.</p></li>
+<li style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 999px; background: #E6F2F0; color: #0B5550; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span><h3 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">Get written hospital estimates</h3><p style="margin: 0; font-size: 14px; line-height: 20px; color: #56625E">We send your reports to up to three hospitals you choose.</p></li>
+<li style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 999px; background: #E6F2F0; color: #0B5550; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span><h3 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">Get one quote for everything</h3><p style="margin: 0; font-size: 14px; line-height: 20px; color: #56625E">Every line shows its price, who you pay, and our margin.</p></li>
+<li style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 999px; background: #E6F2F0; color: #0B5550; font-weight: 700; display: flex; align-items: center; justify-content: center">4</span><h3 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">We book and look after you</h3><p style="margin: 0; font-size: 14px; line-height: 20px; color: #56625E">Flights, stay, transfers, interpreter, and a 24/7 line while you're in India.</p></li>
+<li style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 999px; background: #E6F2F0; color: #0B5550; font-weight: 700; display: flex; align-items: center; justify-content: center">5</span><h3 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">Care continues at home</h3><p style="margin: 0; font-size: 14px; line-height: 20px; color: #56625E">Follow-ups with your hospital for six months after you return.</p></li>
+</ol>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border-top: 1px solid #D9D4CA; border-bottom: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 56px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">See your whole journey before you commit</h2>
+<p style="margin: 0; font-size: 18px; line-height: 28px; color: #56625E">Tell us where you're travelling from, the treatment you need and who's coming with you. In a few minutes you'll see:</p>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 24px">
+<li>hospital options in Kolkata or Mumbai, with how we verified each one</li>
+<li>when to apply for your visa, and when to fly</li>
+<li>your stay, transfers and recovery, day by day</li>
+<li>a cost breakdown that shows what's confirmed and what's still an estimate</li>
+</ul>
+<a href="Planner-Options.dc.html" style="align-self: flex-start; min-height: 48px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 22px; background: #0E6B65; color: #FFFFFF; border-radius: 10px; font-weight: 600; font-size: 16px; text-decoration: none; margin-top: 8px">Try the planner</a>
+</div>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FAF8F4; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="background: #FDF1E0; color: #8A520C; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px">AI draft</span><span style="font-size: 14px; font-weight: 600">Nairobi → Mumbai · Knee replacement · Patient + 1</span></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 4px 16px">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #ECE8E0; align-items: center"><div><p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Flight Nairobi → Mumbai</p><p style="margin: 0; font-size: 13px; line-height: 18px; color: #56625E">2 Aug · nonstop · flexible fare</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Estimated</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #ECE8E0; align-items: center"><div><p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Surgery and hospital stay</p><p style="margin: 0; font-size: 13px; line-height: 18px; color: #56625E">Dates set by Hospital B</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #FCF1DF; color: #85500B; white-space: nowrap">Pending</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; align-items: center"><div><p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Return flight</p><p style="margin: 0; font-size: 13px; line-height: 18px; color: #56625E">Booked once your hospital clears you</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #F1EFEA; color: #56625E; white-space: nowrap">Unscheduled</span></div>
+</div>
+<div class="num" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="background: #FFFFFF; border-radius: 12px; padding: 14px 16px"><p style="margin: 0; font-size: 13px; color: #56625E">Paid to MedJourney</p><p style="margin: 2px 0 0; font-size: 20px; line-height: 28px; font-weight: 650">US$3,580–5,600</p></div>
+<div style="background: #FFFFFF; border-radius: 12px; padding: 14px 16px"><p style="margin: 0; font-size: 13px; color: #56625E">Hospital, paid directly</p><p style="margin: 2px 0 0; font-size: 20px; line-height: 28px; font-weight: 650">US$4,000–7,000</p></div>
+</div>
+</div>
+<figcaption style="font-size: 13px; line-height: 18px; color: #56625E">Illustrative example. Prices are estimates until we confirm them with the hospital and our partners.</figcaption>
+</figure>
+</div>
+</section>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">Who is responsible for what</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600">Your hospital</h3>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 24px"><li>Diagnosis and your treatment plan</li><li>Surgery, medicines and any complications</li><li>Deciding when it's safe for you to travel home</li><li>Your medical follow-up</li></ul>
+</div>
+<div style="background: #E6F2F0; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600; color: #0B5550">MedJourney</h3>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 24px"><li>Every conversation with the hospital, passed on to you word for word</li><li>Flights for you and your attendant</li><li>Your visa letter and document checklist</li><li>Your stay, airport pickup, daily transfers and interpreter</li><li>Recovery care from licensed providers, following your hospital's plan</li><li>Your follow-up appointments for six months after you go home</li></ul>
+</div>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">We never give medical advice. When you have a medical question, we send it to your hospital and give you their written answer.</p>
+</section>
+
+<section id="pricing" style="background: #FFFFFF; border-top: 1px solid #D9D4CA; border-bottom: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 680px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">Honest pricing</h2>
+<p style="margin: 0; font-size: 18px; line-height: 28px; color: #56625E">Hospital bills are paid to the hospital directly. Flights, stays and care are charged at cost, with our margin shown on every line.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; align-items: stretch">
+<div style="border: 1px solid #D9D4CA; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 14px"><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Free consultation</h3><p style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 650">Free</p><ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; color: #56625E; display: flex; flex-direction: column; gap: 6px; flex-grow: 1"><li>AI trip planner</li><li>Estimates from up to three hospitals</li><li>One quote for the whole journey</li></ul><a href="Planner-Options.dc.html" style="min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #8A938F; color: #17211F; border-radius: 10px; font-weight: 600; text-decoration: none">Plan my journey</a></div>
+<div style="border: 2px solid #0E6B65; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 14px"><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Journey Essential</h3><p style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 650">Fixed fee, shown on your quote</p><ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; color: #56625E; display: flex; flex-direction: column; gap: 6px; flex-grow: 1"><li>Everything in Free</li><li>Single point of contact with the hospital</li><li>Flights for you and your attendant</li><li>Visa support</li><li>Stay, transfers and interpreter</li><li>24/7 line while you're in India</li></ul><a href="Planner-Options.dc.html" style="min-height: 44px; display: flex; align-items: center; justify-content: center; background: #0E6B65; color: #FFFFFF; border-radius: 10px; font-weight: 600; text-decoration: none">Plan my journey</a></div>
+<div style="border: 1px solid #D9D4CA; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 14px"><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Journey Complete</h3><p style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 650">Fixed fee, shown on your quote</p><ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; color: #56625E; display: flex; flex-direction: column; gap: 6px; flex-grow: 1"><li>Everything in Essential</li><li>Physio and nursing from licensed providers</li><li>Help with your flight home</li><li>Six months of follow-up after you return</li></ul><a href="Planner-Options.dc.html" style="min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #8A938F; color: #17211F; border-radius: 10px; font-weight: 600; text-decoration: none">Plan my journey</a></div>
+</div>
+<div style="background: #FAF8F4; border-radius: 16px; padding: 24px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px"><h3 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">What you never pay us for</h3><ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; display: flex; flex-direction: column; gap: 4px"><li>Your hospital bill. You pay the hospital directly.</li><li>A higher place in our lists. No hospital can pay for that.</li></ul></div>
+<p style="margin: 0; font-size: 15px; line-height: 24px; align-self: center">If your trip is cancelled for medical or visa reasons before we book your flights, we refund our fee. <a href="#">Refund policy</a></p>
+</div>
+</div>
+</section>
+
+<section id="destinations" style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">Where we arrange treatment</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Kolkata</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">A short trip from Bangladesh, with Bengali-speaking hospital teams.</p><a href="#" style="font-weight: 600; font-size: 16px">Hospitals in Kolkata</a></div>
+<div style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 12px"><h3 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Mumbai</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">Direct flights from Nairobi and across the Gulf, and hospitals with experienced international teams.</p><a href="#" style="font-weight: 600; font-size: 16px">Hospitals in Mumbai</a></div>
+</div>
+<p style="margin: 0; font-size: 18px; line-height: 28px"><strong>Travelling from another country?</strong> You can still plan with us. We'll tell you what your visa route looks like and which city suits you.</p>
+</section>
+
+<section id="trust" style="max-width: 1200px; margin: 0 auto; padding: 0 24px 88px">
+<div style="background: #E6F2F0; border-radius: 16px; padding: 40px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-size: 26px; line-height: 34px; font-weight: 600; color: #0B5550">Every hospital we list is checked at the source</h2><p style="margin: 0; font-size: 16px; line-height: 24px">We only plan with hospitals that pass our checks, and we check them again every six months.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="color: #0B5550"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg></span><h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Accreditation</h3><p style="margin: 0; font-size: 15px; line-height: 22px">We confirm it on the accreditor's own website and show the date we checked.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="color: #0B5550"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></span><h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Visa letters</h3><p style="margin: 0; font-size: 15px; line-height: 22px">The hospital must be registered to issue medical visa invitation letters.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="color: #0B5550"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></span><h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Written prices</h3><p style="margin: 0; font-size: 15px; line-height: 22px">Package prices come from the hospital in writing. We never guess them.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="color: #0B5550"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span><h3 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">Named contact</h3><p style="margin: 0; font-size: 15px; line-height: 22px">Each hospital gives us a named international desk and an escalation contact.</p></div>
+</div>
+<a href="#" style="font-weight: 600; font-size: 16px">How we verify</a>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border-top: 1px solid #D9D4CA; border-bottom: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">You're not alone in India</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="color: #0B5550"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">24/7 while you're here</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">A real person answers our line day and night for the whole time you're in India.</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="color: #0B5550"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">If something goes wrong</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">In an emergency, we contact the hospital and emergency services first, then handle everything else: your stay, your family's updates and new travel dates.</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><span style="color: #0B5550"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><h3 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Your information</h3><p style="margin: 0; font-size: 16px; line-height: 24px; color: #56625E">You choose which hospitals see your reports. We share only what each one needs, and we never use your medical documents to train AI.</p></div>
+</div>
+</div>
+</section>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">Questions people ask</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px 24px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<details open="open" style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600; min-height: 24px">Is it really free to plan?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">Yes. The planner, hospital estimates and your full-journey quote are free. You pay only if you choose Journey Essential or Journey Complete.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">Do you give medical advice?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">No. Your hospital's doctors make every medical decision. When you ask a medical question, we send it to the hospital and pass you their written answer word for word.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">How do you choose which hospitals to show?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">We show hospitals that have passed our checks and offer your treatment. You choose which ones receive your reports. We don't rank hospitals by who pays us. No hospital pays us to be listed.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">Who do I pay?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">You pay your hospital directly for treatment. You pay MedJourney for our service and for the travel, stay and care we book for you. Every line on your quote shows who you pay.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">Can my family travel with me?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">Yes. We plan flights, visas and stays for your attendant too. Indian medical attendant visas usually allow up to two attendants per patient, and we'll tell you the rule for your country.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">What happens if my surgery date changes?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">We re-plan everything that depends on it, including your stay, transfers and flights, and show you exactly what changed before anything is rebooked.</p></details>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">Do you arrange the visa?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">We prepare your hospital invitation letter, give you a checklist and help with the application. The embassy or visa office makes the decision.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">What happens after I go home?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">With Journey Complete, we schedule your follow-up consultations with your hospital for six months and send any concerns you report straight to them.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">Is my medical information safe?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">Your reports are encrypted and shared only with the hospitals you choose. You can ask us to delete your data at any time. <a href="#">Privacy notice</a></p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">Which countries do you work with?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">Patients from most countries can plan with us. We arrange treatment in Kolkata and Mumbai, and we'll add more cities.</p></details>
+<details style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 12px; padding: 16px 20px"><summary style="font-size: 16px; line-height: 24px; font-weight: 600">What if I'm not happy with something?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 22px; color: #56625E">Tell your coordinator, or contact our grievance officer at [EMAIL]. We acknowledge complaints within 48 hours.</p></details>
+</div>
+</div>
+</section>
+
+<section style="max-width: 1200px; margin: 0 auto; padding: 0 24px 88px">
+<div style="background: #0E6B65; color: #FFFFFF; border-radius: 16px; padding: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">Start with a free plan</h2><p style="margin: 0; font-size: 18px; line-height: 28px">It takes a few minutes. No sign-up, no obligation.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="Planner-Options.dc.html" style="min-height: 48px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 22px; background: #FFFFFF; color: #0B5550; border-radius: 10px; font-weight: 600; font-size: 16px; text-decoration: none">Plan my journey</a>
+<a href="#" style="min-height: 48px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 22px; border: 1px solid #FFFFFF; color: #FFFFFF; border-radius: 10px; font-weight: 600; font-size: 16px; text-decoration: none">Talk to a person</a>
+</div>
+</div>
+</section>
+
+<footer style="background: #0B5550; color: #FFFFFF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 56px 24px 40px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 32px; font-size: 15px; line-height: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 700; font-size: 18px">MedJourney</span><span>Everything except the medicine.</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">Company</span><a href="#" style="color: #FFFFFF">About</a><a href="#" style="color: #FFFFFF">Contact</a></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">Help</span><a href="#" style="color: #FFFFFF">FAQ</a><a href="#" style="color: #FFFFFF">Trust &amp; safety</a><a href="#" style="color: #FFFFFF">Country guides</a></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">Legal</span><a href="#" style="color: #FFFFFF">Terms</a><a href="#" style="color: #FFFFFF">Privacy</a><a href="#" style="color: #FFFFFF">Refund policy</a><a href="#" style="color: #FFFFFF">Grievance officer</a></div>
+</div>
+<div style="border-top: 1px solid rgba(255,255,255,.3); padding-top: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px">
+<p style="margin: 0">Grievance officer: [NAME] · [EMAIL]</p>
+<p style="margin: 0">MedJourney is a medical travel coordination company. We do not provide medical advice, diagnosis or treatment. Your hospital's doctors make all medical decisions.</p>
+<p style="margin: 0">© 2027 MedJourney</p>
+</div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":7200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

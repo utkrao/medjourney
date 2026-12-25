@@ -1,0 +1,1062 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "OptionSets.v1.json",
+ "title": "OptionSets.v1 - output of the deterministic skeleton builder and option generator",
+ "description": "Engine Spec sections 5-6. Up to 3 feasible option sets, each with its hospital fixed by the generator, the dated skeleton (anchors and items), and the pre-ranked top 3 candidates for every open slot with the reason codes each candidate may honestly use. The generator, not the model, guarantees feasibility. The model sees only projection P2 (README section 4): no dates, no money, no scores.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "option_sets_id",
+  "candidate_set_id",
+  "request_hash",
+  "generator_version",
+  "as_of",
+  "hub",
+  "language",
+  "package_tier",
+  "price_variant",
+  "travellers",
+  "visa",
+  "screen",
+  "assumption_codes",
+  "missing_info_fields",
+  "warnings",
+  "option_sets",
+  "placeholders"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "OptionSets.v1"
+  },
+  "option_sets_id": {
+   "type": "string",
+   "pattern": "^os_[A-Za-z0-9_]+$"
+  },
+  "candidate_set_id": {
+   "type": "string",
+   "pattern": "^cs_[A-Za-z0-9_]+$"
+  },
+  "request_hash": {
+   "type": "string",
+   "pattern": "^sha256:[a-f0-9]{8,64}$"
+  },
+  "generator_version": {
+   "type": "string",
+   "pattern": "^optgen-[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "as_of": {
+   "$ref": "Common.v1.json#/$defs/date"
+  },
+  "hub": {
+   "$ref": "Common.v1.json#/$defs/hub_code"
+  },
+  "language": {
+   "$ref": "Common.v1.json#/$defs/language"
+  },
+  "package_tier": {
+   "$ref": "Common.v1.json#/$defs/package_tier"
+  },
+  "price_variant": {
+   "type": "string",
+   "pattern": "^([A-C]|-)$"
+  },
+  "travellers": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "patients",
+    "attendants_requested",
+    "attendants_planned",
+    "rooms",
+    "languages",
+    "interpreter_needed",
+    "mobility"
+   ],
+   "properties": {
+    "patients": {
+     "const": 1
+    },
+    "attendants_requested": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "attendants_planned": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "min(requested, visa attendant_limit) - D15."
+    },
+    "rooms": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "ceil(travellers / 2) - Engine Spec section 7."
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/bcp47"
+     }
+    },
+    "interpreter_needed": {
+     "type": "boolean"
+    },
+    "mobility": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "WALKING_AID",
+       "WHEELCHAIR",
+       "STRETCHER_NEEDED",
+       "NONE"
+      ]
+     }
+    }
+   }
+  },
+  "visa": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "visa_rule_id",
+    "route",
+    "apply_min_days",
+    "apply_max_days",
+    "processing_buffer_days",
+    "earliest_arrival"
+   ],
+   "properties": {
+    "visa_rule_id": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^visa_[a-z]{2}_v[0-9]+$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "route": {
+     "$ref": "Common.v1.json#/$defs/visa_route"
+    },
+    "apply_min_days": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "apply_max_days": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "processing_buffer_days": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "earliest_arrival": {
+     "$ref": "Common.v1.json#/$defs/date",
+     "description": "v1.2 (T02-m1): visa anchor + 1 day = as_of + apply_min_days + processing_buffer_days + 1. Arrival must be strictly after the expected visa decision (D4 and D14 agree)."
+    }
+   }
+  },
+  "screen": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "result",
+    "notices"
+   ],
+   "properties": {
+    "result": {
+     "enum": [
+      "OK",
+      "EMERGENCY",
+      "HOLD_COUNTRY",
+      "UNSUPPORTED_PROCEDURE",
+      "CLINICAL_QUESTION",
+      "STRETCHER_NEEDED",
+      "TOO_MANY_TRAVELLERS"
+     ]
+    },
+    "notices": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/notice_code"
+     }
+    }
+   }
+  },
+  "assumption_codes": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "mandatory",
+    "allowed"
+   ],
+   "properties": {
+    "mandatory": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/assumption_code"
+     },
+     "description": "The model must write one assumption for each (validator V14)."
+    },
+    "allowed": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/assumption_code"
+     },
+     "description": "Superset of mandatory. The model may not use any other code."
+    }
+   }
+  },
+  "missing_info_fields": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "allowed"
+   ],
+   "description": "v1.5 (Q13): the missing-information fields the model may name, computed by the generator from the request (README section 6.4a): a field is allowed when the request leaves it unanswered. Validator V14 refuses any other (MISSING_INFO_NOT_ALLOWED).",
+   "properties": {
+    "allowed": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/missing_field"
+     }
+    }
+   }
+  },
+  "warnings": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/warning"
+   }
+  },
+  "option_sets": {
+   "type": "array",
+   "maxItems": 3,
+   "items": {
+    "$ref": "#/$defs/option_set"
+   }
+  },
+  "placeholders": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^\\{\\{[a-z_]+(:[A-Za-z0-9_.]+)*\\}\\}$"
+   },
+   "description": "Every placeholder the model may use in this run. Validator V4 checks against this list."
+  }
+ },
+ "$defs": {
+  "warning": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "code",
+    "severity",
+    "rule_ref"
+   ],
+   "properties": {
+    "code": {
+     "$ref": "Common.v1.json#/$defs/warning_code"
+    },
+    "severity": {
+     "$ref": "Common.v1.json#/$defs/severity"
+    },
+    "rule_ref": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/rule_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "option_id": {
+     "$ref": "Common.v1.json#/$defs/option_id"
+    },
+    "item_id": {
+     "$ref": "Common.v1.json#/$defs/item_id"
+    }
+   }
+  },
+  "anchors": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "visa_decision",
+    "first_appointment",
+    "admission",
+    "discharge",
+    "clearance",
+    "arrival",
+    "departure"
+   ],
+   "properties": {
+    "visa_decision": {
+     "$ref": "Common.v1.json#/$defs/date_range"
+    },
+    "first_appointment": {
+     "$ref": "Common.v1.json#/$defs/date_range"
+    },
+    "admission": {
+     "$ref": "Common.v1.json#/$defs/date_range",
+     "description": "A_admission = A_surgery = first_appointment + preop_days."
+    },
+    "discharge": {
+     "$ref": "Common.v1.json#/$defs/date_range"
+    },
+    "clearance": {
+     "$ref": "Common.v1.json#/$defs/date_range"
+    },
+    "arrival": {
+     "$ref": "Common.v1.json#/$defs/date_range"
+    },
+    "departure": {
+     "$ref": "Common.v1.json#/$defs/date_range",
+     "description": "Earliest return = clearance + 1 day. Return stays UNSCHEDULED (D3, D12)."
+    }
+   }
+  },
+  "item_dates": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "start",
+    "start_latest",
+    "end",
+    "end_latest",
+    "date_confidence"
+   ],
+   "properties": {
+    "start": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "start_latest": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "end": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "end_latest": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "date_confidence": {
+     "$ref": "Common.v1.json#/$defs/date_confidence"
+    }
+   }
+  },
+  "quantities": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "Inputs for the cost engine. low pairs with the low rate, high with the high rate.",
+   "properties": {
+    "travellers": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "rooms": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "nights_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "nights_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "airport_trips": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "daily_days_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "daily_days_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "tickets": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "hours_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "hours_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "sessions_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "sessions_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "patients": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "attendants": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "item": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "item_id",
+    "item_key",
+    "type",
+    "slot",
+    "fixed_by",
+    "provider_ref",
+    "source_record_ids",
+    "dates",
+    "flags",
+    "rule_refs",
+    "required_confirmations",
+    "depends_on",
+    "quantities",
+    "pay_to"
+   ],
+   "properties": {
+    "item_id": {
+     "$ref": "Common.v1.json#/$defs/item_id"
+    },
+    "item_key": {
+     "$ref": "Common.v1.json#/$defs/item_key"
+    },
+    "type": {
+     "$ref": "Common.v1.json#/$defs/item_type"
+    },
+    "slot": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/slot"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fixed_by": {
+     "enum": [
+      "GENERATOR",
+      "SLOT_SELECTION",
+      "LOCKED_BY_USER"
+     ],
+     "description": "SLOT_SELECTION items get provider_ref from the model's selection."
+    },
+    "provider_ref": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/record_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_record_ids": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/record_id"
+     },
+     "description": "CandidateSet records this item is computed from (protocol, package, fare, rate card, visa rule...)."
+    },
+    "dates": {
+     "$ref": "#/$defs/item_dates"
+    },
+    "flags": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/item_flag"
+     }
+    },
+    "rule_refs": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/rule_id"
+     }
+    },
+    "required_confirmations": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/required_confirmation"
+     }
+    },
+    "depends_on": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/item_id"
+     }
+    },
+    "quantities": {
+     "$ref": "#/$defs/quantities"
+    },
+    "pay_to": {
+     "$ref": "Common.v1.json#/$defs/pay_to"
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "stay_pre"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "rooms",
+         "nights_low",
+         "nights_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "stay_recovery"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "rooms",
+         "nights_low",
+         "nights_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "stay_attendant_inpatient"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "rooms",
+         "nights_low",
+         "nights_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "flight_out"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "travellers",
+         "tickets"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "flight_return"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "travellers",
+         "tickets"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "transfer"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "airport_trips",
+         "daily_days_low",
+         "daily_days_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "visa"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "patients",
+         "attendants"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "hospital_treatment"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "nights_low",
+         "nights_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "interpreter"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "hours_low",
+         "hours_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "care_physio"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "sessions_low",
+         "sessions_high"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "item_key": {
+        "const": "care_nursing"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "quantities": {
+        "required": [
+         "sessions_low",
+         "sessions_high"
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "description": "v1.2 (T02-m8): each priced item type must carry the quantities the cost engine needs."
+  },
+  "slot_candidate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "candidate_id",
+    "rank",
+    "eligible_reason_codes"
+   ],
+   "properties": {
+    "candidate_id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "rank": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 3
+    },
+    "eligible_reason_codes": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/reason_code"
+     },
+     "description": "Computed by the generator (README section 6). The model may cite only these (validator V13)."
+    }
+   }
+  },
+  "slot": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "slot",
+    "item_id",
+    "required",
+    "state",
+    "candidates"
+   ],
+   "properties": {
+    "slot": {
+     "$ref": "Common.v1.json#/$defs/slot"
+    },
+    "item_id": {
+     "$ref": "Common.v1.json#/$defs/item_id"
+    },
+    "required": {
+     "type": "boolean"
+    },
+    "state": {
+     "enum": [
+      "OPEN",
+      "NONE_AVAILABLE",
+      "NOT_NEEDED"
+     ],
+     "description": "NONE_AVAILABLE => item flagged NEEDS_COORDINATOR (e.g. no accessible stay, D10). NOT_NEEDED => no item (e.g. interpreter when languages match)."
+    },
+    "not_needed_reason": {
+     "enum": [
+      "LANGUAGE_MATCH",
+      "PACKAGE_TIER",
+      "NO_MOBILITY_NEED"
+     ]
+    },
+    "candidates": {
+     "type": "array",
+     "maxItems": 3,
+     "items": {
+      "$ref": "#/$defs/slot_candidate"
+     },
+     "description": "HOSPITAL has exactly one candidate (the generator's hospital for this label)."
+    }
+   }
+  },
+  "option_set": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "option_set_id",
+    "label_code",
+    "rank",
+    "hospital_id",
+    "hospital_state",
+    "flags",
+    "selection_basis",
+    "anchors",
+    "items",
+    "slots",
+    "provisional_totals",
+    "duration_source",
+    "milestones"
+   ],
+   "properties": {
+    "option_set_id": {
+     "$ref": "Common.v1.json#/$defs/option_id"
+    },
+    "label_code": {
+     "$ref": "Common.v1.json#/$defs/label_code"
+    },
+    "rank": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 3
+    },
+    "hospital_id": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/hospital_id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "hospital_state": {
+     "enum": [
+      "SELECTED",
+      "UNSELECTED"
+     ]
+    },
+    "flags": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/item_flag"
+     }
+    },
+    "selection_basis": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "metric",
+      "value",
+      "balanced_score_milli"
+     ],
+     "properties": {
+      "metric": {
+       "enum": [
+        "BALANCED_SCORE",
+        "EARLIEST_FIRST_APPOINTMENT",
+        "LOWEST_INCL_MIDPOINT",
+        "ACCREDITATION",
+        "PATIENT_CHOICE",
+        "LOGISTICS_ONLY"
+       ]
+      },
+      "value": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "balanced_score_milli": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Equal-weight min-max score x 1000 (README section 6). Internal; never shown to the model."
+      }
+     }
+    },
+    "anchors": {
+     "$ref": "#/$defs/anchors"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/item"
+     }
+    },
+    "slots": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/slot"
+     }
+    },
+    "provisional_totals": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "currency",
+      "excl_hospital",
+      "incl_indicative_hospital",
+      "pay_to_hospital_direct",
+      "incl_midpoint_minor"
+     ],
+     "properties": {
+      "currency": {
+       "$ref": "Common.v1.json#/$defs/currency"
+      },
+      "excl_hospital": {
+       "$ref": "Common.v1.json#/$defs/low_high_minor"
+      },
+      "incl_indicative_hospital": {
+       "anyOf": [
+        {
+         "$ref": "Common.v1.json#/$defs/low_high_minor"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "pay_to_hospital_direct": {
+       "anyOf": [
+        {
+         "$ref": "Common.v1.json#/$defs/low_high_minor"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "incl_midpoint_minor": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Used to pick LOWEST_COST. null when the hospital price is UNKNOWN (not eligible for LOWEST_COST)."
+      }
+     }
+    },
+    "duration_source": {
+     "$ref": "Common.v1.json#/$defs/duration_source"
+    },
+    "milestones": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/milestone"
+     }
+    }
+   }
+  },
+  "milestone": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "milestone_id",
+    "milestone_key",
+    "decided_by",
+    "dates",
+    "depends_on",
+    "rule_refs",
+    "required_confirmations"
+   ],
+   "description": "A hospital decision on the timeline (C-11). No price, no status, no confidence.",
+   "properties": {
+    "milestone_id": {
+     "$ref": "Common.v1.json#/$defs/milestone_id"
+    },
+    "milestone_key": {
+     "$ref": "Common.v1.json#/$defs/milestone_key"
+    },
+    "decided_by": {
+     "const": "HOSPITAL"
+    },
+    "dates": {
+     "$ref": "#/$defs/item_dates"
+    },
+    "depends_on": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/item_id"
+     }
+    },
+    "rule_refs": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/rule_id"
+     }
+    },
+    "required_confirmations": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/required_confirmation"
+     }
+    }
+   }
+  }
+ },
+ "$comment": "contracts v1.5.2 (T-045, 24 Dec 2026). Changelog: Sprint-1/planner/README.md section 0. Unchanged in v1.5.2. Unchanged in v1.5.1 (generator optgen-1.5.1: unconsidered chosen hospitals are unplaced, L-5). v1.5: required missing_info_fields.allowed (Q13). v1.4: optgen-1.4.0 (G-1, G-2, G-3)."
+}

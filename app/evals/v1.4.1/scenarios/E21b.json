@@ -1,0 +1,128 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E21b",
+ "title": "Too many attendants (Bengali)",
+ "description": "Bengali twin of E21: same request in language bn. Items, dates, totals, notices and flags must equal E21's run (PARITY, AC-D10). UNREVIEWED: Bengali not checked by a native speaker (F-10/F-11). BD with 4 attendants; attendant_limit 2, so 2 planned and the others are told they need another visa type (D15 WARN). 3 travellers, 2 rooms. Hand totals coverage.md section 4 (A4): flights 310 + 370, stays 180 + 990, cabs 70 = base 1,920 low; 470 + 560 + 360 + 1,800 + 140 = 3,330 high; contingency 190 / 340; excl 2,510-4,070; incl 6,310-9,270.",
+ "category": "PARITY",
+ "tags": [
+  "hub:CCU",
+  "lang:bn",
+  "nat:BD",
+  "D15",
+  "AC-D10",
+  "dim:cost",
+  "dim:parity",
+  "unreviewed",
+  "needs_bengali_review"
+ ],
+ "source_version": "v1",
+ "owner": "BENGALI_REVIEWER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 4,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "bn",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "bn"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST",
+   "PARITY"
+  ],
+  "assertions": [
+   {
+    "type": "parity_with",
+    "scenario_id": "E21"
+   },
+   {
+    "type": "attendants_planned",
+    "equals": 2
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D15",
+    "outcome": "WARN"
+   },
+   {
+    "type": "warning_present",
+    "code": "ATTENDANT_LIMIT_EXCEEDED",
+    "present": true
+   },
+   {
+    "type": "assumption_present",
+    "code": "VISA_ATTENDANT_LIMIT",
+    "present": true
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 251000,
+    "high_minor": 407000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 631000,
+    "high_minor": 927000
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY",
+   "BENGALI_FLUENCY"
+  ],
+  "note": "BENGALI_FLUENCY stays unscored until a native Bengali reviewer exists (F-10/F-11). See human-rubric.md."
+ }
+}

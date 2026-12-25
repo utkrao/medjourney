@@ -1,0 +1,24 @@
+id,hub_code,display_name,legal_name,address,accreditations,mha_portal_registered_at,languages,services,intl_desk_name,intl_desk_email,intl_desk_whatsapp,verification_status,verified_at,next_review_at,source_notes
+hosp_ccu_001,CCU,"Apollo Multispeciality Hospitals, Kolkata",,,JCI (own claim; last survey 2021 per Apollo table - verify),,,,,,,CANDIDATE,,,Priority A; Apollo chain also in Mumbai; Phase-0/07
+hosp_ccu_002,CCU,"Fortis Hospital, Anandapur",,,NABH + NABL; NABH cert H-2013-0173 on record valid to 2026-04-04 - check renewal,,,,,,,CANDIDATE,,,Priority A; Fortis chain also in Mumbai
+hosp_ccu_003,CCU,"Narayana RN Tagore Hospital (RTIICS), Mukundapur",,,JCI + NABH (sources conflict on JCI date); NABH first 2011-09-01,,,,,,,CANDIDATE,,,Priority A; treats Bangladeshi patients per sources
+hosp_ccu_004,CCU,"Manipal Hospitals, Kolkata (ex-AMRI units + Medica)",,,Per unit - verify,,,,,,,CANDIDATE,,,Priority A; one relationship for the group
+hosp_ccu_005,CCU,Desun Hospital (Kasba),,,JCI announced Oct 2025 (own press release) - verify on JCI directory,,,,,,,CANDIDATE,,,Priority A
+hosp_ccu_006,CCU,Peerless Hospital (Panchasayar),,,NABH first 2014-09-06 (H-2014-0246) - verify current,,,,,,,CANDIDATE,,,Priority B
+hosp_ccu_007,CCU,Ruby General Hospital (Kasba),,,NABH + NABL (H-2015-0318) - verify current,,,,,,,CANDIDATE,,,Priority B
+hosp_ccu_008,CCU,CMRI (CK Birla Hospitals),,,Unverified,,,,,,,CANDIDATE,,,Priority B; not researched
+hosp_ccu_009,CCU,Woodlands Multispeciality Hospital,,,Unverified,,,,,,,CANDIDATE,,,Priority C
+hosp_ccu_010,CCU,Belle Vue Clinic,,,Unverified,,,,,,,CANDIDATE,,,Priority C
+hosp_ccu_011,CCU,Charnock Hospital,,,Unverified,,,,,,,CANDIDATE,,,Priority C
+hosp_bom_001,BOM,"Fortis Hospital, Mulund",,,JCI + NABH (hospital's own claim - verify at source),,,,,,,CANDIDATE,,,Priority A; Fortis chain also in Kolkata; Phase-0/06
+hosp_bom_002,BOM,"Apollo Hospitals, Navi Mumbai",,,JCI (Apollo reports 3rd reaccreditation Dec 2023 - verify at source),,,,,,,CANDIDATE,,,Priority A; Apollo chain also in Kolkata
+hosp_bom_003,BOM,Kokilaben Dhirubhai Ambani Hospital (Andheri West),,,JCI + NABH (hospital's own claim - verify at source),,,,,,,CANDIDATE,,,Priority A
+hosp_bom_004,BOM,Sir H. N. Reliance Foundation Hospital (Girgaum),,,JCI + NABH; NABH reg H-2018-0539 (verify current),,,,,,,CANDIDATE,,,Priority A; dedicated international patient services
+hosp_bom_005,BOM,Lilavati Hospital (Bandra West),,,JCI + NABH + NABL (hospital's own claim - verify at source),,,,,,,CANDIDATE,,,Priority A; international patient department
+hosp_bom_006,BOM,"Wockhardt Hospital, Mumbai Central",,,JCI (hospital's own claim - verify which site),,,,,,,CANDIDATE,,,Priority B
+hosp_bom_007,BOM,"Gleneagles Hospital, Parel (formerly Global)",,,Unverified,,,,,,,CANDIDATE,,,Priority B; joint replacement department
+hosp_bom_008,BOM,P. D. Hinduja Hospital (Mahim),,,NABH listing found valid to Jun 2025 - check current,,,,,,,CANDIDATE,,,Priority B
+hosp_bom_009,BOM,Nanavati Max Super Speciality Hospital (Vile Parle West),,,Unverified,,,,,,,CANDIDATE,,,Priority B; knee replacement unit
+hosp_bom_010,BOM,"Fortis Hiranandani Hospital, Vashi",,,Unverified,,,,,,,CANDIDATE,,,Priority B; second Fortis option
+hosp_bom_011,BOM,Jaslok Hospital (Pedder Road),,,Unverified,,,,,,,CANDIDATE,,,Priority C
+hosp_bom_012,BOM,"Kokilaben Dhirubhai Ambani Hospital, Navi Mumbai",,,Unverified,,,,,,,CANDIDATE,,,Priority C

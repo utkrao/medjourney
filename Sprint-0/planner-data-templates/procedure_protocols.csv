@@ -1,0 +1,2 @@
+id,hospital_id,procedure_code,preop_days_low,preop_days_high,inpatient_nights_low,inpatient_nights_high,stay_before_travel_days_low,stay_before_travel_days_high,followup_schedule,supplied_by_name,supplied_by_role,source_document,verified_at,valid_until
+EXAMPLE_DELETE_ME,hosp_ccu_001,ORTHO_TKR_UNI,1,2,4,5,10,14,"+2w TELECONSULT; +6w TELECONSULT; +12w TELECONSULT",[Name],[International desk head / consultant],[file name of hospital's written statement],,

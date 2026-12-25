@@ -1,0 +1,27 @@
+iso2,name_en,wave,wave4_no_flight_packages,default_hubs,languages,currency,visa_route_summary,source_ref,verified_at,status,notes
+BD,Bangladesh,W1,false,CCU,bn|en,BDT,E_MEDICAL (gratis e-Medical for air travel; most use visa centres),PRD-1 §4.1 (indianvisaonline; IATO circular),2026-11-07,VERIFY,Visa-centre capacity fragile since 2024 - monitor
+KE,Kenya,W1,false,BOM,en|sw,KES,E_MEDICAL,PRD-1 §4.1 (indianvisaonline),2026-11-07,VERIFY,Nonstop NBO-BOM flights
+UG,Uganda,W1,false,BOM,en|sw,UGX,UNKNOWN,,,VERIFY,Check e-visa eligibility
+TZ,Tanzania,W1,false,BOM,sw|en,TZS,PAPER_MEDICAL (not e-visa eligible),PRD-1 §4.1 (Legit.ng list),2026-11-07,VERIFY,
+NG,Nigeria,W2,false,DEL|BOM,en,NGN,PAPER_MEDICAL (not e-visa eligible),PRD-1 §4.1 (Legit.ng list),2026-11-07,VERIFY,Served from BOM via open intake until DEL opens
+IQ,Iraq,W2,false,DEL|BOM,ar,IQD,UNKNOWN,,,VERIFY,#2 source country 2025
+UZ,Uzbekistan,W2,false,DEL|BOM,uz|ru,UZS,UNKNOWN,,,VERIFY,
+TM,Turkmenistan,W2,false,DEL|BOM,tk|ru,TMT,UNKNOWN,,,VERIFY,
+OM,Oman,W3,false,BOM,ar|en,OMR,UNKNOWN,,,VERIFY,Open intake from W1
+AE,United Arab Emirates,W3,false,BOM,ar|en,AED,UNKNOWN,,,VERIFY,Open intake from W1
+SA,Saudi Arabia,W3,false,BOM,ar,SAR,UNKNOWN,,,VERIFY,Open intake from W1
+SO,Somalia,W3,false,BOM,so|ar,SOS,IN_PERSON_MEDICAL (Addis Ababa / Nairobi),Embassy of India Addis Ababa guidelines (Oct 2024),2026-11-07,VERIFY,
+ET,Ethiopia,W3,false,BOM,am|en,ETB,PAPER_MEDICAL (not e-visa eligible),PRD-1 §4.1 (Legit.ng list),2026-11-07,VERIFY,
+MV,Maldives,W3,false,BOM,dv|en,MVR,UNKNOWN,,,VERIFY,
+LK,Sri Lanka,W3,false,BOM,si|ta|en,LKR,E_MEDICAL,PRD-1 §4.1,2026-11-07,VERIFY,
+NP,Nepal,W3,false,CCU,ne|en,NPR,NONE_REQUIRED (Nepali citizens),PRD-1 §4.4,2026-11-07,VERIFY,Low need for coordination
+US,United States,W4,true,BOM,en,USD,UNKNOWN,,,VERIFY,No flight-inclusive packages until counsel clears (D20)
+GB,United Kingdom,W4,true,BOM,en,GBP,UNKNOWN,,,VERIFY,No flight-inclusive packages (UK PTRs / ATOL)
+CA,Canada,W4,true,BOM,en|fr,CAD,UNKNOWN,,,VERIFY,
+AU,Australia,W4,true,BOM,en,AUD,UNKNOWN,,,VERIFY,
+DE,Germany (EU example),W4,true,BOM,de|en,EUR,UNKNOWN,,,VERIFY,EU Package Travel Directive; GDPR
+AF,Afghanistan,HOLD,false,,ps|fa,AFN,NOT_SUPPORTED,,,VERIFY,Hold list - case by case only
+YE,Yemen,HOLD,false,,ar,YER,NOT_SUPPORTED,,,VERIFY,Hold list
+SD,Sudan,HOLD,false,,ar|en,SDG,NOT_SUPPORTED,,,VERIFY,Hold list
+RU,Russia,HOLD,false,,ru,RUB,NOT_SUPPORTED,,,VERIFY,Hold list (payments)
+IR,Iran,HOLD,false,,fa,IRR,NOT_SUPPORTED,,,VERIFY,Hold list (sanctions)

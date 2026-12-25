@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Planner options and plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B5550}a:hover{color:#17211F}
+input::placeholder{color:#56625E}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #17211F; background: #FAF8F4; min-height: 100%">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #D9D4CA">
+<div style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0B5550; font-weight: 700; font-size: 20px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #E39A2D; display: inline-block"></span>MedJourney</a>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="#" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid #8A938F; border-radius: 10px; text-decoration: none; color: #17211F; font-weight: 600; font-size: 15px">Talk to a person</a>
+<a href="#" style="min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; text-decoration: none; color: #0B5550; font-weight: 600; font-size: 15px">Sign in</a>
+</div>
+</div>
+</header>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 15px">
+<span style="font-weight: 600; margin-right: 4px">Your plan</span>
+<span style="background: #F1EFEA; padding: 6px 12px; border-radius: 999px">Nairobi → Mumbai</span>
+<span style="background: #F1EFEA; padding: 6px 12px; border-radius: 999px">Knee replacement</span>
+<span style="background: #F1EFEA; padding: 6px 12px; border-radius: 999px">Patient + 1 attendant</span>
+<span style="background: #F1EFEA; padding: 6px 12px; border-radius: 999px">August 2027</span>
+<span style="background: #F1EFEA; padding: 6px 12px; border-radius: 999px">Journey Complete</span>
+</div>
+<button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #8A938F; background: #FFFFFF; border-radius: 10px; font: inherit; font-weight: 600; font-size: 15px; color: #17211F">Edit answers</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; font-size: 14px; color: #56625E">
+<span style="display: inline-flex; align-items: center; gap: 6px; background: #FDF1E0; color: #8A520C; font-weight: 600; padding: 4px 10px; border-radius: 999px; font-size: 13px">AI draft, not confirmed</span>
+<span style="display: inline-flex; gap: 6px; align-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D6537" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>Checked 3 verified hospitals</span>
+<span style="display: inline-flex; gap: 6px; align-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D6537" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>Worked out visa timing</span>
+<span style="display: inline-flex; gap: 6px; align-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D6537" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>Priced flights, stay and care</span>
+<span>Illustrative example: hospitals and prices are placeholders.</span>
+</div>
+
+<h1 style="margin: 0; font-size: 30px; line-height: 38px; font-weight: 600">Three options for you</h1>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px">
+<article style="background: #FFFFFF; border: 2px solid #0E6B65; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="align-self: flex-start; background: #E6F2F0; color: #0B5550; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px">Balanced</span>
+<div><h2 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600">Hospital B, Mumbai</h2><p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #56625E">JCI-accredited · verified 12 Feb 2027 · nonstop flights</p></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px">Arrive 2 Aug · surgery date set by the hospital</p>
+<div style="border-top: 1px solid #D9D4CA; padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+<div><p style="margin: 0; font-size: 13px; color: #56625E">Paid to MedJourney: travel, stay, care, fee</p><p class="num" style="margin: 2px 0 0; font-size: 26px; line-height: 34px; font-weight: 650">US$3,580–5,600</p></div>
+<div><p style="margin: 0; font-size: 13px; color: #56625E">Hospital, paid directly</p><p class="num" style="margin: 2px 0 0; font-size: 20px; line-height: 28px; font-weight: 600">US$4,000–7,000 <span style="font-size: 12px; font-weight: 500; background: #F1ECF8; color: #5A3B8A; padding: 3px 8px; border-radius: 999px; vertical-align: middle">Provider's range</span></p></div>
+</div>
+<a href="#plan" style="min-height: 44px; display: flex; align-items: center; justify-content: center; background: #0E6B65; color: #FFFFFF; border-radius: 10px; font-weight: 600; text-decoration: none">Viewing this plan</a>
+</article>
+<article style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="align-self: flex-start; background: #F1EFEA; color: #17211F; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px">Earliest</span>
+<div><h2 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600">Hospital A, Mumbai</h2><p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #56625E">NABH-accredited · verified 3 Feb 2027</p></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px">Arrive 26 Jul · surgery date set by the hospital</p>
+<div style="border-top: 1px solid #D9D4CA; padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+<div><p style="margin: 0; font-size: 13px; color: #56625E">Paid to MedJourney: travel, stay, care, fee</p><p class="num" style="margin: 2px 0 0; font-size: 26px; line-height: 34px; font-weight: 650">US$3,710–5,820</p></div>
+<div><p style="margin: 0; font-size: 13px; color: #56625E">Hospital, paid directly</p><p class="num" style="margin: 2px 0 0; font-size: 20px; line-height: 28px; font-weight: 600">US$4,500–7,500 <span style="font-size: 12px; font-weight: 500; background: #F1ECF8; color: #5A3B8A; padding: 3px 8px; border-radius: 999px; vertical-align: middle">Provider's range</span></p></div>
+</div>
+<a href="#plan" style="min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #8A938F; color: #17211F; border-radius: 10px; font-weight: 600; text-decoration: none">View plan</a>
+</article>
+<article style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="align-self: flex-start; background: #F1EFEA; color: #17211F; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px">Lowest estimate</span>
+<div><h2 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600">Hospital C, Mumbai</h2><p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #56625E">NABH-accredited · verified 20 Jan 2027</p></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px">Arrive 9 Aug · surgery date set by the hospital</p>
+<div style="border-top: 1px solid #D9D4CA; padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+<div><p style="margin: 0; font-size: 13px; color: #56625E">Paid to MedJourney: travel, stay, care, fee</p><p class="num" style="margin: 2px 0 0; font-size: 26px; line-height: 34px; font-weight: 650">US$3,420–5,300</p></div>
+<div><p style="margin: 0; font-size: 13px; color: #56625E">Hospital, paid directly</p><p class="num" style="margin: 2px 0 0; font-size: 20px; line-height: 28px; font-weight: 600">US$3,800–6,200 <span style="font-size: 12px; font-weight: 500; background: #F1ECF8; color: #5A3B8A; padding: 3px 8px; border-radius: 999px; vertical-align: middle">Provider's range</span></p></div>
+</div>
+<a href="#plan" style="min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #8A938F; color: #17211F; border-radius: 10px; font-weight: 600; text-decoration: none">View plan</a>
+</article>
+</div>
+
+<section id="plan" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-top: 12px">
+<div style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0 0 12px; font-size: 22px; line-height: 30px; font-weight: 600">Day by day: Hospital B</h2>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">Before travel</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Hospital opinion and written estimate</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Sent to Hospital B when you request this journey</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Estimated</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">30–10 days before</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">e-Medical visas for both travellers</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Apply 4–120 days before you travel; Hospital B issues the invitation letter</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Guidance</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">2 Aug</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Flight Nairobi → Mumbai, 2 travellers</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Nonstop, flexible fare, wheelchair help on request · live fare, not held</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Estimated</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">2 Aug</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Airport pickup and stay near Hospital B</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">One room for two, step-free access</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Estimated</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">Set by hospital</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Pre-op tests, surgery and hospital stay</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Hospital B states 4–5 nights in hospital</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #FCF1DF; color: #85500B; white-space: nowrap">Pending hospital</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">After discharge</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Recovery stay with home physiotherapy</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Licensed physio, following the hospital's discharge plan</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Estimated</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">Hospital decides</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Clearance to fly home</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Only your surgeon can give this</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #FCF1DF; color: #85500B; white-space: nowrap">Pending hospital</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid #ECE8E0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">After clearance</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Return flight with airport assistance</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">Booked on a flexible fare once your hospital clears you</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #F1EFEA; color: #56625E; white-space: nowrap">Unscheduled</span></li>
+<li style="display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; align-items: start"><span style="font-size: 13px; line-height: 20px; color: #56625E; font-weight: 500">At home</span><div><p style="margin: 0; font-weight: 600; font-size: 15px; line-height: 22px">Follow-up teleconsults with Hospital B</p><p style="margin: 2px 0 0; font-size: 14px; line-height: 20px; color: #56625E">On the hospital's schedule, for six months</p></div><span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #EDF1F6; color: #34506E; white-space: nowrap">Estimated</span></li>
+</ol>
+</div>
+
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600">What it costs</h2>
+<div class="num" style="display: flex; flex-direction: column; font-size: 14px; line-height: 20px">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Flights, 2 travellers, return</span><span style="font-weight: 600; white-space: nowrap">US$900–1,500</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Stays, about 21 nights</span><span style="font-weight: 600; white-space: nowrap">US$1,050–1,890</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Airport and daily transfers</span><span style="font-weight: 600; white-space: nowrap">US$250–400</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Home physio, about 8 sessions</span><span style="font-weight: 600; white-space: nowrap">US$140–280</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Visa fees, 2 (official portal)</span><span style="font-weight: 600; white-space: nowrap">US$100–200</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Journey Complete fee</span><span style="font-weight: 600; white-space: nowrap">US$900</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #ECE8E0"><span>Contingency, 10%</span><span style="font-weight: 600; white-space: nowrap">US$240–430</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0 6px; font-size: 15px"><span style="font-weight: 600">Paid to MedJourney</span><span style="font-weight: 700; white-space: nowrap">US$3,580–5,600</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15px"><span style="font-weight: 600">Hospital, paid directly</span><span style="font-weight: 700; white-space: nowrap">US$4,000–7,000</span></div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #56625E">Estimates. We confirm every price before you pay. Pay hospital charges only to the hospital's own account.</p>
+<a href="#" style="min-height: 48px; display: flex; align-items: center; justify-content: center; background: #0E6B65; color: #FFFFFF; border-radius: 10px; font-weight: 600; text-decoration: none">Request this journey</a>
+<a href="#" style="min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #8A938F; color: #17211F; border-radius: 10px; font-weight: 600; text-decoration: none">Save or share this plan</a>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D9D4CA; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600">Ask about this plan</h2>
+<p style="margin: 0; align-self: flex-end; max-width: 85%; background: #E6F2F0; padding: 10px 14px; border-radius: 14px 14px 4px 14px; font-size: 14px; line-height: 20px">Can I fly home 5 days after surgery?</p>
+<p style="margin: 0; max-width: 92%; background: #F1EFEA; padding: 10px 14px; border-radius: 14px 14px 14px 4px; font-size: 14px; line-height: 20px">That's a question for your surgeon. When you request this journey, we'll send it to Hospital B and pass you their written answer word for word.</p>
+<div style="display: flex; gap: 8px"><label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Ask a question</label><input id="ask" placeholder="e.g. Show a stay with a kitchen" style="flex: 1; min-width: 0; height: 44px; box-sizing: border-box; border: 1px solid #8A938F; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 15px" /><button type="button" aria-label="Send" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: #0E6B65; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button></div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

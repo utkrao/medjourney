@@ -1,0 +1,149 @@
+Pending commits: WP-01 (T-021 stage 1), repository bootstrap
+Prepared by mj-tech-lead, 24 Dec 2026, in no-commit mode (C-23). Nothing here has been committed.
+
+State seen on 24 Dec 2026: app/.git appeared at 00:17:41 IST, created outside the agent
+sandbox (user.name and user.email set, no core.hooksPath, no commits). Make these four
+commits first, in order, then the six in 02-WP-02.txt.
+
+Path codes (run from app/):
+  A  stage the file as it is in app/ now:  git add -- <path>
+  W  stage the WP-01 version kept in Sprint-2/pending-commits/01-WP-01.files/<path>.
+     Stage 2 changed these files in app/. The hook checks the index, so leave the working tree alone:
+       git update-index --add --cacheinfo <mode>,$(git hash-object -w ../Sprint-2/pending-commits/01-WP-01.files/<path>),<path>
+     <mode> is 100755 for scripts/check.sh and 100644 for the others.
+  E  stage an empty .gitkeep that stage 2 deleted from app/:
+       git update-index --add --cacheinfo 100644,$(git hash-object -w --stdin </dev/null),<path>
+
+For each commit: stage its paths, save its message to a file, then run
+  git -c core.hooksPath=scripts/hooks commit -F <message file>   (option B, the C-23 recommendation)
+or plain `git commit -F <message file>` if the founder sets core.hooksPath (option A).
+Never use --no-verify.
+
+After these four commits, `git status` shows README.md, scripts/check.sh and docs/adr/*
+as modified and five .gitkeep files as deleted. 02-WP-02.txt commits those changes.
+
+Checked without git (T-021 stage-2 report): the tree after each commit passes
+MJ_CHECK_SNAPSHOT=1 sh scripts/check.sh, and the tree after all ten commits equals app/.
+
+=== Commit 1 of 4 (c1) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+build(gate): add local gate, git hooks and secret scan
+
+WP-01 (T-021). Zero-dependency package.json, .gitignore, .npmrc, .nvmrc;
+scripts/check.sh; pre-commit, commit-msg and pre-merge-commit hooks; gate
+rules in scripts/lib/ with node:test tests (key-like test strings are built
+at run time). Repository created outside the agent sandbox (T-021 report,
+open question 1).
+
+Deviations from 05-build-plan.md / 03-lifting-F-04.md:
+- npm test runs scripts/run-tests.ts (one glob per code root), not bare
+  node --test, so .worktrees/ is never scanned.
+- pre-commit runs check.sh on an export of the index, not the working tree.
+  Added pre-merge-commit so CEO merges pass the same gate.
+- Import boundary is stricter than 05 §1: runtime core code may import only
+  non-I/O built-ins and must not read the clock, environment or network.
+  Test code (*.test.ts, test-support/) may import any node:* module.
+- Erasable-syntax check is a test that imports every .ts module.
+- Secret scan adds Stripe, Razorpay, Google, npm, URL-password and
+  NAME_KEY=value shapes, and the reserved names secrets, credentials*.
+- Contract-manifest check (WP-02) and eval harness (WP-09) are slots.
+- .npmrc also pins the registry and sets update-notifier=false.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (22) ---
+A  package.json
+A  .gitignore
+A  .npmrc
+A  .nvmrc
+A  scripts/check-commit-msg.ts
+A  scripts/check-imports.ts
+W  scripts/check.sh
+A  scripts/erasable-syntax.test.ts
+A  scripts/hooks/commit-msg
+A  scripts/hooks/pre-commit
+A  scripts/hooks/pre-merge-commit
+A  scripts/lib/commit-msg.test.ts
+A  scripts/lib/commit-msg.ts
+A  scripts/lib/import-boundary.test.ts
+A  scripts/lib/import-boundary.ts
+A  scripts/lib/repo.test.ts
+A  scripts/lib/repo.ts
+A  scripts/lib/secret-scan.test.ts
+A  scripts/lib/secret-scan.ts
+A  scripts/repo-policy.test.ts
+A  scripts/run-tests.ts
+A  scripts/scan-secrets.ts
+
+=== Commit 2 of 4 (c2) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+chore(tree): add the 05 §1 folder tree
+
+WP-01 (T-021). Empty folders carry .gitkeep.
+
+Deviations from 05-build-plan.md §1:
+- contracts/v1.3/ instead of contracts/v1.1/ (C-17).
+- No .env.example: the agent sandbox denies reading **/.env.*, so git
+  can't add it. Variable names are in docs/configuration.md; the file
+  waits for a founder decision.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (21) ---
+E  contracts/v1.3/.gitkeep
+A  db/migrations/.gitkeep
+A  evals/.gitkeep
+A  fixtures/.gitkeep
+A  src/app/.gitkeep
+E  src/core/contracts/.gitkeep
+A  src/core/cost/.gitkeep
+E  src/core/dates/.gitkeep
+A  src/core/generator/.gitkeep
+E  src/core/ids/.gitkeep
+E  src/core/money/.gitkeep
+A  src/core/projections/.gitkeep
+A  src/core/render/.gitkeep
+A  src/core/rules/.gitkeep
+A  src/core/safety/.gitkeep
+A  src/core/validator/.gitkeep
+A  src/i18n/.gitkeep
+A  src/llm/.gitkeep
+A  src/server/.gitkeep
+A  src/ui/.gitkeep
+A  tests/e2e/.gitkeep
+
+=== Commit 3 of 4 (c3) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+docs(adr): propose ADR-011 to ADR-013
+
+WP-01 (T-021). ADR-011 deterministic core on Node built-ins, erasable
+TypeScript only; ADR-012 plain SQL migrations, pg and PGlite after FA-9,
+no ORM; ADR-013 JSON Schemas are the contract of record, ajv as test
+oracle after FA-9. All Proposed; the CEO records them on acceptance.
+
+Deviations: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (4) ---
+W  docs/adr/ADR-011-deterministic-core-on-node-built-ins.md
+W  docs/adr/ADR-012-plain-sql-migrations.md
+W  docs/adr/ADR-013-json-schemas-are-the-contract-of-record.md
+W  docs/adr/README.md
+
+=== Commit 4 of 4 (c4) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+docs(repo): add README, configuration, dependencies and git workflow
+
+WP-01 (T-021). README: how to run the checks. docs/dependencies.md: 05 §2
+policy and review checklist, no dependencies yet. docs/git-workflow.md:
+commit convention and the C-16 worktree protocol. docs/configuration.md:
+variable names only.
+
+Deviations from 05-build-plan.md §1:
+- docs/configuration.md stands in for .env.example until the founder
+  decides; docs/git-workflow.md is new (C-16).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (4) ---
+W  README.md
+A  docs/configuration.md
+A  docs/dependencies.md
+A  docs/git-workflow.md

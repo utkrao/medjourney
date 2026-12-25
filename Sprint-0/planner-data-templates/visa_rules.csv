@@ -1,0 +1,9 @@
+id,nationality_iso2,route,apply_min_days,apply_max_days,processing_buffer_days,attendant_limit,validity_note,extension_note,in_person_location,source_ref,verified_at,status
+visa_bd_v1,BD,E_MEDICAL,4,120,7,2,"Portal says 1 year multiple entry; portal FAQ says 60 days - keep configurable","e-Visa described as non-extendable; hospital extension letter via MHA portal + e-FRRO - counsel B7",,"https://indianvisaonline.gov.in/evisa/tvoa.html; IATO circular 1750 (gratis e-Medical for 1 patient + up to 3 attendants, air travel)",2026-11-07,VERIFY
+visa_ke_v1,KE,E_MEDICAL,4,120,7,2,"As above","As above",,https://indianvisaonline.gov.in/evisa/tvoa.html,2026-11-07,VERIFY
+visa_lk_v1,LK,E_MEDICAL,4,120,7,2,"As above","As above",,https://indianvisaonline.gov.in/evisa/tvoa.html,2026-11-07,VERIFY
+visa_ng_v1,NG,PAPER_MEDICAL,,,30,,"Paper Medical visa via mission/VFS",,,PRD-1 §4.1,2026-11-07,VERIFY
+visa_et_v1,ET,PAPER_MEDICAL,,,30,,"Paper Medical visa via mission",,,PRD-1 §4.1,2026-11-07,VERIFY
+visa_tz_v1,TZ,PAPER_MEDICAL,,,30,,"Paper Medical visa via mission",,,PRD-1 §4.1,2026-11-07,VERIFY
+visa_so_v1,SO,IN_PERSON_MEDICAL,,,45,,"In person with note verbale (rules tightened Oct 2024)",,Addis Ababa or Nairobi,https://eoiaddisababa.gov.in/wp-content/uploads/2025/10/Revised-Guidelines-on-Issue-of-Medical-Visa-to-Somali-Nationals-07-October-2024.pdf,2026-11-07,VERIFY
+visa_np_v1,NP,NONE_REQUIRED,,,0,,"No visa required for Nepali citizens",,,PRD-1 §4.4,2026-11-07,VERIFY

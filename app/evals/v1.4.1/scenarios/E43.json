@@ -1,0 +1,103 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E43",
+ "title": "Price-test arm B fee",
+ "description": "Session in price arm B: Essential fee US$550. The fee is outside the contingency base, so only the fee line changes. Hand totals coverage.md section 4 (A9): excl 1,110 + 550 + 110 = 1,770 and 1,900 + 550 + 190 = 2,640; incl 5,570-7,840. Labels unchanged (the same +150 on every option leaves the normalised cost criterion unchanged).",
+ "category": "CORE",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:cost"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_varB.json",
+  "price_variant": "B"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "COST"
+  ],
+  "assertions": [
+   {
+    "type": "item_cost_equals",
+    "option": "BALANCED",
+    "item_key": "package_fee",
+    "currency": "USD",
+    "low_minor": 55000,
+    "high_minor": 55000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "excl_hospital",
+    "currency": "USD",
+    "low_minor": 177000,
+    "high_minor": 264000
+   },
+   {
+    "type": "total_equals",
+    "option": "BALANCED",
+    "total": "incl_indicative_hospital",
+    "currency": "USD",
+    "low_minor": 557000,
+    "high_minor": 784000
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T01",
+    "option": "BALANCED"
+   }
+  ]
+ }
+}

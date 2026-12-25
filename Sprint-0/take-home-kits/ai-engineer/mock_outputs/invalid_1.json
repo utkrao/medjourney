@@ -1,0 +1,23 @@
+{
+  "options": [
+    {
+      "option_id": "opt_balanced",
+      "label": "BALANCED",
+      "hospital_id": "H1",
+      "stay_id": "S9",
+      "transfer_id": "T1",
+      "headline": "{{hospital:H1}} with a stay nearby",
+      "explanation": "{{hospital:H1}} is {{accreditation:H1}}. Paid to MedJourney: {{total_excl_hospital:opt_balanced}}."
+    },
+    {
+      "option_id": "opt_lowest",
+      "label": "LOWEST_COST",
+      "hospital_id": "H3",
+      "stay_id": "S4",
+      "transfer_id": "T1",
+      "headline": "The best hospital for your budget",
+      "explanation": "{{hospital:H3}} is the cheapest choice at about $2000 for surgery, and you can recover in 10 days."
+    }
+  ],
+  "assumptions": []
+}

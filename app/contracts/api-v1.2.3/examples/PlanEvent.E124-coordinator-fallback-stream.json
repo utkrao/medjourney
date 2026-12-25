@@ -1,0 +1,110 @@
+[
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "progress",
+  "plan_id": "pln_E124_example",
+  "run_id": "run_E124_create",
+  "run_kind": "COMPOSE",
+  "seq": 1,
+  "at": "2027-07-01T04:30:06Z",
+  "data": {
+   "stage": "screening",
+   "label_key": "checking_hospitals",
+   "template_id": "prg_checking_hospitals.v1",
+   "text": "Checking verified hospitals…",
+   "done_text": "Checked verified hospitals in Kolkata",
+   "hub": "CCU"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "progress",
+  "plan_id": "pln_E124_example",
+  "run_id": "run_E124_create",
+  "run_kind": "COMPOSE",
+  "seq": 2,
+  "at": "2027-07-01T04:30:07Z",
+  "data": {
+   "stage": "scheduling",
+   "label_key": "visa_timing",
+   "template_id": "prg_visa_timing.v1",
+   "text": "Working out visa timing…",
+   "done_text": "Worked out visa timing",
+   "hub": "CCU"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "progress",
+  "plan_id": "pln_E124_example",
+  "run_id": "run_E124_create",
+  "run_kind": "COMPOSE",
+  "seq": 3,
+  "at": "2027-07-01T04:30:08Z",
+  "data": {
+   "stage": "generating_options",
+   "label_key": "pricing",
+   "template_id": "prg_pricing.v1",
+   "text": "Pricing flights and stays…",
+   "done_text": "Priced flights and stays",
+   "hub": "CCU"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "progress",
+  "plan_id": "pln_E124_example",
+  "run_id": "run_E124_create",
+  "run_kind": "COMPOSE",
+  "seq": 4,
+  "at": "2027-07-01T04:30:10Z",
+  "data": {
+   "stage": "composing",
+   "label_key": "composing",
+   "template_id": "prg_composing.v1",
+   "text": "Putting your plan together…",
+   "done_text": "Plan put together",
+   "hub": "CCU"
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "notice",
+  "plan_id": "pln_E124_example",
+  "run_id": "run_E124_create",
+  "run_kind": "COMPOSE",
+  "seq": 5,
+  "at": "2027-07-01T04:31:10Z",
+  "data": {
+   "code": "COORDINATOR_FALLBACK",
+   "template_id": "ntc_coordinator_fallback.v2",
+   "text": "We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged.",
+   "severity": "WARN",
+   "scope": "PLAN",
+   "presentation": "BANNER",
+   "config_slots": [
+    "REPLY_TIME"
+   ],
+   "plan_unchanged": false
+  }
+ },
+ {
+  "schema_version": "PlanEvent.v1",
+  "type": "done",
+  "plan_id": "pln_E124_example",
+  "run_id": "run_E124_create",
+  "run_kind": "COMPOSE",
+  "seq": 6,
+  "at": "2027-07-01T04:31:10Z",
+  "data": {
+   "result": "VERSION_CREATED",
+   "version": 1,
+   "parent_version": null,
+   "outcome": "COORDINATOR_FALLBACK",
+   "option_count": 0,
+   "review_state": "PENDING_COORDINATOR",
+   "no_change_reason": null,
+   "model_called": true
+  }
+ }
+]

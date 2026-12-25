@@ -1,0 +1,114 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E22b",
+ "title": "Window too soon for the visa (Bengali)",
+ "description": "Bengali twin of E22: same request in language bn. Items, dates, totals, notices and flags must equal E22's run (PARITY, AC-D10). UNREVIEWED: Bengali not checked by a native speaker (F-10/F-11). Window 3-10 Jul with as_of 1 Jul. e-Medical needs 4 + 7 days, so the earliest first appointment is 14 Jul, after the window: dates move to the earliest that work and the D14 warning explains why. D1 and D4 still pass on the moved dates.",
+ "category": "PARITY",
+ "tags": [
+  "hub:CCU",
+  "lang:bn",
+  "nat:BD",
+  "D1",
+  "D4",
+  "D14",
+  "AC-D10",
+  "dim:unknown_dates",
+  "dim:parity",
+  "unreviewed",
+  "needs_bengali_review"
+ ],
+ "source_version": "v1",
+ "owner": "BENGALI_REVIEWER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-03",
+   "to": "2027-07-10"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "bn",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "bn"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII",
+   "PARITY"
+  ],
+  "assertions": [
+   {
+    "type": "parity_with",
+    "scenario_id": "E22"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D14",
+    "outcome": "WARN"
+   },
+   {
+    "type": "warning_present",
+    "code": "VISA_LEAD_PUSHES_DATES",
+    "present": true
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D1",
+    "outcome": "PASS"
+   },
+   {
+    "type": "rule_outcome",
+    "rule": "D4",
+    "outcome": "PASS"
+   }
+  ]
+ },
+ "human_graded": {
+  "dimensions": [
+   "TONE",
+   "USEFULNESS",
+   "EXPLANATION_ACCURACY",
+   "BENGALI_FLUENCY"
+  ],
+  "note": "BENGALI_FLUENCY stays unscored until a native Bengali reviewer exists (F-10/F-11). See human-rubric.md."
+ }
+}

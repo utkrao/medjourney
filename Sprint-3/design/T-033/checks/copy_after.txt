@@ -1,0 +1,187 @@
+DRAWN	catalogue v1.4	asm_care_to_be_confirmed.v2	badge	Care to be confirmed by your hospital	03
+DRAWN	catalogue v1.4	asm_care_to_be_confirmed.v2	sentence	Care after discharge is planned as a guide only. Your hospital's care plan decides it.	03
+DRAWN	catalogue v1.4	asm_hospital_price_indicative.v2	badge	Hospital's range, not a quote	03
+DRAWN	catalogue v1.4	asm_hospital_price_indicative.v2	sentence	Hospital prices are ranges each hospital gave us in writing. They are not quotes. Your hospital's written estimate replaces them.	03
+DRAWN	catalogue v1.4	asm_hospital_price_unknown.v2	badge	Awaiting quote	03, 04, 06, 08
+DRAWN	catalogue v1.4	asm_hospital_price_unknown.v2	sentence	A hospital has not given us a price range yet, so its price is not in the total. We will ask it for a written estimate.	03
+DRAWN	catalogue v1.4	asm_protocol_durations.v2	badge	Hospital's written times	03
+DRAWN	catalogue v1.4	asm_protocol_durations.v2	sentence	Stay times come from each hospital's own written ranges. This covers time in hospital and time in the city after discharge.	03
+DRAWN	catalogue v1.4	asm_return_unscheduled.v2	badge	Return date not set	03
+DRAWN	catalogue v1.4	asm_return_unscheduled.v2	sentence	Your flight home has no date yet. We book it only after your hospital says you can travel.	03
+DRAWN	catalogue v1.4	asm_visa_fee_unknown.v2	badge	Visa fee not known yet, not in totals	03
+DRAWN	catalogue v1.4	asm_visa_fee_unknown.v2	sentence	We don't know the visa fee yet, so it is not in the totals. Our team will check it.	03
+DRAWN	catalogue v1.4	asm_wave4_book_own_flights.v2	sentence	For now you book your own flights. They are not in the totals. We show which dates fit your plan.	03, 06
+DRAWN	C8 v0.2	c8.accept	text	I understand	01, 08
+DRAWN	C8 v0.2	c8.alt_path	text	Talk to a person	01, 02, 03, 04, 05, 06, 08, 09, 10
+DRAWN	C8 v0.2	c8.body	text	Our AI planner drafts your journey from your answers (departure country, nationality, treatment, travellers, dates, budget). The AI runs outside India and gets them under a code, not your name. Please don't type names, contact details, passport numbers, documents or symptoms. Filters screen chat but can miss some. The planner gives no medical advice. Plans are drafts, not bookings. Without an account, we delete yours after 30 days.	01, 08
+DRAWN	C8 v0.2	c8.chat_hint	text	Please don't type names, contact details, passport numbers, documents or symptoms. Our filters can miss things. Learn more	01, 05, 09
+DRAWN	C8 v0.2	c8.chat_placeholder	text	Ask about visas, flights or stays	01, 05, 09
+DRAWN	C8 v0.2	c8.dialog_label	text	Planner notice	01, 08
+DRAWN	C8 v0.2	c8.learn_more	text	Learn more	01, 05, 08, 09
+DRAWN	C8 v0.2	c8.not_advice	text	The planner can't answer medical questions. Your hospital's doctors make every medical decision.	01, 08
+DRAWN	C8 v0.2	c8.redacted	text	We removed contact details or ID numbers before the planner read this.	05
+DRAWN	C8 v0.2	c8.required	text	Please read the planner notice and choose "I understand" to start.	01
+DRAWN	C8 v0.2	c8.title	text	Before you start	01, 08
+DRAWN	catalogue v1.4	chip_attendant_limit_exceeded.v1	text	Up to 2 companions can travel on a medical attendant visa. Others need a different visa type	01
+DRAWN	catalogue v1.4	chip_budget_below_low_estimate.v1	text	Even this option's lowest estimate is above your budget. We haven't changed any prices	03
+DRAWN	catalogue v1.4	chip_flight_lands_too_late.v1	text	Your flight lands too close to your first appointment	04
+DRAWN	catalogue v1.4	chip_return_unscheduled.v1	text	Return flight: date not set until your hospital says you can travel	04, 05
+DRAWN	catalogue v1.4	chip_visa_lead_not_met.v2	text	The visa may not be ready before you arrive	04
+DRAWN	catalogue v1.4	chip_visa_timing_at_risk.v1	text	The visa may not be ready before you arrive	04
+DRAWN	catalogue v1.4	chip_wave4_flights_self_booked.v1	text	Flights you book yourself (not in totals)	06
+DRAWN	catalogue v1.4	cnf_partner_rate_card.v1	text	Partner rate	02, 03, 04, 05, 08, 10
+DRAWN	catalogue v1.4	cnf_platform_estimate.v1	text	Our estimate	04
+DRAWN	catalogue v1.4	cnf_provider_indicative.v1	text	Provider's range	02, 03, 04, 05, 08, 10
+DRAWN	catalogue v1.4	cnf_provider_quoted.v1	text	Written quote	04
+DRAWN	catalogue v1.4	cnf_range_from_history.v1	text	Typical range	03, 04, 05, 06
+DRAWN	catalogue v1.4	cnf_unknown.v1	text	Awaiting quote	03, 04, 06, 08
+DRAWN	catalogue v1.4	cst_awaiting_quote.v1	text	Awaiting quote	03, 04, 06, 08
+DRAWN	catalogue v1.4	cst_excludes.v1	text	Not included: Extra inpatient nights; Premium implant upgrade	04, 08
+DRAWN	catalogue v1.4	cst_fee_not_known.v1	text	Fee not known yet	02, 03, 04, 08
+DRAWN	catalogue v1.4	cst_fixed.v1	text	[US$ AMOUNT]	03, 10
+DRAWN	catalogue v1.4	cst_fixed.v1	text	[US$ FEE]	04, 07, 09
+DRAWN	catalogue v1.4	cst_includes.v1	text	Includes: Surgeon, anaesthesia and theatre fees; Standard implant; Inpatient room, twin sharing, with an attendant bed	04, 08
+DRAWN	catalogue v1.4	cst_range.v1	text	[US$ RANGE]	02, 03, 04, 05, 06, 07, 08, 09, 10
+DRAWN	catalogue v1.4	cst_valid_until.v1	text	Valid until 1 Jul 2027	04, 08
+DRAWN	catalogue v1.4	cst_valid_until.v1	text	Valid until 30 Sep 2027	04, 08
+DRAWN	catalogue v1.4	cst_valid_until.v1	text	Valid until 31 Dec 2027	04, 08
+DRAWN	catalogue v1.4	dsc_ai_draft.v1	text	This is a draft plan. MedJourney doesn't provide medical advice. Your hospital's doctors decide whether treatment is appropriate, when you can travel and when you can fly home.	04, 08
+DRAWN	catalogue v1.4	dt_hospital_decides.v1	text	Set by your hospital. Planning range: 2–6 Sep 2027	04
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	10 Aug 2027 to 11–12 Aug 2027 (planned)	04
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	11–12 Aug 2027 to 15–17 Aug 2027 (planned)	04, 05, 08
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	15–17 Aug 2027 to 2–6 Sep 2027 (planned)	04, 05
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	16–18 Aug 2027 to 2–6 Sep 2027 (planned)	04
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	26 Jul 2027 to 8 Aug 2027 (planned)	04, 08
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	9 Aug 2027 to 10–11 Aug 2027 (planned)	04, 05, 08
+DRAWN	catalogue v1.4	dt_planned_range.v1	text	9 Aug 2027 to 2–6 Sep 2027 (planned)	04
+DRAWN	catalogue v1.4	dt_planned_single.v1	text	10 Aug 2027 (planned)	04
+DRAWN	catalogue v1.4	dt_planned_single.v1	text	6 Aug 2027 (planned)	04
+DRAWN	catalogue v1.4	dt_planned_single.v1	text	9 Aug 2027 (planned)	04, 05, 06, 08
+DRAWN	catalogue v1.4	dt_unscheduled.v1	text	Date not set. Planning range: 2–6 Sep 2027	04, 05
+DRAWN	catalogue v1.4	err_connection_lost.v1	text	Connection lost. Please check your connection and try again.	02
+DRAWN	catalogue v1.4	err_daily_limit.v1	text	You've made 3 plans today, the most we allow in one day. Please come back tomorrow.	01
+DRAWN	catalogue v1.4	err_not_retryable.v1	text	We couldn't finish this, and nothing was saved. Please try again later.	02, 05, 06
+DRAWN	catalogue v1.4	err_rate_limited.v1	text	You've made a lot of changes in a short time. Please wait a little, then try again.	05
+DRAWN	catalogue v1.4	err_retryable.v1	text	We couldn't finish this. Please try again.	02, 05
+DRAWN	catalogue v1.4	err_slow.v1	text	This is taking longer than usual.	02
+DRAWN	catalogue v1.4	flg_conflict.v1	text	Needs attention	04
+DRAWN	catalogue v1.4	flg_locked.v1	text	Locked	05, 08
+DRAWN	catalogue v1.4	flg_needs_coordinator.v1	text	Needs our team	03, 06
+DRAWN	catalogue v1.4	flg_to_be_confirmed_by_hospital.v1	text	To be confirmed by your hospital	04
+DRAWN	catalogue v1.4	flg_unselected.v1	text	Not chosen yet	03, 06
+DRAWN	catalogue v1.4	hdl_balanced.v1	headline	Hospital A: a balance of cost, dates and distance	10
+DRAWN	catalogue v1.4	hdl_balanced.v1	headline	Hospital B: a balance of cost, dates and distance	02, 03, 08
+DRAWN	catalogue v1.4	hdl_custom.v1	headline	Hospital B: your changed plan	05
+DRAWN	catalogue v1.4	hdl_earliest.v2	headline	Hospital A: the earliest planned dates of the options we suggested	03, 05, 08
+DRAWN	catalogue v1.4	hdl_logistics_only.v1	headline	Travel, stay and visa. Hospital not chosen yet	03, 06
+DRAWN	catalogue v1.4	hdl_lowest_cost.v2	headline	Hospital C: the lowest estimated total of the options we suggested	03, 05
+DRAWN	catalogue v1.4	hdl_patient_choice.v1	headline	Hospital D: the hospital you chose	03
+DRAWN	catalogue v1.4	lbl_balanced.v1	chip	Balanced	02, 03, 08, 10
+DRAWN	catalogue v1.4	lbl_custom.v1	chip	Changed by you	05
+DRAWN	catalogue v1.4	lbl_earliest.v1	chip	Earliest dates	03, 05, 08
+DRAWN	catalogue v1.4	lbl_logistics_only.v1	chip	Travel and stay only	03, 06
+DRAWN	catalogue v1.4	lbl_lowest_cost.v1	chip	Lowest estimate	03, 05, 08
+DRAWN	catalogue v1.4	lbl_patient_choice.v1	chip	Your chosen hospital	03
+DRAWN	catalogue v1.4	mis_budget.v1	text	With a budget, we can show which options fit it.	03
+DRAWN	catalogue v1.4	mis_stay_preferences.v1	text	Tell us what you need in a stay, such as a kitchen.	03
+DRAWN	catalogue v1.4	ms_hospital_decides_tag.v1	text	Hospital decides	04
+DRAWN	catalogue v1.4	ms_travel_clearance_title.v1	text	Clearance to fly home	04
+DRAWN	catalogue v1.4	note_flight_home.v1	text	Flexible fare. We arrange airline help and the medical form with your hospital's advice.	04, 05
+DRAWN	catalogue v1.4	note_hospital_price.v1	text	The hospital's own range, paid directly to it. Not a quote: your hospital's written estimate replaces it.	02, 03, 04, 08, 10
+DRAWN	catalogue v1.4	note_stay_nights.v1	text	16–22 nights, 1 room for 2	04
+DRAWN	catalogue v1.4	note_stay_nights.v1	text	1–2 nights, 1 room for 2	04, 05, 08
+DRAWN	catalogue v1.4	ntc_change_failed.v1	text	We couldn't make that change. Your plan hasn't changed. Please try again.	05
+DRAWN	catalogue v1.4	ntc_clinical_question.v1	text	That's a question for your surgeon. When you request this journey, we'll send it to the hospital and pass you their written answer word for word.	05, 06, 09
+DRAWN	catalogue v1.4	ntc_coordinator_fallback.v2	text	We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged.	06
+DRAWN	catalogue v1.4	ntc_coordinator_fallback_turn.v1	text	We couldn't answer this online right now. Your plan is saved as it is. Nothing has been booked or charged.	05
+DRAWN	catalogue v1.4	ntc_emergency.v2	text	This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you're already in India, call [EMERGENCY NUMBER].	06, 09
+DRAWN	catalogue v1.4	ntc_health_detail_reminder.v2	text	Please don't share medical details here. Our planner only needs the type of treatment. Our filters remove details they recognise, but they can miss some.	05, 06
+DRAWN	catalogue v1.4	ntc_hold_country.v2	text	We can't plan this journey online right now. Please leave your details. Our team will contact you within 2 business days.	06
+DRAWN	catalogue v1.4	ntc_kill_switch.v2	text	Our online planner is paused right now. Our team will prepare your plan within 2 business days.	06
+DRAWN	catalogue v1.4	ntc_kill_switch_turn.v1	text	Our online planner is paused right now. Your plan is saved as it is.	05
+DRAWN	catalogue v1.4	ntc_missing_hospital_price.v1	text	Awaiting quote. This hospital hasn't given us a price range yet, so it isn't in the total. We'll ask for a written estimate when you request this journey.	03, 06, 08
+DRAWN	catalogue v1.4	ntc_missing_no_verified_hospital.v1	text	We don't have a verified hospital for this treatment in this city yet. We've planned the travel, stay and visa. Our team will help you find a hospital.	06
+DRAWN	catalogue v1.4	ntc_no_alternative.v1	text	We couldn't find another checked choice that fits. Your plan hasn't changed.	05
+DRAWN	catalogue v1.4	ntc_procedure_not_decided.v1	text	You haven't chosen a treatment yet, so we've planned the travel, stay and visa. When you request this journey, our team will ask verified hospitals for an opinion and a written estimate.	06
+DRAWN	catalogue v1.4	ntc_stretcher_needed.v1	text	Travel lying down needs special transport. Our team will contact you to plan it with you.	01
+DRAWN	catalogue v1.4	ntc_unsupported_procedure.v1	text	Our online planner doesn't cover this treatment yet. Our team can help you plan it.	06
+DRAWN	catalogue v1.4	ntc_wave4_book_own_flights.v1	text	We'll plan everything in India. For now, please book your own flights. We'll show you which dates fit your plan.	06
+DRAWN	catalogue v1.4	pay_hospital_direct.v1	text	Paid directly to the hospital	02, 03, 04, 05, 06, 07, 08, 09, 10
+DRAWN	catalogue v1.4	pay_medjourney.v1	text	Paid to MedJourney	02, 03, 04, 05, 07, 08, 09, 10
+DRAWN	catalogue v1.4	pay_official_portal.v1	text	Paid on the official visa website	02, 03, 04, 08, 10
+DRAWN	catalogue v1.4	pay_user_arranged.v1	text	You book and pay	03, 06
+DRAWN	catalogue v1.4	prc_fixed_fee.v1	text	Fixed fee	04, 07, 09
+DRAWN	catalogue v1.4	prc_in_hospital_package.v1	text	Included in the hospital's package	04
+DRAWN	catalogue v1.4	prc_not_in_totals.v1	text	Not in totals	02, 03, 04, 06, 08
+DRAWN	catalogue v1.4	prc_official_fee.v1	text	Official fee	03, 10
+DRAWN	catalogue v1.4	prc_planning_buffer.v1	text	Planning buffer	04
+DRAWN	catalogue v1.4	prg_checking_hospitals.v1	active	Checking verified hospitals…	02
+DRAWN	catalogue v1.4	prg_checking_hospitals.v1	done	Checked verified hospitals in Mumbai	02, 08
+DRAWN	catalogue v1.4	prg_composing.v1	active	Putting your plan together…	02, 08
+DRAWN	catalogue v1.4	prg_pricing.v1	active	Pricing flights and stays…	02, 08
+DRAWN	catalogue v1.4	prg_visa_timing.v1	active	Working out visa timing…	02
+DRAWN	catalogue v1.4	prg_visa_timing.v1	done	Worked out visa timing	02, 08
+DRAWN	catalogue v1.4	rc_airline_assistance_medif.v1	text	Airline help and medical form	04
+DRAWN	catalogue v1.4	rc_care_plan_from_hospital.v1	text	Care plan from your hospital	04
+DRAWN	catalogue v1.4	rc_hospital_plan_and_dates.v1	text	Your hospital's treatment plan and dates	04
+DRAWN	catalogue v1.4	rc_hospital_written_estimate.v1	text	Your hospital's written estimate	04
+DRAWN	catalogue v1.4	rc_ticketing_after_payment.v1	text	Tickets issued after you pay	04
+DRAWN	catalogue v1.4	rc_travel_clearance.v1	text	Your hospital's clearance to fly home	04
+DRAWN	catalogue v1.4	rc_visa_decisions.v1	text	Visa decisions	04
+DRAWN	catalogue v1.4	sts_estimated.v1	text	Estimated	02, 03, 04, 05, 06, 08, 10
+DRAWN	catalogue v1.4	tot_not_available.v1	text	Not available yet	03, 06, 08
+DRAWN	catalogue v1.4	tot_user_arranged.v1	text	Flights you book (not in totals)	03, 06
+DRAWN	catalogue v1.4	tot_with_hospital.v1	text	Estimated total with hospital	02, 03, 04, 06, 08, 10
+DRAWN	catalogue v1.4	tot_without_hospital.v1	text	Estimated total without hospital	02, 03, 04, 05, 06, 08, 09, 10
+DRAWN	catalogue v1.4	ttl_care_physio.v1	text	Physiotherapy at home	04
+DRAWN	catalogue v1.4	ttl_contingency.v1	text	Contingency	04
+DRAWN	catalogue v1.4	ttl_flight_out.v1	text	Flight to Mumbai	04, 05, 06, 08
+DRAWN	catalogue v1.4	ttl_flight_return.v1	text	Flight home	04, 05
+DRAWN	catalogue v1.4	ttl_hospital_consult.v1	text	First hospital appointment and tests before surgery	04
+DRAWN	catalogue v1.4	ttl_hospital_treatment.v1	text	Surgery and hospital stay	04, 05, 08
+DRAWN	catalogue v1.4	ttl_package_fee.v1	text	Journey Complete service fee	04, 07, 09
+DRAWN	catalogue v1.4	ttl_stay_pre.v1	text	Stay before admission	04, 05, 08, 09
+DRAWN	catalogue v1.4	ttl_stay_recovery.v1	text	Stay after discharge	04
+DRAWN	catalogue v1.4	ttl_transfer.v1	text	Airport pickup, drop and hospital cabs	04
+DRAWN	catalogue v1.4	ttl_visa.v1	text	Medical visas	02, 03, 04, 08, 10
+DRAWN	catalogue v1.4	ui_accreditation_checked.v1	text	JCI-accredited · checked 12 Feb 2027	02, 03, 08
+DRAWN	catalogue v1.4	ui_accreditation_checked.v1	text	NABH-accredited · checked 20 Jan 2027	03
+DRAWN	catalogue v1.4	ui_accreditation_checked.v1	text	NABH-accredited · checked 3 Feb 2027	03, 08
+DRAWN	catalogue v1.4	ui_accreditation_checked.v1	text	NABH-accredited · checked 8 Jan 2027	10
+DRAWN	catalogue v1.4	ui_ai_draft_label.v1	text	AI draft, not confirmed	02, 03, 04, 05, 08, 10
+DRAWN	catalogue v1.4	ui_arrive_surgery_set.v1	text	Arrive 1 Aug 2027 · surgery date set by the hospital	03, 08
+DRAWN	catalogue v1.4	ui_arrive_surgery_set.v1	text	Arrive 1 Mar 2027 · surgery date set by the hospital	10
+DRAWN	catalogue v1.4	ui_arrive_surgery_set.v1	text	Arrive 16 Aug 2027 · surgery date set by the hospital	03
+DRAWN	catalogue v1.4	ui_arrive_surgery_set.v1	text	Arrive 23 Aug 2027 · surgery date set by the hospital	03
+DRAWN	catalogue v1.4	ui_arrive_surgery_set.v1	text	Arrive 9 Aug 2027 · surgery date set by the hospital	02, 03, 08
+DRAWN	catalogue v1.4	ui_estimates_not_quotes.v1	text	Estimates, not quotes. Nothing is booked or charged.	02, 03, 08, 10
+DRAWN	catalogue v1.4	ui_least_certain_price.v1	text	The least certain price in this option.	02, 03, 08, 10
+DRAWN	catalogue v1.4	ui_local_estimate.v1	text	About [BDT RANGE] at today's rate	10
+DRAWN	catalogue v1.4	ui_local_estimate.v1	text	About [KES RANGE] at today's rate	02, 03, 08
+DRAWN	catalogue v1.4	ui_price_certainty.v1	text	Price certainty	02, 03, 08, 10
+DRAWN	catalogue v1.4	ui_reply_by_email.v1	text	Our team replies by email within 2 business days.	01, 08
+DRAWN	catalogue v1.4	ui_who_you_pay.v1	text	Who you pay	02, 03, 08, 10
+DRAWN	catalogue v1.4	ui_without_hospital_scope.v1	text	Travel, stay, care and our fee	02, 03, 08, 10
+DRAWN	catalogue v1.4	vis_apply_window.v1	text	Apply 4–120 days before you travel.	04, 08
+DRAWN	catalogue v1.4	vis_route_e_medical.v1	text	Apply online. The patient needs an e-Medical visa. Each companion needs an e-Medical Attendant visa.	04, 08
+DRAWN	catalogue v1.4	why_accessible_stay.v1	text	Stay A has step-free access and an accessible room.	04, 09
+DRAWN	catalogue v1.4	why_accredited_verified.v1	text	Hospital B is JCI-accredited (checked 12 Feb 2027).	04
+DRAWN	catalogue v1.4	why_language_match_hospital.v1	text	Staff at Hospital B speak your language.	04
+DRAWN	catalogue v1.4	why_lowest_range_provider.v1	text	Stay A has the lowest rate of the verified choices.	04, 09
+DRAWN	catalogue v1.4	why_near_hospital.v1	text	Stay A is [DISTANCE] from the hospital.	04, 09
+DRAWN	catalogue v1.4	why_patient_preference_hospital.v1	text	You asked for Hospital D.	03
+NEAR	02	prg_checking_hospitals.v1	0.93	“Checking verified hospitals.”
+NEAR	02	prg_checking_hospitals.v1	0.8	“Checking verified hospitals.”
+NEAR	05	err_offline_save.v1	0.85	You're offline. Connect to send your message.
+NEAR	05	err_offline_send.v1	0.89	You're offline. Connect to send your message.
+PROMISE	01	Free. No sign-up needed. Our team replies by email within 2 business days.
+PROMISE	01	Travel lying down needs special transport. Our team will contact you to plan it with you.
+PROMISE	06	We can't plan this journey online right now. Please leave your details. Our team will contact you within 2 business days.
+PROMISE	06	We reply by email. We use it only for your journey.
+PROMISE	06	Our team will prepare your plan
+PROMISE	06	Our online planner is paused right now. Our team will prepare your plan within 2 business days.
+PROMISE	06	We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged.
+PROMISE	07	Your plan (version 2) goes with your request. Our team checks it and replies by email within 2 business days.
+PROMISE	08	Free. No sign-up needed. Our team replies by email within 2 business days.
+PROMISE	09	Your plan (version 2) goes with your request. Our team checks it and replies by email within 2 business days.
+SUMMARY boards=10 catalogue_ids_drawn=132 c8_ids_drawn=11 near_misses=4 banned=0 reply_promise_units=10

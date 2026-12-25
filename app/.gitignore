@@ -1,0 +1,36 @@
+# Installs and build output
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Environment files: real values stay outside the repository (docs/configuration.md).
+.env
+.env.*
+!.env.example
+
+# Keys and certificate stores
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Parallel-builder and reviewer worktrees (docs/git-workflow.md)
+.worktrees/
+
+# Agent harness state (appeared in app/ on 24 Dec 2026; never part of the product)
+.claude/
+
+# Local databases (PGlite data folders, WP-14)
+.pglite/
+pgdata/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~

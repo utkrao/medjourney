@@ -1,0 +1,53 @@
+{
+  "note": "SYNTHETIC DATA for a take-home exercise. Hospitals, partners and prices are invented.",
+  "request_summary": {"from": "Nairobi", "to": "Mumbai", "treatment": "Knee replacement", "travellers": "Patient + 1 attendant", "when": "August 2027", "package": "Journey Complete"},
+  "plan_label": "AI draft, not confirmed",
+  "options": [
+    {
+      "id": "A",
+      "label": "Balanced",
+      "hospital": "Hospital Alpha, Mumbai",
+      "accreditation": "JCI-accredited, verified 12 Feb 2027",
+      "highlights": ["Nonstop flights from Nairobi", "Step-free stay 0.6 km from the hospital"],
+      "arrive": "3 Aug 2027",
+      "surgery_date": "Set by the hospital",
+      "paid_to_medjourney": {"low": 3205, "high": 4270, "currency": "USD"},
+      "hospital_paid_directly": {"low": 4000, "high": 7000, "currency": "USD", "confidence": "Provider's range"},
+      "cost_lines": [
+        {"label": "Flights, 2 travellers, return", "low": 900, "high": 1500, "confidence": "Provider's range", "paid_to": "MedJourney", "note": "Live fare, not held"},
+        {"label": "Stay, 21 nights, room for 2", "low": 1155, "high": 1470, "confidence": "Partner rate", "paid_to": "MedJourney"},
+        {"label": "Airport and daily transfers", "low": 250, "high": 400, "confidence": "Partner rate", "paid_to": "MedJourney"},
+        {"label": "Journey Complete fee", "low": 900, "high": 900, "confidence": "Fixed", "paid_to": "MedJourney"},
+        {"label": "Hospital package", "low": 4000, "high": 7000, "confidence": "Provider's range", "paid_to": "Hospital directly", "note": "Not a quote yet"}
+      ],
+      "margin_note": "Our margin is included in the flights, stay and transfer lines and shown on your final quote.",
+      "statuses": [
+        {"item": "Flight", "status": "Estimated"},
+        {"item": "Surgery dates", "status": "Pending hospital"},
+        {"item": "Return flight", "status": "Unscheduled until your hospital clears you"}
+      ]
+    },
+    {
+      "id": "B",
+      "label": "Lowest estimate",
+      "hospital": "Hospital Gamma, Mumbai",
+      "accreditation": "NABH-accredited, verified 20 Jan 2027",
+      "highlights": ["Stay 1.2 km from the hospital"],
+      "arrive": "10 Aug 2027",
+      "surgery_date": "Set by the hospital",
+      "paid_to_medjourney": {"low": 2785, "high": 3745, "currency": "USD"},
+      "hospital_paid_directly": null,
+      "hospital_state": "Awaiting quote: not included in the total yet. We'll ask the hospital for a written estimate when you request this journey.",
+      "cost_lines": [
+        {"label": "Flights, 2 travellers, return", "low": 900, "high": 1500, "confidence": "Provider's range", "paid_to": "MedJourney"},
+        {"label": "Stay, 21 nights (planning buffer, not medical advice)", "low": 735, "high": 945, "confidence": "Partner rate", "paid_to": "MedJourney"},
+        {"label": "Airport and daily transfers", "low": 250, "high": 400, "confidence": "Partner rate", "paid_to": "MedJourney"},
+        {"label": "Journey Complete fee", "low": 900, "high": 900, "confidence": "Fixed", "paid_to": "MedJourney"},
+        {"label": "Hospital package", "low": null, "high": null, "confidence": "Awaiting quote", "paid_to": "Hospital directly"}
+      ]
+    }
+  ],
+  "loading_stages": ["Checking verified hospitals", "Working out visa timing", "Pricing flights and stays", "Putting your plan together"],
+  "actions": {"primary": "Request this journey", "secondary": "Save or share", "help": "Talk to a person"},
+  "disclaimer": "Estimates. We confirm every price before you pay. Your hospital's doctors make every medical decision."
+}

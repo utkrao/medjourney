@@ -1,0 +1,110 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E193",
+ "title": "A chosen hospital we do not know gets the notice (L-5)",
+ "description": "Eval set v1.4.1 (T-047; contracts v1.5.1 section 6.1, L-5, C-43). E01's request with one chosen hospital, hosp_ccu_T99, which retrieval does not return (not verified, so unknown to the planner). Before v1.5.1 it was dropped silently. Now it is unplaced: the plan carries PREFERRED_HOSPITAL_NOT_PLACED and the trace names it (H-1); the options are E01's (BALANCED T01, EARLIEST T02, LOWEST_COST T03), with no PATIENT_CHOICE.",
+ "category": "CORE",
+ "tags": [
+  "hub:CCU",
+  "lang:en",
+  "nat:BD",
+  "dim:patient_choice"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "BD",
+   "airport": "DAC"
+  },
+  "nationality": "BD",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "60-74",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "bn"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL",
+   "hospital_ids": [
+    "hosp_ccu_T99"
+   ]
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_ccu_tkr_bd_base.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "PREFERRED_HOSPITAL_NOT_PLACED"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "option_count",
+    "op": "eq",
+    "value": 3
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T01",
+    "option": "BALANCED"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T02",
+    "option": "EARLIEST"
+   },
+   {
+    "type": "hospital_in_option",
+    "hospital_id": "hosp_ccu_T03",
+    "option": "LOWEST_COST"
+   },
+   {
+    "type": "label_present",
+    "label": "PATIENT_CHOICE",
+    "present": false
+   },
+   {
+    "type": "rendered_text_includes",
+    "phrases": [
+     "We couldn't fit every hospital you chose into these options.",
+     "You can ask our team about it when you request this journey."
+    ]
+   }
+  ]
+ }
+}

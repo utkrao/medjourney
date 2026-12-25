@@ -1,0 +1,5 @@
+code,city,state,airports,languages,status,notes
+CCU,Kolkata,West Bengal,CCU,bn|en|hi,ACTIVE,Wave 1 hub (Bangladesh)
+BOM,Mumbai,Maharashtra,BOM,en|hi|mr|sw,ACTIVE,Wave 1 hub (Kenya / East Africa / long-haul); sw via interpreters
+DEL,Delhi NCR,Delhi / Haryana,DEL,en|hi|ar|ru,PLANNED,Wave 2 hub (Iraq / Central Asia / Nigeria)
+MAA,Chennai,Tamil Nadu,MAA,en|ta,PLANNED,Wave 3 hub (Gulf / Africa / islands)

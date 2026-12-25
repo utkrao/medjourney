@@ -1,76 +1,46 @@
-# MedJourney app
+# MedJourney — Plan and Product Requirements
 
-The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only** (decision F-12): no remote, push, pull request or deploy without the founder's approval.
+Status: **v0.4 — 2026-12-23; Sprint 4 revision 2026-12-24.** The detailed PRD (Parts 1–5) has been rewritten for the full-service model, with the **AI Trip Planner as the core product**. **Development started 23 Dec 2026**, built by the AI agent team (F-11, F-12). Where documents differ, the PRD v0.4 wins over Plan v2.
 
-The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.5.4/` (WP-02; contracts v1.5 since T-041, v1.5.4 since the T-042 fix pass 2), and the planner eval set, frozen into `evals/v1.4.1/` with its README, coverage and rubric (WP-09; T-041, H-8).
+**Start here: [MASTER-PLAN.md](MASTER-PLAN.md)** is the single record of the whole plan, from Phase 0 to production launch: phases, sprints, work packages, gates, founder actions, every decision, and how to resume in a new setup.
 
-**No secrets in this repository, ever.** Configuration names are listed in [docs/configuration.md](docs/configuration.md) and templated, with placeholders only, in [env.example](env.example) (F-21). Real values are set by the founder outside the repository. Synthetic data only.
-
-## Requirements
-
-- **Node 26** (`.nvmrc`). No packages: everything runs on Node built-ins (ADR-011). Node runs `.ts` files directly by stripping types. There is **no type-checker** until WP-12, so the tests and the erasable-syntax check carry that load.
-- git.
-
-## Run the checks
-
-| Command | What it does |
+| File | Contents |
 |---|---|
-| `sh scripts/check.sh` (or `npm run check`) | The full local gate, as below. Network-free. |
-| `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
-| `git -c core.hooksPath=scripts/hooks commit …` (and `merge`) | Runs the hooks for that command (F-22). The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
+| [PRD-1-Strategy-and-Context.md](PRD-1-Strategy-and-Context.md) | 1 Executive summary · 2 Vision · 3 Problem · 4 Market, hubs & competition · 5 Personas · 7 Scope · 8 Customer journey |
+| [PRD-2-Product-Requirements.md](PRD-2-Product-Requirements.md) | 9 Functional requirements (modules A–M) · 10 Plan editor · **11 AI Trip Planner (core)** · 12 Managed booking · 13 Post-treatment care · 13A Tourism |
+| [PRD-3-UX-Tech-Data-Partners-Legal.md](PRD-3-UX-Tech-Data-Partners-Legal.md) | **14 UX incl. 14.0 professional-website quality bar** · 15 Architecture · 16 Data model · 17 Partners · 18 Business model · 19 Legal/security |
+| [PRD-4-MVP-Plan-and-Operations.md](PRD-4-MVP-Plan-and-Operations.md) | 20 MVP scope · 21 Flows · 22 Stories · **23 Development roadmap (§23.0 current plan; original sprints S0–S10 kept for reference)** · 24 Team/budget · 25 KPIs · 26 Risks · 27 Edge cases · 28 Assumptions · 29 Staged launch gates · 30 Next steps |
+| [PRD-5-Appendices.md](PRD-5-Appendices.md) | A Feature matrix · B Screen inventory (62) · C Sample journey · **D Engineering backlog (stories and points; original sprint plan superseded)** · E Decisions · F Optional research kit · G MVP scope |
+| [PLAN-v2-Full-Service.md](PLAN-v2-Full-Service.md) | Business plan: founder's model, gap check, responsibility split, markets and waves, packages and unit economics, decisions D1–D6 (confirmed) |
+| [Phase-0/](Phase-0/README.md) | Parallel tracks that don't block development: hospital outreach, counsel brief, optional interview guides |
+| [Finance/](Finance/MedJourney-Financial-Model.xlsx) | Self-funded financial model (2027): budget, runway, break-even, full vs lean team, low/base/high volume |
+| [ops/](ops/AGENT-HANDBOOK.md) | **AI agent team:** handbook, status board, decision log. Agents live in `.claude/agents/` (mj-ceo + 10 specialists) |
+| [Sprint-4/](Sprint-4/SPRINT-PLAN.md) | **Sprint 4 (AI team, started 24 Dec 2026, F-32):** contracts v1.5, WP-16 part 2 on Node built-ins, and the documents sweep. No packages (C-37) |
+| [Sprint-3/](Sprint-3/SPRINT-PLAN.md) | **Sprint 3 (AI team, closed 24 Dec 2026):** contracts v1.4, design pass, IATA-agent outreach drafts and February visit sheet, WP-16 part 1 on Node built-ins, and the no-package re-plan |
+| [Sprint-2/](Sprint-2/SPRINT-PLAN.md) | **Sprint 2 (AI team, closed 24 Dec 2026):** the planner's deterministic core (WP-01 to WP-11) in `app/`, and the API contract in `Sprint-2/api/` |
+| [Sprint-1/](Sprint-1/SPRINT-PLAN.md) | **Sprint 1 (AI team, closed 23 Dec 2026):** planner contracts and eval set, planner UX, engineering build plan, plus outreach and counsel drafts in `Phase-0/` |
+| [Sprint-0/](Sprint-0/README.md) | **Sprint 0 (spec-first, 23 Dec 2026):** hiring pack, design system v1, [design preview canvas](https://claude.ai/artifact/NNaaptwS7khQq1qgK4ZJhU), data model v1, planner engine spec, eval set v0, planner data templates |
 
-`npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
+**Headline.** MedJourney is a full-service medical travel company that takes care of everything except the medicine:
+- flights;
+- visa coordination;
+- stay, transfers and interpreters;
+- all communication with hospitals;
+- post-treatment care, with 6 months of follow-up.
 
-**Planner API, local run (offline, in-memory, not persistent):** `node src/server/api/node-adapter.ts --emergency-number 0000-0000 [--port 8787]` serves `http://127.0.0.1:<port>/api/v1/plans` from the E01 fixtures and the replay transport (no model call, no network beyond the local port). It refuses to start without a dialable emergency number (H-3, J-3). `0000-0000` is a zero-filled synthetic value, which only tests and this local demo accept (the test-only setting `allow_synthetic_emergency_number`, review K-2). Tests never start it: they call the handler directly and bind no port.
+The **AI Trip Planner** on a professional website is the front door: a complete, honest plan with real costs in minutes, converted into a managed journey by our team. Hospitals carry full clinical responsibility.
 
-## What the gate checks
+Intake is open to all countries, delivered from Kolkata and Mumbai. Revenue comes from the free planner and consultation, then Essential or Complete packages, with travel and care passed through at disclosed rates. Patients pay hospitals directly, and there are no hospital commissions.
 
-`scripts/check.sh` runs every step and fails if any step fails. The pre-commit hook runs it on an export of the index, so it checks exactly what will be committed.
+**Timeline:**
 
-| Step | Script | Rule |
-|---|---|---|
-| Node 26 or later | `check.sh` | Type stripping on |
-| Hooks ready | `check.sh` | `scripts/hooks/` hooks exist and are executable, and `.git/config` sets no other `core.hooksPath` (F-22; skipped in the pre-commit snapshot) |
-| Secret scan | `scripts/scan-secrets.ts` | No `.env*` files (only a file named exactly `.env.example`; the settings template is `env.example`, F-21), no key or certificate files, no key-like strings (Anthropic, AWS, private-key blocks, GitHub, Slack, Stripe, Razorpay, Google, npm, passwords in URLs, `NAME_KEY=value`). Rules: `scripts/lib/secret-scan.ts` |
-| Import boundary and purity | `scripts/check-imports.ts` | `src/core` imports only `node:*` and other `src/core` files. Runtime core code (not tests) uses only non-I/O built-ins and never reads the clock, the environment or the network. `src/server` sends nothing out (review R-2): no `node:http`/`https`/`http2`/`net`/`tls`/`dns`/`dgram`/`child_process` (only `src/server/api/node-adapter.ts` keeps `node:http`, to serve), no packages or mail-named modules, runtime imports only from `src/`, and no `fetch`, `sendBeacon`, `XMLHttpRequest`, `WebSocket` or `EventSource` (tests may put a spy in their place, never call one). Rules: `scripts/lib/import-boundary.ts` |
-| Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
-| Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
-| Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
-| Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.5.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
-| API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.2.3/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038; API v1.2.3 since the T-042 fix pass 2) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
-| Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
-| *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
+*Re-planned 24 Dec 2026 (T-017; details in PRD-4 §23.0).* The AI agent team builds (F-11, F-12); the human-only gates set the dates.
 
-## Layout
+- Build started 23 Dec 2026 in `app/`. AI Sprints 2–3 built the planner's deterministic core and the first planner API handlers on Node built-ins; Sprint 4 continues without packages (F-32). The website (WP-15) needs packages, which are on hold: the managed policy blocks reading `node_modules` (C-37), and how package work happens is the founder's call (F-31, F-32). The live spike needs an API key (FA-10).
+- Closed beta: date set by the founder, not before May 2027 [E]. It needs verified hospitals, counsel's B6 answer (F-13), the clinical and Bengali reviews, and a person reviewing every plan.
+- Public launch target: about Sep 2027 (F-07), if the launch gates pass.
+- Paid journeys need operations staff, hired only when the founder decides (F-11).
 
-```
-app/
-├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
-├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md, planner-api.md (WP-16)
-├─ contracts/v1.5.4/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
-├─ contracts/api-v1.2.3/ frozen copy of Sprint-2/api (PlanEvent, PlanDiff, PlanView, PlanVersionList, PlanMessageList schemas, examples) + manifest (T-042c)
-├─ src/
-│  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)
-│  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/
-│  ├─ llm/               provider-agnostic interface + record/replay transport (WP-10)
-│  ├─ server/planner/    the offline pipeline (WP-08) and the user-edit engine the API and the eval harness share (T-042b)
-│  ├─ server/api/        the planner API (WP-16: P1–P17, all of API v1.2.3; Web Request → Response, SSE; PlanStore + in-memory store)
-│  ├─ app/  ui/          after packages are possible (WP-15, WP-17)
-│  └─ i18n/              en master; bn entries marked UNREVIEWED until native review
-├─ db/migrations/        plain SQL (WP-11), run after WP-14
-├─ fixtures/             synthetic seed only; every record marked synthetic
-├─ evals/                eval runner and graders (WP-09)
-├─ tests/e2e/            Playwright (after the registry)
-└─ scripts/              check.sh, hooks/, lib/ (testable gate rules), gate CLIs
-```
-
-## Rules for every change
-
-- **Erasable TypeScript only:** no `enum`, no `namespace` with values, no parameter properties. Use `as const` objects and union types. Use `import type` for type-only imports.
-- **Modules are import-safe.** A CLI runs its main only under `if (import.meta.main)`, because the erasable-syntax check imports every module.
-- **Contracts are frozen copies.** A spec change goes to `Sprint-1/planner/` first, with a version bump, then is copied into a new `contracts/<version>/` folder with `node scripts/check-manifest.ts --copy` (after `CONTRACTS_VERSION` in `scripts/lib/manifest.ts` is bumped). The tool refuses to refresh a folder that already has a manifest.
-- **Validate contract data with the checker.** `createChecker(schemas)` in `src/core/contracts/` takes the parsed schema files (the core does no I/O) and returns errors with JSON Pointer paths. It supports exactly the keywords the v1.3 schemas use and throws on any other.
-- **Tests ship with the code.** `sh scripts/check.sh` is green before every commit.
-- **Commits:** small, with the attribution trailer last. See [docs/git-workflow.md](docs/git-workflow.md). Never `--no-verify`.
-- **Dependencies:** none until WP-12. See [docs/dependencies.md](docs/dependencies.md).
-- **The founder reviews and tests the code before anything is used with real people.**
+**Founder decisions:**
+- **2026-11-07:** hybrid revenue (since replaced); Kenya fallback (since replaced); no existing contacts.
+- **2026-12-23:** full-service model; all big countries; flights and post-treatment care in scope; D1–D6 confirmed as recommended; development starts now with interviews optional; the AI trip planner is the core build; the whole website must be professional.

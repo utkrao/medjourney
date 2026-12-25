@@ -1,0 +1,11 @@
+{
+  "origin": {"country": "KE", "airport": "NBO"},
+  "nationality": "KE",
+  "procedure": {"code": "ORTHO_TKR_UNI"},
+  "travellers": {"attendants": 1, "patient_age_band": "60-74", "mobility": ["WALKING_AID"]},
+  "timing": {"mode": "WINDOW", "from": "2027-07-20", "to": "2027-08-31"},
+  "budget": {"currency": "USD", "max": 9000},
+  "preferences": {"package": "COMPLETE"},
+  "language": "en",
+  "consent_c8": true
+}

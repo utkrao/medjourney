@@ -1,0 +1,8 @@
+tier,variant,fee,currency,effective_from,active,notes
+FREE,-,0,USD,2027-06-07,true,
+ESSENTIAL,A,400,USD,2027-06-07,true,[E] price-test arm A
+ESSENTIAL,B,550,USD,2027-06-07,true,[E] price-test arm B
+ESSENTIAL,C,700,USD,2027-06-07,true,[E] price-test arm C
+COMPLETE,A,700,USD,2027-06-07,true,[E] Essential A + 300
+COMPLETE,B,950,USD,2027-06-07,true,[E] Essential B + 400
+COMPLETE,C,1200,USD,2027-06-07,true,[E] Essential C + 500

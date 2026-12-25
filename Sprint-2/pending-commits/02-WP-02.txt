@@ -1,0 +1,263 @@
+Pending commits: WP-02 (T-021 stage 2): contracts, primitives and the contract checker
+Prepared by mj-tech-lead, 24 Dec 2026, in no-commit mode (C-23). Nothing here has been committed.
+Make these six commits after the four in 01-WP-01.txt, in order, on main.
+
+Path codes (run from app/):
+  A  add the file as it is in app/ now:     git add -- <path>
+  M  stage the changed file from app/ now:  git add -- <path>
+  D  stage a deletion (the file is already gone from app/):  git rm --cached --quiet -- <path>
+
+For each commit: stage its paths, save its message to a file, then run
+  git -c core.hooksPath=scripts/hooks commit -F <message file>
+(or plain `git commit` under option A). Never use --no-verify.
+
+Before commit 1, run `node scripts/check-manifest.ts` from app/. If it reports drift
+(Sprint-1/planner changed after the copy at 24 Dec 2026 00:22:53 IST), stop and ask the CEO.
+The copy may be retaken only before its first commit. To retake it: delete
+contracts/v1.3/MANIFEST.json, run `node scripts/check-manifest.ts --copy`, re-run the gate
+and update the commit 1 path list.
+
+Checked without git (T-021 stage-2 report): the tree after each commit passes
+MJ_CHECK_SNAPSHOT=1 sh scripts/check.sh, and the tree after commit 6 equals app/.
+
+=== Commit 1 of 6 (d1) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+build(contracts): freeze contracts v1.3 with a SHA-256 manifest
+
+WP-02 (T-021). contracts/v1.3/ is a byte copy of Sprint-1/planner/
+{schemas,examples,rules,safety,prompts}: 35 files, not evals/ (WP-09).
+MANIFEST.json lists each file's path, size and sha256. Run with no
+arguments, scripts/check-manifest.ts checks the copy against the manifest
+every time. It also checks the copy against Sprint-1/planner when it finds
+that folder by walking up from the repo root, and warns and skips that part
+otherwise. --copy writes a new contracts/<version>/ folder and refuses to
+refresh one that has a manifest. Rules are in scripts/lib/manifest.ts, with
+node:test tests on a temp tree: changed byte, drift, frozen copy, source
+not found.
+
+Deviations from 05-build-plan.md / the T-021 brief:
+- Hashes are written sha256:<hex>, so the synthetic-data scan ignores them.
+- OS clutter (.DS_Store, Thumbs.db) never counts as drift.
+- The copy was taken twice before this commit. After the first copy, T-020
+  changed examples/EvalScenario.E28.json and examples/RenderedPlan.E19.json
+  in Sprint-1/planner (T-020 brief item 8). The manifest check caught the
+  change, so the copy was taken again. It matches Sprint-1/planner as of
+  24 Dec 2026 00:22 IST.
+- check.sh runs this check from commit 5 of this package.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (41) ---
+A  contracts/v1.3/MANIFEST.json
+A  contracts/v1.3/examples/CandidateSet.E01.json
+A  contracts/v1.3/examples/E01-worked-example.md
+A  contracts/v1.3/examples/EvalScenario.E01.json
+A  contracts/v1.3/examples/EvalScenario.E23.json
+A  contracts/v1.3/examples/EvalScenario.E28.json
+A  contracts/v1.3/examples/ModelView.E01.json
+A  contracts/v1.3/examples/OptionSets.E01.json
+A  contracts/v1.3/examples/PlanComposition.E01.json
+A  contracts/v1.3/examples/PlanRequest.E01.json
+A  contracts/v1.3/examples/RegenerateItem.E29.json
+A  contracts/v1.3/examples/RenderedPlan.E01.json
+A  contracts/v1.3/examples/RenderedPlan.E19.json
+A  contracts/v1.3/examples/invalid/PlanComposition.E01-v1.2-shape.json
+A  contracts/v1.3/examples/invalid/PlanComposition.E27-injection.json
+A  contracts/v1.3/examples/invalid/PlanRequest.has-passport-field.json
+A  contracts/v1.3/prompts/chat-refine.v1.txt
+A  contracts/v1.3/prompts/chat-tools.v1.json
+A  contracts/v1.3/prompts/compose.v1.txt
+A  contracts/v1.3/prompts/regenerate-item.v1.txt
+A  contracts/v1.3/rules/dependency-rules.md
+A  contracts/v1.3/rules/rule-test-vectors.json
+A  contracts/v1.3/safety/lexicons.v0.json
+A  contracts/v1.3/safety/notice-templates.md
+A  contracts/v1.3/safety/screen-test-vectors.json
+A  contracts/v1.3/schemas/CandidateSet.v1.json
+A  contracts/v1.3/schemas/Common.v1.json
+A  contracts/v1.3/schemas/EvalScenario.v1.json
+A  contracts/v1.3/schemas/ModelView.v1.json
+A  contracts/v1.3/schemas/OptionSets.v1.json
+A  contracts/v1.3/schemas/PlanComposition.v1.json
+A  contracts/v1.3/schemas/PlanComposition.v1.validator.json
+A  contracts/v1.3/schemas/PlanRequest.v1.json
+A  contracts/v1.3/schemas/RegenerateItem.v1.json
+A  contracts/v1.3/schemas/RenderedPlan.v1.json
+A  contracts/v1.3/schemas/RuleTestVectors.v1.json
+D  contracts/v1.3/.gitkeep
+A  scripts/lib/manifest.ts
+A  scripts/lib/manifest.test.ts
+A  scripts/check-manifest.ts
+A  scripts/check-manifest.test.ts
+
+=== Commit 2 of 6 (d2) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+feat(core): add UTC day-number dates
+
+WP-02 (T-021). src/core/dates: ISO date parse and format, and day numbers
+since 1970-01-01, using integer maths only (no Date, no clock, no time
+zone). Also add days, days between, compare, min and max, and RFC 3339
+date-time validation. Tests round-trip every day from 1899-12-31 to
+2101-01-01 against Date.UTC, and sample the whole 0000 to 9999 range.
+
+Deviations:
+- Years are limited to 0000-9999 (the range a 4-digit ISO date can write).
+- A date-time with leap second 60 is rejected.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (3) ---
+A  src/core/dates/dates.test.ts
+A  src/core/dates/dates.ts
+D  src/core/dates/.gitkeep
+
+=== Commit 3 of 6 (d3) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+feat(contracts): add the closed-list contract checker and v1.3 types
+
+WP-02 (T-021). src/core/contracts/checker.ts validates data against the
+v1.3 JSON Schemas (draft 2020-12). It covers exactly the 29 keywords that
+the 11 schema files use. Any other keyword, format or type, a nested $id or
+an anchor $ref throws when the schemas load. It supports cross-file $ref
+and $defs, and every error carries a JSON Pointer path. types/ holds a
+TypeScript type for every schema, in erasable syntax, with the Common enums
+as as-const arrays.
+
+Tests:
+- every example passes;
+- the three invalid examples fail for their stated reasons;
+- the keyword list equals the keywords the schemas use;
+- mutation tests for each major schema;
+- 76 rule vectors;
+- type field names and enum values match the schemas.
+src/core/test-support/contracts.ts reads the copy for tests.
+
+Deviations from 05-build-plan.md WP-02 / ADR-013:
+- The keyword list is 05's plus oneOf (v1.3 EvalScenario MOVE_ITEM_DATE)
+  and the five annotation keywords: 29 in all.
+- format is asserted for date and date-time, not only annotated.
+- A failed anyOf reports the errors of its one branch that accepts the
+  value's type (nullable fields); otherwise it reports one anyOf error.
+  ajv itemises every branch.
+- 11 schema files have 10 type files: the validator schema shares the
+  PlanComposition type.
+- A throwaway script (not shipped) drafted the types from the schemas, and
+  they were then edited by hand. There is no tsc yet, so tests check
+  property names and enum values in both directions. Optionality and
+  nesting wait for WP-12. Rule-vector facts are typed unknown, because the
+  schema leaves them untyped.
+- E27-injection is shape-valid by design (README §5.5):
+  - raw, it fails only the enum case that V0 normalises;
+  - normalised, it passes PlanComposition.v1 (V1);
+  - on the validator schema it fails only maxItems (V10:TOO_MANY_ITEMS).
+  The other 10 pairs are WP-07's.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (17) ---
+A  src/core/contracts/checker.test.ts
+A  src/core/contracts/checker.ts
+A  src/core/contracts/contracts-v1.3.test.ts
+A  src/core/contracts/index.ts
+A  src/core/contracts/types/candidate-set.ts
+A  src/core/contracts/types/common.ts
+A  src/core/contracts/types/eval-scenario.ts
+A  src/core/contracts/types/model-view.ts
+A  src/core/contracts/types/option-sets.ts
+A  src/core/contracts/types/plan-composition.ts
+A  src/core/contracts/types/plan-request.ts
+A  src/core/contracts/types/regenerate-item.ts
+A  src/core/contracts/types/rendered-plan.ts
+A  src/core/contracts/types/rule-test-vectors.ts
+A  src/core/contracts/types.test.ts
+A  src/core/test-support/contracts.ts
+D  src/core/contracts/.gitkeep
+
+=== Commit 4 of 6 (d4) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+feat(core): add money and ID primitives
+
+WP-02 (T-021).
+- src/core/money (ADR-007): integer minor units and ISO 4217 exponents.
+  Outward rounding to 10 units of the plan currency (100 for local
+  display), sums, and percentages floored at the low end and ceiled at the
+  high end. Exact FX conversion that keeps the rate ID (BigInt, both
+  directions, rounded outward). Lakh and international digit grouping,
+  and Bengali digits, for the renderer.
+- src/core/ids (Data Model §1): type-prefixed IDs. ULID bodies come from an
+  injected time and an injectable random source (node:crypto by default).
+  Hospital IDs carry the hub scope. Generator IDs: opt_X, it_X_<key>,
+  ms_X_<name>.
+Tests reproduce every rounded item cost and the BDT local display of
+RenderedPlan.E01, and check generated IDs with the contract checker.
+
+Deviations:
+- Currency exponents cover INR and the currencies in Sprint-0
+  countries.csv. Any other currency throws.
+- Digit grouping and Bengali digits are included because the renderer
+  needs lakh grouping. Whether Bengali output uses Bengali digits stays
+  with T-003 (Q7).
+- There is no monotonic ULID counter: IDs made in the same millisecond
+  sort in random order.
+- ID_PREFIXES lists only the prefixes in Data Model §1 and the contract
+  ID patterns.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (6) ---
+A  src/core/money/money.test.ts
+A  src/core/money/money.ts
+A  src/core/ids/ids.test.ts
+A  src/core/ids/ids.ts
+D  src/core/money/.gitkeep
+D  src/core/ids/.gitkeep
+
+=== Commit 5 of 6 (d5) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+build(gate): add the synthetic-data check and wire the WP-02 checks
+
+WP-02 (T-021). scripts/check-synthetic.ts scans contracts/ and fixtures/:
+- contracts v1.3 README §3: zero-filled phones and document numbers, fake
+  names only, and a denylist of common real names. It uses the redaction
+  patterns from the lexicon in the copy;
+- synthetic: true where a format has that flag (CandidateSet.v1);
+- no real hospital name from Phase-0/06 or /07. It finds the lists by
+  walking up, and warns and skips if they are absent.
+check.sh now runs the manifest and synthetic checks, and the README lists
+both.
+
+Deviations:
+- Ported from T-019's reference script. On the v1.2 backup both give the
+  same 60 findings at the same places. Whole-word matching counts Unicode
+  marks as word characters (Bengali vowel signs).
+- The denylist has 64 names, 10 of them in Bengali script (README §3 asks
+  for 40 or more).
+- Real hospital names are checked in every string and line, including
+  inside record IDs, not only in provider-name fields.
+- Binary files and invalid JSON fail closed.
+- CSV synthetic columns are not parsed; CSV lines are scanned as text.
+  WP-11 adds column checks with its seed format.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (6) ---
+A  scripts/lib/synthetic.ts
+A  scripts/lib/synthetic.test.ts
+A  scripts/check-synthetic.ts
+A  scripts/check-synthetic.test.ts
+M  scripts/check.sh
+M  README.md
+
+=== Commit 6 of 6 (d6) ===
+--- message: exactly the lines between this marker and "--- paths" ---
+docs(adr): record ADR-011 to ADR-013 as accepted (C-25)
+
+T-021 stage 2. The status lines and the ADR index now follow
+ops/DECISIONS.md C-25:
+- ADR-011 and ADR-013 are accepted;
+- ADR-012 is accepted for the written migrations; pg and PGlite still go
+  through the WP-12 dependency review.
+
+Deviations: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+--- paths (4) ---
+M  docs/adr/ADR-011-deterministic-core-on-node-built-ins.md
+M  docs/adr/ADR-012-plain-sql-migrations.md
+M  docs/adr/ADR-013-json-schemas-are-the-contract-of-record.md
+M  docs/adr/README.md

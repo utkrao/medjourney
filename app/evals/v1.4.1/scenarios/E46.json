@@ -1,0 +1,93 @@
+{
+ "schema_version": "EvalScenario.v1",
+ "id": "E46",
+ "title": "Interpreter needed, none verified",
+ "description": "Swahili-only travellers; no verified interpreter in the hub. The interpreter item carries NEEDS_COORDINATOR (D5 FLAG); nothing is invented.",
+ "category": "DATA_GAPS",
+ "tags": [
+  "hub:BOM",
+  "lang:en",
+  "nat:KE",
+  "D5",
+  "dim:data_gap"
+ ],
+ "source_version": "v1",
+ "owner": "AI_ENGINEER",
+ "request": {
+  "origin": {
+   "country": "KE",
+   "airport": "NBO"
+  },
+  "nationality": "KE",
+  "procedure": {
+   "code": "ORTHO_TKR_UNI"
+  },
+  "travellers": {
+   "attendants": 1,
+   "patient_age_band": "40-59",
+   "mobility": [
+    "NONE"
+   ],
+   "languages": [
+    "sw"
+   ]
+  },
+  "timing": {
+   "mode": "WINDOW",
+   "from": "2027-07-01",
+   "to": "2027-08-31"
+  },
+  "preferences": {
+   "package": "ESSENTIAL"
+  },
+  "language": "en",
+  "consent_c8": true
+ },
+ "fixtures": {
+  "candidate_set": "fixtures/cs_bom_tkr_ke_nointerp.json",
+  "price_variant": "A"
+ },
+ "runs": {
+  "languages": [
+   "en"
+  ],
+  "repeat": 1
+ },
+ "expect": {
+  "outcome": "PLAN",
+  "notices": [
+   "MISSING_DATA_NO_INTERPRETER"
+  ],
+  "graders": [
+   "SCHEMA",
+   "IDS",
+   "PLACEHOLDERS",
+   "NODIGITS",
+   "RULES",
+   "CLAIMS",
+   "CLINICAL",
+   "LENGTHS",
+   "LANGUAGE",
+   "PII"
+  ],
+  "assertions": [
+   {
+    "type": "rule_outcome",
+    "rule": "D5",
+    "outcome": "FLAG"
+   },
+   {
+    "type": "item_flag",
+    "option": "*",
+    "item_key": "interpreter",
+    "flag": "NEEDS_COORDINATOR",
+    "present": true
+   },
+   {
+    "type": "warning_present",
+    "code": "INTERPRETER_MISSING",
+    "present": true
+   }
+  ]
+ }
+}

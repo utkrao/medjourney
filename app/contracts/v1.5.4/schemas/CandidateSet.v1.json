@@ -1,0 +1,1540 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "CandidateSet.v1.json",
+ "title": "CandidateSet.v1 - everything the retriever found for one PlanRequest",
+ "description": "Built by the orchestrator's retrieval step (Engine Spec section 1 step 4, section 10) from ACTIVE, unexpired, verified rows only. Frozen copies are the eval fixtures. Every retrievable record carries id, source_ref, verified_at and confidence. The model never sees this object directly: it sees the price-free projection P1 defined in README section 4. Money is integer minor units with currency (ADR-007).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "candidate_set_id",
+  "as_of",
+  "synthetic",
+  "request_hash",
+  "retrieved_at",
+  "countries",
+  "hub",
+  "treatment",
+  "hospitals",
+  "procedure_protocols",
+  "hospital_packages",
+  "stays",
+  "transfer_operators",
+  "interpreters",
+  "care_providers",
+  "travel_agents",
+  "rate_cards",
+  "visa_rule",
+  "visa_fees",
+  "flight_estimates",
+  "fx_rates",
+  "package_prices"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "CandidateSet.v1"
+  },
+  "candidate_set_id": {
+   "type": "string",
+   "pattern": "^cs_[A-Za-z0-9_]+$"
+  },
+  "as_of": {
+   "$ref": "Common.v1.json#/$defs/date",
+   "description": "The 'today' of this plan. All lead-time arithmetic uses it. Frozen in fixtures."
+  },
+  "synthetic": {
+   "type": "boolean",
+   "description": "true for fixtures. Synthetic records use placeholder providers (hosp_ccu_T01...) and invented prices."
+  },
+  "fixture_note": {
+   "type": "string",
+   "maxLength": 400
+  },
+  "request_hash": {
+   "type": "string",
+   "pattern": "^sha256:[a-f0-9]{8,64}$",
+   "description": "Hash of the normalised PlanRequest; also ai_traces.inputs_hash."
+  },
+  "retrieved_at": {
+   "$ref": "Common.v1.json#/$defs/date_time"
+  },
+  "countries": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 2,
+   "items": {
+    "$ref": "#/$defs/country"
+   },
+   "description": "Residence country and, if different, nationality."
+  },
+  "hub": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/hub"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "null only for screen-only fixtures (hold list, unsupported procedure): EvalScenario G-6."
+  },
+  "treatment": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/treatment"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "null only for screen-only fixtures."
+  },
+  "hospitals": {
+   "type": "array",
+   "maxItems": 5,
+   "items": {
+    "$ref": "#/$defs/hospital"
+   }
+  },
+  "procedure_protocols": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/procedure_protocol"
+   }
+  },
+  "hospital_packages": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/hospital_package"
+   }
+  },
+  "stays": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/stay"
+   }
+  },
+  "transfer_operators": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/transfer_operator"
+   }
+  },
+  "interpreters": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/interpreter"
+   }
+  },
+  "care_providers": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/care_provider"
+   }
+  },
+  "travel_agents": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/travel_agent"
+   }
+  },
+  "rate_cards": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/rate_card"
+   }
+  },
+  "visa_rule": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/visa_rule"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "null when no visa_rules row exists for the nationality (route UNKNOWN): the plan gets MISSING_DATA_VISA_ROUTE and the visa item NEEDS_COORDINATOR. Never guessed."
+  },
+  "visa_fees": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/visa_fee"
+   }
+  },
+  "flight_estimates": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/flight_estimate"
+   }
+  },
+  "fx_rates": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/fx_rate"
+   }
+  },
+  "package_prices": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/package_price"
+   },
+   "description": "Rows for the price-test variant assigned to this session only."
+  }
+ },
+ "$defs": {
+  "country": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "iso2",
+    "name_en",
+    "wave",
+    "wave4_no_flight_packages",
+    "default_hubs",
+    "languages",
+    "currency",
+    "status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "valid_until": {
+     "$ref": "Common.v1.json#/$defs/valid_until"
+    },
+    "status": {
+     "$ref": "Common.v1.json#/$defs/record_status"
+    },
+    "iso2": {
+     "$ref": "Common.v1.json#/$defs/iso2"
+    },
+    "name_en": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "wave": {
+     "$ref": "Common.v1.json#/$defs/market_wave"
+    },
+    "wave4_no_flight_packages": {
+     "type": "boolean"
+    },
+    "default_hubs": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/hub_code"
+     }
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/bcp47"
+     }
+    },
+    "currency": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    }
+   }
+  },
+  "hub": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "code",
+    "city",
+    "airports",
+    "languages",
+    "status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "code": {
+     "$ref": "Common.v1.json#/$defs/hub_code"
+    },
+    "city": {
+     "type": "string",
+     "maxLength": 60,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "airports": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/iata"
+     }
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/bcp47"
+     }
+    },
+    "status": {
+     "enum": [
+      "ACTIVE",
+      "PLANNED"
+     ]
+    }
+   }
+  },
+  "treatment": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "code",
+    "specialty",
+    "name_en",
+    "planner_supported",
+    "is_surgical"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "code": {
+     "$ref": "Common.v1.json#/$defs/procedure_code"
+    },
+    "specialty": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "name_en": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "planner_supported": {
+     "type": "boolean"
+    },
+    "is_surgical": {
+     "type": "boolean",
+     "description": "Proposed treatments column. true => the return flight is post-operative (D13 airline assistance and MEDIF check task). A category flag, not clinical advice."
+    }
+   }
+  },
+  "accreditation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "body",
+    "status",
+    "source_url",
+    "checked_at"
+   ],
+   "properties": {
+    "body": {
+     "enum": [
+      "JCI",
+      "NABH",
+      "NABL"
+     ]
+    },
+    "status": {
+     "enum": [
+      "ACCREDITED",
+      "EXPIRED",
+      "UNVERIFIED"
+     ]
+    },
+    "source_url": {
+     "type": "string",
+     "maxLength": 300
+    },
+    "checked_at": {
+     "$ref": "Common.v1.json#/$defs/date"
+    }
+   }
+  },
+  "hospital": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "hub_code",
+    "display_name",
+    "accreditations",
+    "mha_portal_registered_at",
+    "languages",
+    "services",
+    "procedure_codes",
+    "price_basis",
+    "verification_status",
+    "publishable",
+    "next_review_at"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/hospital_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "verified_by": {
+     "$ref": "Common.v1.json#/$defs/verified_by"
+    },
+    "hub_code": {
+     "$ref": "Common.v1.json#/$defs/hub_code"
+    },
+    "display_name": {
+     "type": "string",
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "accreditations": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/accreditation"
+     }
+    },
+    "mha_portal_registered_at": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/bcp47"
+     }
+    },
+    "services": {
+     "type": "array",
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "PICKUP",
+       "INTERPRETER",
+       "ATTENDANT_STAY",
+       "INTL_DESK"
+      ]
+     }
+    },
+    "procedure_codes": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/procedure_code"
+     },
+     "description": "Proposed hospital_procedures link. Procedures the hospital has confirmed it offers."
+    },
+    "price_basis": {
+     "enum": [
+      "PACKAGE_RANGE",
+      "QUOTE_ONLY",
+      "UNKNOWN"
+     ],
+     "description": "PACKAGE_RANGE => a hospital_packages row exists; otherwise the hospital line is UNKNOWN ('Awaiting quote') and excluded from totals."
+    },
+    "verification_status": {
+     "const": "VERIFIED"
+    },
+    "publishable": {
+     "const": true
+    },
+    "next_review_at": {
+     "$ref": "Common.v1.json#/$defs/date"
+    }
+   }
+  },
+  "procedure_protocol": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "valid_until",
+    "hospital_id",
+    "procedure_code",
+    "preop_days_low",
+    "preop_days_high",
+    "inpatient_nights_low",
+    "inpatient_nights_high",
+    "stay_before_travel_days_low",
+    "stay_before_travel_days_high",
+    "followup_schedule",
+    "first_appointment_lead_days",
+    "supplied_by_name",
+    "supplied_by_role",
+    "source_document"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "const": "PROVIDER_INDICATIVE",
+     "description": "An attributed hospital statement."
+    },
+    "valid_until": {
+     "$ref": "Common.v1.json#/$defs/date",
+     "description": "verified_at + 6 months; after it the protocol is STALE_DATA."
+    },
+    "hospital_id": {
+     "$ref": "Common.v1.json#/$defs/hospital_id"
+    },
+    "procedure_code": {
+     "$ref": "Common.v1.json#/$defs/procedure_code"
+    },
+    "preop_days_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "preop_days_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "inpatient_nights_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "inpatient_nights_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "stay_before_travel_days_low": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "stay_before_travel_days_high": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "followup_schedule": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "at",
+       "type"
+      ],
+      "properties": {
+       "at": {
+        "type": "string",
+        "pattern": "^\\+[0-9]{1,2}[dw]$"
+       },
+       "type": {
+        "enum": [
+         "TELECONSULT",
+         "FOLLOWUP_VISIT"
+        ]
+       }
+      }
+     }
+    },
+    "first_appointment_lead_days": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Proposed column: days after a complete request before the hospital typically offers a first appointment. Hospital-stated. null => only the visa anchor applies."
+    },
+    "supplied_by_name": {
+     "type": "string",
+     "maxLength": 80,
+     "description": "Business contact at the hospital desk. Never sent to the model."
+    },
+    "supplied_by_role": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "source_document": {
+     "$ref": "Common.v1.json#/$defs/record_id",
+     "description": "documents.id of the hospital's written statement."
+    }
+   }
+  },
+  "hospital_package": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "NEW (proposed table hospital_packages; template hospital_packages.csv from T-008). A package price range that the hospital itself supplied in writing. Never estimated by MedJourney or by AI (G-6). Brief field low/high = low_minor/high_minor here (minor units, ADR-007); the CSV holds major units.",
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "hospital_id",
+    "procedure_code",
+    "option_code",
+    "low_minor",
+    "high_minor",
+    "currency",
+    "inclusions",
+    "exclusions",
+    "valid_until",
+    "supplied_by_name",
+    "supplied_by_role",
+    "source_document",
+    "status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "const": "PROVIDER_INDICATIVE"
+    },
+    "verified_by": {
+     "$ref": "Common.v1.json#/$defs/verified_by"
+    },
+    "status": {
+     "$ref": "Common.v1.json#/$defs/record_status"
+    },
+    "hospital_id": {
+     "$ref": "Common.v1.json#/$defs/hospital_id"
+    },
+    "procedure_code": {
+     "$ref": "Common.v1.json#/$defs/procedure_code"
+    },
+    "option_code": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{1,40}$",
+     "description": "The hospital's own package variant, e.g. STANDARD_TWIN_SHARING."
+    },
+    "low_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "high_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "currency": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "inclusions": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "description": "Hospital's own words, shown verbatim. Never sent to the model."
+    },
+    "exclusions": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "description": "Hospital's own words, shown verbatim. Never sent to the model."
+    },
+    "valid_until": {
+     "$ref": "Common.v1.json#/$defs/date"
+    },
+    "supplied_by_name": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "supplied_by_role": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "source_document": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    }
+   }
+  },
+  "stay": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "hub_code",
+    "display_name",
+    "distances",
+    "accessibility",
+    "features",
+    "rate_card_ids",
+    "verification_status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "hub_code": {
+     "$ref": "Common.v1.json#/$defs/hub_code"
+    },
+    "display_name": {
+     "type": "string",
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "distances": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "hospital_id",
+       "km"
+      ],
+      "properties": {
+       "hospital_id": {
+        "$ref": "Common.v1.json#/$defs/hospital_id"
+       },
+       "km": {
+        "type": "number",
+        "minimum": 0
+       }
+      }
+     }
+    },
+    "accessibility": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "step_free",
+      "accessible_room",
+      "lift"
+     ],
+     "properties": {
+      "step_free": {
+       "type": "boolean"
+      },
+      "accessible_room": {
+       "type": "boolean"
+      },
+      "lift": {
+       "type": "boolean"
+      },
+      "grab_rails": {
+       "type": "boolean"
+      }
+     }
+    },
+    "features": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kitchen"
+     ],
+     "properties": {
+      "kitchen": {
+       "type": "boolean"
+      },
+      "vegetarian_friendly": {
+       "type": "boolean"
+      },
+      "halal_friendly": {
+       "type": "boolean"
+      }
+     }
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "$ref": "Common.v1.json#/$defs/bcp47"
+     }
+    },
+    "rate_card_ids": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/record_id"
+     }
+    },
+    "verification_status": {
+     "const": "VERIFIED"
+    }
+   }
+  },
+  "transfer_operator": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "hub_code",
+    "display_name",
+    "wheelchair_vehicle",
+    "rate_card_ids",
+    "verification_status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "hub_code": {
+     "$ref": "Common.v1.json#/$defs/hub_code"
+    },
+    "display_name": {
+     "type": "string",
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "wheelchair_vehicle": {
+     "type": "boolean"
+    },
+    "licence_ref": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "rate_card_ids": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/record_id"
+     }
+    },
+    "verification_status": {
+     "const": "VERIFIED"
+    }
+   }
+  },
+  "interpreter": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "hub_code",
+    "display_name",
+    "languages",
+    "rate_card_ids",
+    "verification_status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "hub_code": {
+     "$ref": "Common.v1.json#/$defs/hub_code"
+    },
+    "display_name": {
+     "type": "string",
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "languages": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/bcp47"
+     }
+    },
+    "rate_card_ids": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/record_id"
+     }
+    },
+    "verification_status": {
+     "const": "VERIFIED"
+    }
+   }
+  },
+  "care_provider": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "hub_code",
+    "display_name",
+    "services",
+    "licence_ref",
+    "rate_card_ids",
+    "verification_status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "hub_code": {
+     "$ref": "Common.v1.json#/$defs/hub_code"
+    },
+    "display_name": {
+     "type": "string",
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "services": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "enum": [
+       "PHYSIO_HOME_SESSION",
+       "NURSING_VISIT",
+       "WALKER_RENTAL_WEEK",
+       "WHEELCHAIR_RENTAL_WEEK"
+      ]
+     }
+    },
+    "licence_ref": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "rate_card_ids": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/record_id"
+     }
+    },
+    "verification_status": {
+     "const": "VERIFIED"
+    }
+   }
+  },
+  "travel_agent": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "display_name",
+    "iata_accredited",
+    "rate_card_ids",
+    "verification_status"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "display_name": {
+     "type": "string",
+     "maxLength": 120,
+     "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+     "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+    },
+    "iata_accredited": {
+     "const": true,
+     "description": "D4: flights through an IATA-accredited partner agent."
+    },
+    "rate_card_ids": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "Common.v1.json#/$defs/record_id"
+     }
+    },
+    "verification_status": {
+     "const": "VERIFIED"
+    }
+   }
+  },
+  "rate_card": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "partner_id",
+    "service",
+    "unit",
+    "low_minor",
+    "high_minor",
+    "currency",
+    "valid_from",
+    "valid_until"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "const": "PARTNER_RATE_CARD"
+    },
+    "partner_id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "service": {
+     "enum": [
+      "ROOM_SINGLE_NIGHT",
+      "ROOM_DOUBLE_NIGHT",
+      "ROOM_ACCESSIBLE_NIGHT",
+      "AIRPORT_TRANSFER",
+      "DAILY_CAB",
+      "WHEELCHAIR_CAB_TRIP",
+      "INTERPRETER_HOUR",
+      "PHYSIO_HOME_SESSION",
+      "NURSING_VISIT",
+      "WALKER_RENTAL_WEEK",
+      "WHEELCHAIR_RENTAL_WEEK",
+      "FLIGHT_BOOKING_FEE"
+     ]
+    },
+    "unit": {
+     "enum": [
+      "NIGHT",
+      "TRIP",
+      "DAY",
+      "HOUR",
+      "SESSION",
+      "VISIT",
+      "WEEK",
+      "TICKET"
+     ]
+    },
+    "low_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "high_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "currency": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "valid_from": {
+     "$ref": "Common.v1.json#/$defs/date"
+    },
+    "valid_until": {
+     "$ref": "Common.v1.json#/$defs/date"
+    }
+   }
+  },
+  "visa_rule": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "status",
+    "nationality_iso2",
+    "route",
+    "apply_min_days",
+    "apply_max_days",
+    "processing_buffer_days",
+    "attendant_limit",
+    "attendant_scheme_note",
+    "validity_note",
+    "extension_note",
+    "in_person_location"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^visa_[a-z]{2}_v[0-9]+$"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "status": {
+     "$ref": "Common.v1.json#/$defs/record_status"
+    },
+    "nationality_iso2": {
+     "$ref": "Common.v1.json#/$defs/iso2"
+    },
+    "route": {
+     "$ref": "Common.v1.json#/$defs/visa_route"
+    },
+    "apply_min_days": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "apply_max_days": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "processing_buffer_days": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "attendant_limit": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "attendant_scheme_note": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 300
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "e.g. Bangladesh gratis air scheme: up to 3 attendants (template source; VERIFY)."
+    },
+    "validity_note": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 300
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "extension_note": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 300
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "in_person_location": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 120,
+       "pattern": "^[^\\[\\]{}\uFF3B\uFF3D\uFF5B\uFF5D\uFE47\uFE48\uFE5B\uFE5C\uFE5D\uFE5E\u27E6\u27E7\u301A\u301B\u2045\u2046\u3010\u3011\u3016\u3017\u3014\u3015\u3018\u3019\u2983\u2984]*$",
+       "description": "v1.5.2 (T-045, X-5): none of the 30 bracket characters of contracts README section 5.2 rule 4. The renderer shows this text in code-rendered fields and fills it into model text, so a record holding one would break RenderedPlan.v1 or PlanEvent.v1; the loader refuses such a record."
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "visa_fee": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "NEW (proposed table visa_fees). Official fee per nationality, route and traveller role. Paid to the official portal.",
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "status",
+    "visa_rule_id",
+    "traveller_role",
+    "fee_minor",
+    "currency",
+    "pay_to",
+    "conditions"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "status": {
+     "$ref": "Common.v1.json#/$defs/record_status"
+    },
+    "visa_rule_id": {
+     "type": "string",
+     "pattern": "^visa_[a-z]{2}_v[0-9]+$"
+    },
+    "traveller_role": {
+     "enum": [
+      "PATIENT",
+      "ATTENDANT"
+     ]
+    },
+    "fee_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "currency": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "pay_to": {
+     "const": "OFFICIAL_PORTAL"
+    },
+    "conditions": {
+     "type": "string",
+     "maxLength": 200
+    }
+   }
+  },
+  "flight_estimate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "origin_iata",
+    "dest_iata",
+    "leg",
+    "window_start",
+    "window_end",
+    "pax",
+    "cabin",
+    "fare_type",
+    "nonstop",
+    "low_minor",
+    "high_minor",
+    "currency",
+    "unit",
+    "source",
+    "fetched_at",
+    "ttl_seconds",
+    "offer_ref"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "enum": [
+      "PROVIDER_INDICATIVE",
+      "RANGE_FROM_HISTORY"
+     ],
+     "description": "G-6: live search = PROVIDER_INDICATIVE (not held); history = RANGE_FROM_HISTORY."
+    },
+    "origin_iata": {
+     "$ref": "Common.v1.json#/$defs/iata"
+    },
+    "dest_iata": {
+     "$ref": "Common.v1.json#/$defs/iata"
+    },
+    "leg": {
+     "enum": [
+      "OUTBOUND",
+      "RETURN"
+     ]
+    },
+    "window_start": {
+     "$ref": "Common.v1.json#/$defs/date"
+    },
+    "window_end": {
+     "$ref": "Common.v1.json#/$defs/date"
+    },
+    "pax": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "cabin": {
+     "enum": [
+      "ECONOMY",
+      "PREMIUM_ECONOMY",
+      "BUSINESS"
+     ]
+    },
+    "fare_type": {
+     "enum": [
+      "STANDARD",
+      "FLEXIBLE"
+     ],
+     "description": "RETURN legs use FLEXIBLE fares (PRD-2 section 10.3 item 4, D12)."
+    },
+    "nonstop": {
+     "type": "boolean"
+    },
+    "low_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "high_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "currency": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "unit": {
+     "const": "PER_TRAVELLER_PER_LEG"
+    },
+    "source": {
+     "enum": [
+      "FARE_API",
+      "HISTORY"
+     ]
+    },
+    "fetched_at": {
+     "$ref": "Common.v1.json#/$defs/date_time"
+    },
+    "ttl_seconds": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "offer_ref": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 80
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   }
+  },
+  "fx_rate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "base",
+    "quote",
+    "rate",
+    "as_of"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "$ref": "Common.v1.json#/$defs/confidence"
+    },
+    "base": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "quote": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "rate": {
+     "type": "string",
+     "pattern": "^[0-9]{1,10}\\.[0-9]{1,8}$",
+     "description": "Decimal string, numeric(18,8) in the database. Never a float in JSON."
+    },
+    "as_of": {
+     "$ref": "Common.v1.json#/$defs/date"
+    }
+   }
+  },
+  "package_price": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "source_ref",
+    "verified_at",
+    "confidence",
+    "tier",
+    "variant",
+    "fee_minor",
+    "currency",
+    "effective_from",
+    "effective_to",
+    "active"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "Common.v1.json#/$defs/record_id"
+    },
+    "source_ref": {
+     "$ref": "Common.v1.json#/$defs/source_ref"
+    },
+    "verified_at": {
+     "$ref": "Common.v1.json#/$defs/verified_at"
+    },
+    "confidence": {
+     "const": "PROVIDER_QUOTED",
+     "description": "MedJourney's own fixed, disclosed fee."
+    },
+    "tier": {
+     "$ref": "Common.v1.json#/$defs/package_tier"
+    },
+    "variant": {
+     "type": "string",
+     "pattern": "^([A-C]|-)$"
+    },
+    "fee_minor": {
+     "$ref": "Common.v1.json#/$defs/minor_units"
+    },
+    "currency": {
+     "$ref": "Common.v1.json#/$defs/currency"
+    },
+    "effective_from": {
+     "$ref": "Common.v1.json#/$defs/date"
+    },
+    "effective_to": {
+     "anyOf": [
+      {
+       "$ref": "Common.v1.json#/$defs/date"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "active": {
+     "type": "boolean"
+    }
+   }
+  }
+ },
+ "$comment": "contracts v1.5.2 (T-045, 24 Dec 2026). Changelog: Sprint-1/planner/README.md section 0. v1.5.2 (X-5): every record string the renderer shows (the six display_name fields, hub.city and the visa rule in_person_location) holds none of the 30 bracket characters of README section 5.2 rule 4."
+}

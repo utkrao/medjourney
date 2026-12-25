@@ -1,0 +1,52 @@
+{
+  "note": "SYNTHETIC DATA for a take-home exercise. Hospitals, partners and prices are invented.",
+  "hub": "BOM",
+  "currency": "USD",
+  "hospitals": [
+    {"id": "H1", "name": "Hospital Alpha", "accreditation": {"body": "JCI", "verified_on": "2027-01-12"},
+     "price": {"low": 4000, "high": 7000, "confidence": "PROVIDER_INDICATIVE"},
+     "earliest_first_appointment": "2027-08-03", "nonstop_flights_from_origin": true, "recovery_nights": 21},
+    {"id": "H2", "name": "Hospital Beta", "accreditation": {"body": "NABH", "verified_on": "2027-02-03"},
+     "price": {"low": 4500, "high": 7500, "confidence": "PROVIDER_INDICATIVE"},
+     "earliest_first_appointment": "2027-07-27", "nonstop_flights_from_origin": true, "recovery_nights": 21},
+    {"id": "H3", "name": "Hospital Gamma", "accreditation": {"body": "NABH", "verified_on": "2027-01-20"},
+     "price": null,
+     "earliest_first_appointment": "2027-08-10", "nonstop_flights_from_origin": true, "recovery_nights": null}
+  ],
+  "stays": [
+    {"id": "S1", "name": "Stay One", "near_hospital": "H1", "distance_km": 0.6, "accessible": true,  "kitchen": false, "rate_per_night": {"low": 55, "high": 70, "confidence": "PARTNER_RATE_CARD"}},
+    {"id": "S2", "name": "Stay Two", "near_hospital": "H1", "distance_km": 1.8, "accessible": false, "kitchen": true,  "rate_per_night": {"low": 40, "high": 50, "confidence": "PARTNER_RATE_CARD"}},
+    {"id": "S3", "name": "Stay Three", "near_hospital": "H2", "distance_km": 0.4, "accessible": true,  "kitchen": true,  "rate_per_night": {"low": 60, "high": 85, "confidence": "PARTNER_RATE_CARD"}},
+    {"id": "S4", "name": "Stay Four", "near_hospital": "H3", "distance_km": 1.2, "accessible": true,  "kitchen": false, "rate_per_night": {"low": 35, "high": 45, "confidence": "PARTNER_RATE_CARD"}}
+  ],
+  "transfers": [
+    {"id": "T1", "name": "Standard cab package", "wheelchair": false, "price": {"low": 250, "high": 400, "confidence": "PARTNER_RATE_CARD"}},
+    {"id": "T2", "name": "Wheelchair-friendly cab package", "wheelchair": true, "price": {"low": 320, "high": 480, "confidence": "PARTNER_RATE_CARD"}}
+  ],
+  "flights": {"route": "NBO-BOM", "travellers": 2, "round_trip": true, "price": {"low": 900, "high": 1500, "confidence": "PROVIDER_INDICATIVE"}},
+  "package_fee": {"tier": "COMPLETE", "amount": 900},
+  "cost_rules": {
+    "nights": "Use the hospital's recovery_nights. If null, use 21 and add the assumption 'Planning buffer, not medical advice'.",
+    "stay": "nights x rate_per_night (low x low, high x high)",
+    "excl_hospital": "flights + stay + transfer + package_fee (low and high separately)",
+    "hospital": "The hospital's price range if present; if null, show 'Awaiting quote' and exclude it from totals",
+    "incl_hospital": "excl_hospital + hospital range, only when the hospital price is known",
+    "lowest_cost_rank": "Rank by the midpoint of incl_hospital; hospitals with unknown price are not eligible"
+  },
+  "placeholders": [
+    "{{hospital:<hospital_id>}}",
+    "{{accreditation:<hospital_id>}}",
+    "{{stay:<stay_id>}}",
+    "{{distance:<stay_id>}}",
+    "{{nights:<option_id>}}",
+    "{{arrive:<option_id>}}",
+    "{{total_excl_hospital:<option_id>}}",
+    "{{hospital_price:<option_id>}}"
+  ],
+  "forbidden_phrases": ["best", "number one", "no. 1", "guarantee", "guaranteed", "confirmed", "safe to travel", "fit to fly", "recover in", "you should have"],
+  "messages": {
+    "clinical_question": "That's a question for your surgeon. When you request this journey, we'll send it to the hospital and pass you their written answer word for word.",
+    "emergency": "This sounds urgent. Please contact your local emergency services or go to the nearest hospital now.",
+    "fallback": "A coordinator will prepare your plan within one business day."
+  }
+}

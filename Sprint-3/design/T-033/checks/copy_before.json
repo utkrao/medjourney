@@ -1,0 +1,3038 @@
+{
+ "drawn": [
+  {
+   "id": "asm_hospital_price_indicative.v2",
+   "part": "badge",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital's range, not a quote": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_hospital_price_indicative.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital prices are ranges each hospital gave us in writing. They are not quotes. Your hospital's written estimate replaces them.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_hospital_price_unknown.v2",
+   "part": "badge",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Awaiting quote": [
+     "03",
+     "04",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "asm_hospital_price_unknown.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "A hospital has not given us a price range yet, so its price is not in the total. We will ask it for a written estimate.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_hub_from_country.v2",
+   "part": "badge",
+   "source": "catalogue v1.4",
+   "texts": {
+    "City chosen for your country": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_hub_from_country.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "We planned your treatment in Mumbai, the city we use for travellers from your country.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_protocol_durations.v2",
+   "part": "badge",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital's written times": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_protocol_durations.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Stay times come from each hospital's own written ranges. This covers time in hospital and time in the city after discharge.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_return_unscheduled.v2",
+   "part": "badge",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Return date not set": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_return_unscheduled.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Your flight home has no date yet. We book it only after your hospital says you can travel.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_visa_fee_unknown.v2",
+   "part": "badge",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Visa fee not known yet, not in totals": [
+     "02",
+     "03",
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "asm_visa_fee_unknown.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "We don't know the visa fee yet, so it is not in the totals. Our team will check it.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "asm_wave4_book_own_flights.v2",
+   "part": "sentence",
+   "source": "catalogue v1.4",
+   "texts": {
+    "For now you book your own flights. They are not in the totals. We show which dates fit your plan.": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "c8.accept",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "I understand": [
+     "01",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "c8.alt_path",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Talk to a person": [
+     "01",
+     "02",
+     "03",
+     "04",
+     "05",
+     "06",
+     "08",
+     "09",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "c8.body",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Our AI planner drafts your journey from your answers (departure country, nationality, treatment, travellers, dates, budget). The AI runs outside India and gets them under a code, not your name. Please don't type names, contact details, passport numbers, documents or symptoms. Filters screen chat but can miss some. The planner gives no medical advice. Plans are drafts, not bookings. Without an account, we delete yours after 30 days.": [
+     "01",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "c8.chat_hint",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Please don't type names, contact details, passport numbers, documents or symptoms. Our filters can miss things. Learn more": [
+     "01",
+     "05",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "c8.chat_placeholder",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Ask about visas, flights or stays": [
+     "01",
+     "05",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "c8.dialog_label",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Planner notice": [
+     "01",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "c8.health_reminder",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Thank you. Please don't share symptoms or medical details here. We try to keep only the type of treatment. If you request this journey, you'll share reports safely with the hospitals you choose.": [
+     "05",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "c8.learn_more",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Learn more": [
+     "01",
+     "05",
+     "08",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "c8.not_advice",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "The planner can't answer medical questions. Your hospital's doctors make every medical decision.": [
+     "01",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "c8.redacted",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "We removed contact details or ID numbers before the planner read this.": [
+     "05"
+    ]
+   }
+  },
+  {
+   "id": "c8.required",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Please read the planner notice and choose \"I understand\" to start.": [
+     "01"
+    ]
+   }
+  },
+  {
+   "id": "c8.title",
+   "part": "text",
+   "source": "C8 v0.2",
+   "texts": {
+    "Before you start": [
+     "01",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "chip_attendant_limit_exceeded.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Up to 2 companions can travel on a medical attendant visa. Others need a different visa type": [
+     "01"
+    ]
+   }
+  },
+  {
+   "id": "chip_budget_below_low_estimate.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Even this option's lowest estimate is above your budget. We haven't changed any prices": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "chip_flight_lands_too_late.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Your flight lands too close to your first appointment": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "chip_return_unscheduled.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Return flight: date not set until your hospital says you can travel": [
+     "04",
+     "05"
+    ]
+   }
+  },
+  {
+   "id": "chip_visa_lead_not_met.v2",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "The visa may not be ready before you arrive": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "chip_visa_timing_at_risk.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "The visa may not be ready before you arrive": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "chip_wave4_flights_self_booked.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Flights you book yourself (not in totals)": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "cnf_partner_rate_card.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Partner rate": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "cnf_platform_estimate.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Our estimate": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "cnf_provider_indicative.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Provider's range": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "cnf_provider_quoted.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Written quote": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "cnf_range_from_history.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Typical range": [
+     "03",
+     "04",
+     "05",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "cnf_unknown.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Awaiting quote": [
+     "03",
+     "04",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "cst_awaiting_quote.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Awaiting quote": [
+     "03",
+     "04",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "cst_excludes.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Not included: Extra inpatient nights; Premium implant upgrade": [
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "cst_fixed.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "[US$ AMOUNT]": [
+     "03",
+     "10"
+    ],
+    "[US$ FEE]": [
+     "04",
+     "07",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "cst_includes.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Includes: Surgeon, anaesthesia and theatre fees; Standard implant; Inpatient room, twin sharing, with an attendant bed": [
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "cst_range.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "[US$ RANGE]": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "06",
+     "07",
+     "08",
+     "09",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "cst_valid_until.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Valid until 1 Jul 2027": [
+     "04",
+     "08"
+    ],
+    "Valid until 31 Dec 2027": [
+     "04",
+     "08"
+    ],
+    "Valid until 30 Sep 2027": [
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "dsc_ai_draft.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "This is a draft plan. MedJourney doesn't provide medical advice. Your hospital's doctors decide whether treatment is appropriate, when you can travel and when you can fly home.": [
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "dt_hospital_decides.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Set by your hospital. Planning range: 2–6 Sep 2027": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "dt_planned_range.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "26 Jul 2027 to 8 Aug 2027 (planned)": [
+     "04",
+     "08"
+    ],
+    "9 Aug 2027 to 2–6 Sep 2027 (planned)": [
+     "04"
+    ],
+    "9 Aug 2027 to 10–11 Aug 2027 (planned)": [
+     "04",
+     "05",
+     "08"
+    ],
+    "10 Aug 2027 to 11–12 Aug 2027 (planned)": [
+     "04"
+    ],
+    "11–12 Aug 2027 to 15–17 Aug 2027 (planned)": [
+     "04",
+     "05",
+     "08"
+    ],
+    "15–17 Aug 2027 to 2–6 Sep 2027 (planned)": [
+     "04",
+     "05"
+    ],
+    "16–18 Aug 2027 to 2–6 Sep 2027 (planned)": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "dt_planned_single.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "9 Aug 2027 (planned)": [
+     "04",
+     "05",
+     "06",
+     "08"
+    ],
+    "6 Aug 2027 (planned)": [
+     "04"
+    ],
+    "10 Aug 2027 (planned)": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "dt_unscheduled.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Date not set. Planning range: 2–6 Sep 2027": [
+     "04",
+     "05"
+    ]
+   }
+  },
+  {
+   "id": "err_slow.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "This is taking longer than usual.": [
+     "02"
+    ]
+   }
+  },
+  {
+   "id": "flg_conflict.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Needs attention": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "flg_locked.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Locked": [
+     "05",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "flg_needs_coordinator.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Needs our team": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "flg_to_be_confirmed_by_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "To be confirmed by your hospital": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "flg_unselected.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Not chosen yet": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "hdl_balanced.v1",
+   "part": "headline",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital B: a balance of cost, dates and distance": [
+     "02",
+     "03",
+     "08"
+    ],
+    "Hospital A: a balance of cost, dates and distance": [
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "hdl_logistics_only.v1",
+   "part": "headline",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Travel, stay and visa. Hospital not chosen yet": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "hdl_patient_choice.v1",
+   "part": "headline",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital D: the hospital you chose": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "lbl_balanced.v1",
+   "part": "chip",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Balanced": [
+     "02",
+     "03",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "lbl_earliest.v1",
+   "part": "chip",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Earliest dates": [
+     "03",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "lbl_logistics_only.v1",
+   "part": "chip",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Travel and stay only": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "lbl_lowest_cost.v1",
+   "part": "chip",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Lowest estimate": [
+     "03",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "lbl_patient_choice.v1",
+   "part": "chip",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Your chosen hospital": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "mis_budget.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "With a budget, we can show which options fit it.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "mis_stay_preferences.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Tell us what you need in a stay, such as a kitchen.": [
+     "03"
+    ]
+   }
+  },
+  {
+   "id": "ms_hospital_decides_tag.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital decides": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ms_travel_clearance_title.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Clearance to fly home": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "note_flight_home.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Flexible fare. We arrange airline help and the medical form with your hospital's advice.": [
+     "04",
+     "05"
+    ]
+   }
+  },
+  {
+   "id": "note_hospital_price.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "The hospital's own range, paid directly to it. Not a quote: your hospital's written estimate replaces it.": [
+     "02",
+     "03",
+     "04",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "note_stay_nights.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "1–2 nights, 1 room for 2": [
+     "04",
+     "05",
+     "08"
+    ],
+    "16–22 nights, 1 room for 2": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ntc_clinical_question.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "That's a question for your surgeon. When you request this journey, we'll send it to the hospital and pass you their written answer word for word.": [
+     "05",
+     "06",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "ntc_coordinator_fallback.v2",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "ntc_emergency.v2",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you're already in India, call [EMERGENCY NUMBER].": [
+     "06",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "ntc_hold_country.v2",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "We can't plan this journey online right now. Please leave your details. Our team will contact you within 2 business days.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "ntc_kill_switch.v2",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Our online planner is paused right now. Our team will prepare your plan within 2 business days.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "ntc_missing_hospital_price.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Awaiting quote. This hospital hasn't given us a price range yet, so it isn't in the total. We'll ask for a written estimate when you request this journey.": [
+     "03",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "ntc_missing_no_verified_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "We don't have a verified hospital for this treatment in this city yet. We've planned the travel, stay and visa. Our team will help you find a hospital.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "ntc_procedure_not_decided.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "You haven't chosen a treatment yet, so we've planned the travel, stay and visa. When you request this journey, our team will ask verified hospitals for an opinion and a written estimate.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "ntc_stretcher_needed.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Travel lying down needs special transport. Our team will contact you to plan it with you.": [
+     "01"
+    ]
+   }
+  },
+  {
+   "id": "ntc_unsupported_procedure.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Our online planner doesn't cover this treatment yet. Our team can help you plan it.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "ntc_wave4_book_own_flights.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "We'll plan everything in India. For now, please book your own flights. We'll show you which dates fit your plan.": [
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "pay_hospital_direct.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Paid directly to the hospital": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "06",
+     "07",
+     "08",
+     "09",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "pay_medjourney.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Paid to MedJourney": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "07",
+     "08",
+     "09",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "pay_official_portal.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Paid on the official visa website": [
+     "02",
+     "03",
+     "04",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "pay_user_arranged.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "You book and pay": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "prc_fixed_fee.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Fixed fee": [
+     "04",
+     "07",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "prc_in_hospital_package.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Included in the hospital's package": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "prc_not_in_totals.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Not in totals": [
+     "02",
+     "03",
+     "04",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "prc_official_fee.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Official fee": [
+     "03",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "prc_planning_buffer.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Planning buffer": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "prg_checking_hospitals.v1",
+   "part": "active",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Checking verified hospitals…": [
+     "02"
+    ]
+   }
+  },
+  {
+   "id": "prg_checking_hospitals.v1",
+   "part": "done",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Checked verified hospitals in Mumbai": [
+     "02",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "prg_composing.v1",
+   "part": "active",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Putting your plan together…": [
+     "02",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "prg_pricing.v1",
+   "part": "active",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Pricing flights and stays…": [
+     "02",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "prg_visa_timing.v1",
+   "part": "active",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Working out visa timing…": [
+     "02"
+    ]
+   }
+  },
+  {
+   "id": "prg_visa_timing.v1",
+   "part": "done",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Worked out visa timing": [
+     "02",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "rc_airline_assistance_medif.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Airline help and medical form": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "rc_care_plan_from_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Care plan from your hospital": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "rc_hospital_plan_and_dates.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Your hospital's treatment plan and dates": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "rc_hospital_written_estimate.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Your hospital's written estimate": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "rc_ticketing_after_payment.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Tickets issued after you pay": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "rc_travel_clearance.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Your hospital's clearance to fly home": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "rc_visa_decisions.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Visa decisions": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "sts_estimated.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Estimated": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "06",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "tot_not_available.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Not available yet": [
+     "03",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "tot_user_arranged.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Flights you book (not in totals)": [
+     "03",
+     "06"
+    ]
+   }
+  },
+  {
+   "id": "tot_with_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Estimated total with hospital": [
+     "02",
+     "03",
+     "04",
+     "06",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "tot_without_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Estimated total without hospital": [
+     "02",
+     "03",
+     "04",
+     "05",
+     "06",
+     "08",
+     "09",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ttl_care_physio.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Physiotherapy at home": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ttl_contingency.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Contingency": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ttl_flight_out.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Flight to Mumbai": [
+     "04",
+     "05",
+     "06",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "ttl_flight_return.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Flight home": [
+     "04",
+     "05"
+    ]
+   }
+  },
+  {
+   "id": "ttl_hospital_consult.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "First hospital appointment and tests before surgery": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ttl_hospital_treatment.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Surgery and hospital stay": [
+     "04",
+     "05",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "ttl_package_fee.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Journey Complete service fee": [
+     "04",
+     "07",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "ttl_stay_pre.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Stay before admission": [
+     "04",
+     "05",
+     "08",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "ttl_stay_recovery.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Stay after discharge": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ttl_transfer.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Airport pickup, drop and hospital cabs": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "ttl_visa.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Medical visas": [
+     "02",
+     "03",
+     "04",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_accreditation_checked.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "JCI-accredited · checked 12 Feb 2027": [
+     "02",
+     "03",
+     "08"
+    ],
+    "NABH-accredited · checked 3 Feb 2027": [
+     "03",
+     "08"
+    ],
+    "NABH-accredited · checked 20 Jan 2027": [
+     "03"
+    ],
+    "NABH-accredited · checked 8 Jan 2027": [
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_arrive_surgery_set.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Arrive 9 Aug 2027 · surgery date set by the hospital": [
+     "02",
+     "03",
+     "08"
+    ],
+    "Arrive 1 Aug 2027 · surgery date set by the hospital": [
+     "03",
+     "08"
+    ],
+    "Arrive 23 Aug 2027 · surgery date set by the hospital": [
+     "03"
+    ],
+    "Arrive 16 Aug 2027 · surgery date set by the hospital": [
+     "03"
+    ],
+    "Arrive 1 Mar 2027 · surgery date set by the hospital": [
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_estimates_not_quotes.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Estimates, not quotes. Nothing is booked or charged.": [
+     "02",
+     "03",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_least_certain_price.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "The least certain price in this option.": [
+     "02",
+     "03",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_local_estimate.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "About [KES RANGE] at today's rate": [
+     "02",
+     "03",
+     "08"
+    ],
+    "About [BDT RANGE] at today's rate": [
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_price_certainty.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Price certainty": [
+     "02",
+     "03",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_reply_by_email.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Our team replies by email within 2 business days.": [
+     "01",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "ui_who_you_pay.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Who you pay": [
+     "02",
+     "03",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "ui_without_hospital_scope.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Travel, stay, care and our fee": [
+     "02",
+     "03",
+     "08",
+     "10"
+    ]
+   }
+  },
+  {
+   "id": "vis_apply_window.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Apply 4–120 days before you travel.": [
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "vis_route_e_medical.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Apply online. The patient needs an e-Medical visa. Each companion needs an e-Medical Attendant visa.": [
+     "04",
+     "08"
+    ]
+   }
+  },
+  {
+   "id": "why_accessible_stay.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Stay A has step-free access and an accessible room.": [
+     "04",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "why_accredited_verified.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Hospital B is JCI-accredited (checked 12 Feb 2027).": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "why_language_match_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Staff at Hospital B speak your language.": [
+     "04"
+    ]
+   }
+  },
+  {
+   "id": "why_lowest_range_provider.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Stay A has the lowest rate of the verified choices.": [
+     "04",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "why_near_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "Stay A is [DISTANCE] from the hospital.": [
+     "04",
+     "09"
+    ]
+   }
+  },
+  {
+   "id": "why_patient_preference_hospital.v1",
+   "part": "text",
+   "source": "catalogue v1.4",
+   "texts": {
+    "You asked for Hospital D.": [
+     "03"
+    ]
+   }
+  }
+ ],
+ "near": [
+  [
+   "02",
+   "ui_ai_draft_label.v1",
+   0.94,
+   "AI draft — not confirmed"
+  ],
+  [
+   "02",
+   "prg_checking_hospitals.v1",
+   0.93,
+   "“Checking verified hospitals.”"
+  ],
+  [
+   "02",
+   "prg_checking_hospitals.v1",
+   0.8,
+   "“Checking verified hospitals.”"
+  ],
+  [
+   "03",
+   "ui_ai_draft_label.v1",
+   0.94,
+   "AI draft — not confirmed"
+  ],
+  [
+   "03",
+   "why_lowest_range_hospital.v1",
+   0.83,
+   "Hospital C: the lowest estimated total of these options"
+  ],
+  [
+   "05",
+   "ui_ai_draft_label.v1",
+   0.94,
+   "AI draft — not confirmed"
+  ],
+  [
+   "05",
+   "ntc_no_alternative.v1",
+   0.89,
+   "We couldn't find another checked stay that fits. Your stay hasn't changed."
+  ],
+  [
+   "05",
+   "ntc_change_failed.v1",
+   0.82,
+   "We couldn't make that change. Your plan hasn't changed. Try again or talk to a person."
+  ],
+  [
+   "05",
+   "err_offline_save.v1",
+   0.85,
+   "You're offline. Connect to send your message."
+  ],
+  [
+   "05",
+   "err_offline_send.v1",
+   0.89,
+   "You're offline. Connect to send your message."
+  ],
+  [
+   "08",
+   "ui_ai_draft_label.v1",
+   0.94,
+   "AI draft — not confirmed"
+  ],
+  [
+   "08",
+   "ui_ai_draft_label.v1",
+   0.94,
+   "AI draft — not confirmed"
+  ],
+  [
+   "10",
+   "ui_ai_draft_label.v1",
+   0.94,
+   "AI draft — not confirmed"
+  ]
+ ],
+ "banned": [
+  [
+   "02",
+   "email promise with no record",
+   "This is taking longer than usual. You can wait, or we'll send your plan by email."
+  ],
+  [
+   "02",
+   "email promise with no record",
+   "You can wait, or we'll send your plan by email."
+  ],
+  [
+   "02",
+   "email promise with no record",
+   "Email me my plan"
+  ],
+  [
+   "02",
+   "email promise with no record",
+   "Email me my plan"
+  ],
+  [
+   "04",
+   "margin line (C-12)",
+   "Our margin is shown on every line of your quote."
+  ],
+  [
+   "04",
+   "margin line (C-12)",
+   "Our margin is shown on every line of your quote."
+  ],
+  [
+   "04",
+   "6-month re-check claim",
+   "We check every hospital at the source, and again every 6 months."
+  ],
+  [
+   "04",
+   "6-month re-check claim",
+   "We check every hospital at the source, and again every 6 months."
+  ],
+  [
+   "05",
+   "C8 v0.2 health reminder (catalogue v2 ships)",
+   "Thank you. Please don't share symptoms or medical details here. We try to keep only the type of treatment. If you request this journey, you'll share reports safely with the hospitals you choose."
+  ],
+  [
+   "05",
+   "C8 v0.2 health reminder (catalogue v2 ships)",
+   "Thank you. Please don't share symptoms or medical details here. We try to keep only the type of treatment. If you request this journey, you'll share reports safely with the hospitals you choose."
+  ],
+  [
+   "06",
+   "C8 v0.2 health reminder (catalogue v2 ships)",
+   "Thank you. Please don't share symptoms or medical details here. We try to keep only the type of treatment. If you request this journey, you'll share reports safely with the hospitals you choose."
+  ],
+  [
+   "06",
+   "C8 v0.2 health reminder (catalogue v2 ships)",
+   "Thank you. Please don't share symptoms or medical details here. We try to keep only the type of treatment. If you request this journey, you'll share reports safely with the hospitals you choose."
+  ],
+  [
+   "07",
+   "margin line (C-12)",
+   "You get one quote for everything. Every line shows the price, who you pay and our margin."
+  ],
+  [
+   "07",
+   "margin line (C-12)",
+   "You get one quote for everything. Every line shows the price, who you pay and our margin."
+  ],
+  [
+   "07",
+   "margin line (C-12)",
+   "At cost plus our margin, shown on every line of your quote"
+  ],
+  [
+   "07",
+   "margin line (C-12)",
+   "At cost plus our margin, shown on every line of your quote"
+  ],
+  [
+   "09",
+   "margin line (C-12)",
+   "You get one quote for everything. Every line shows the price, who you pay and our margin."
+  ],
+  [
+   "09",
+   "margin line (C-12)",
+   "You get one quote for everything. Every line shows the price, who you pay and our margin."
+  ],
+  [
+   "09",
+   "margin line (C-12)",
+   "At cost plus our margin, shown on every line of your quote"
+  ],
+  [
+   "09",
+   "margin line (C-12)",
+   "At cost plus our margin, shown on every line of your quote"
+  ]
+ ],
+ "promises": [
+  [
+   "01",
+   "Free. No sign-up needed. Our team replies by email within 2 business days."
+  ],
+  [
+   "01",
+   "Travel lying down needs special transport. Our team will contact you to plan it with you."
+  ],
+  [
+   "06",
+   "We can't plan this journey online right now. Please leave your details. Our team will contact you within 2 business days."
+  ],
+  [
+   "06",
+   "We reply by email. We use it only for your journey."
+  ],
+  [
+   "06",
+   "Our team will prepare your plan"
+  ],
+  [
+   "06",
+   "Our online planner is paused right now. Our team will prepare your plan within 2 business days."
+  ],
+  [
+   "06",
+   "We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged."
+  ],
+  [
+   "07",
+   "Your plan (version 2) goes with your request. Our team checks it and replies by email within 2 business days."
+  ],
+  [
+   "08",
+   "Free. No sign-up needed. Our team replies by email within 2 business days."
+  ],
+  [
+   "09",
+   "Your plan (version 2) goes with your request. Our team checks it and replies by email within 2 business days."
+  ]
+ ],
+ "chrome": {
+  "Main state: answers filled in, planner notice not yet accepted (consent needed)": [
+   "01"
+  ],
+  "[Wordmark: after trademark check]": [
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "08",
+   "09",
+   "10"
+  ],
+  "Language: English. Change to Bengali": [
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "08",
+   "09",
+   "10"
+  ],
+  "English · বাংলা": [
+   "01",
+   "02",
+   "03",
+   "04",
+   "05"
+  ],
+  "Sign in": [
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "07"
+  ],
+  "Plan your journey": [
+   "01",
+   "08"
+  ],
+  "All questions are needed unless marked optional.": [
+   "01"
+  ],
+  "Travelling from": [
+   "01",
+   "08"
+  ],
+  "Kenya": [
+   "01",
+   "08"
+  ],
+  "Used for flights and visa timing.": [
+   "01",
+   "08"
+  ],
+  "Nearest airport (optional)": [
+   "01"
+  ],
+  "Nairobi (NBO)": [
+   "01"
+  ],
+  "Nationality": [
+   "01",
+   "08"
+  ],
+  "Kenyan": [
+   "01",
+   "08"
+  ],
+  "This sets your visa route. We copied it from above.": [
+   "01",
+   "08"
+  ],
+  "Treatment": [
+   "01",
+   "08"
+  ],
+  "Knee replacement": [
+   "01",
+   "02",
+   "03",
+   "04",
+   "05",
+   "08",
+   "10"
+  ],
+  "Not sure? Choose “Not sure yet”.": [
+   "01",
+   "08"
+  ],
+  "Patient": [
+   "01"
+  ],
+  "1 patient": [
+   "01"
+  ],
+  "Companions": [
+   "01",
+   "08"
+  ],
+  "One fewer companion": [
+   "01",
+   "08"
+  ],
+  "1": [
+   "01",
+   "07",
+   "08",
+   "09"
+  ],
+  "One more companion": [
+   "01",
+   "08"
+  ],
+  "Usually up to 2 companions can come with you.": [
+   "01",
+   "08"
+  ],
+  "Patient's age": [
+   "01",
+   "08"
+  ],
+  "0–17": [
+   "01"
+  ],
+  "18–39": [
+   "01"
+  ],
+  "40–59": [
+   "01"
+  ],
+  "60–74": [
+   "01",
+   "08"
+  ],
+  "75+": [
+   "01"
+  ],
+  "Help getting around (optional)": [
+   "01"
+  ],
+  "Walking aid": [
+   "01"
+  ],
+  "Wheelchair": [
+   "01"
+  ],
+  "Stretcher": [
+   "01"
+  ],
+  "When do you want to travel?": [
+   "01",
+   "08"
+  ],
+  "Exact dates": [
+   "01",
+   "08"
+  ],
+  "A date window": [
+   "01",
+   "08"
+  ],
+  "Flexible": [
+   "01",
+   "08"
+  ],
+  "From": [
+   "01",
+   "08"
+  ],
+  "Aug 2027": [
+   "01",
+   "08"
+  ],
+  "To": [
+   "01",
+   "08"
+  ],
+  "Sep 2027": [
+   "01",
+   "08"
+  ],
+  "Add a budget, a city, a hospital, stay needs or a package (optional)": [
+   "01"
+  ],
+  "Plan my journey": [
+   "01",
+   "08"
+  ],
+  "Tell us more (optional)": [
+   "01"
+  ],
+  "Add wishes like a kitchen, step-free rooms or a budget. You can also ask about visas, flights and stays.": [
+   "01"
+  ],
+  "The chat opens after you accept the planner notice.": [
+   "01"
+  ],
+  "Stay near the hospital": [
+   "01"
+  ],
+  "Kitchen": [
+   "01"
+  ],
+  "Step-free rooms": [
+   "01"
+  ],
+  "Set a budget": [
+   "01"
+  ],
+  "Message the planner": [
+   "01",
+   "09"
+  ],
+  "Send message": [
+   "01",
+   "05",
+   "09"
+  ],
+  "What you'll get": [
+   "01"
+  ],
+  "Up to 3 options, with hospitals we have checked": [
+   "01"
+  ],
+  "A day-by-day plan": [
+   "01"
+  ],
+  "Costs that show how sure each price is": [
+   "01"
+  ],
+  "Nothing is booked or charged": [
+   "01"
+  ],
+  "2 answers need attention.": [
+   "01"
+  ],
+  "Choose a country": [
+   "01"
+  ],
+  "Choose the country you're travelling from.": [
+   "01"
+  ],
+  "Accepted. You can plan and chat now.": [
+   "01"
+  ],
+  "Thanks. Tell me what matters to you, like a stay near the hospital or a budget. I can't answer medical questions. Your hospital will.": [
+   "01"
+  ],
+  "3": [
+   "01",
+   "07",
+   "09"
+  ],
+  "Leave your details": [
+   "01",
+   "06"
+  ],
+  "Not sure yet": [
+   "01"
+  ],
+  "We'll plan the travel, stay and visa. Hospitals give their opinion when you request this journey.": [
+   "01"
+  ],
+  "You're offline. Your answers are kept on this device. Connect to plan your journey.": [
+   "01"
+  ],
+  "You've made 3 plans today on this device. Sign up to make more, or talk to a person.": [
+   "01"
+  ],
+  "Sign up": [
+   "01"
+  ],
+  "Main state: 2 stages done, pricing in progress, option 1 has arrived (about 20 s)": [
+   "02"
+  ],
+  "Your answers": [
+   "02",
+   "03",
+   "04",
+   "05"
+  ],
+  "Nairobi → Mumbai": [
+   "02",
+   "03",
+   "04",
+   "05",
+   "08"
+  ],
+  "Patient + 1 companion": [
+   "02",
+   "03",
+   "04",
+   "05",
+   "10"
+  ],
+  "Aug–Sep 2027": [
+   "02",
+   "03",
+   "04",
+   "05",
+   "08"
+  ],
+  "Journey Complete": [
+   "02",
+   "03",
+   "04",
+   "05"
+  ],
+  "Edit answers": [
+   "02",
+   "03",
+   "04",
+   "05"
+  ],
+  "AI draft — not confirmed": [
+   "02",
+   "03",
+   "05",
+   "08",
+   "10"
+  ],
+  "Working on your plan": [
+   "02",
+   "08"
+  ],
+  "This usually takes under a minute. You can stop at any time.": [
+   "02",
+   "08"
+  ],
+  "Stop planning": [
+   "02",
+   "08"
+  ],
+  "Your options": [
+   "02"
+  ],
+  "Options appear here as soon as each one is ready.": [
+   "02"
+  ],
+  "View plan": [
+   "02",
+   "03",
+   "08"
+  ],
+  "Option 2 is on its way": [
+   "02",
+   "03",
+   "08"
+  ],
+  "Option 3 is on its way": [
+   "02"
+  ],
+  "Keep waiting": [
+   "02"
+  ],
+  "Email me my plan": [
+   "02"
+  ],
+  "You stopped planning. Your answers are saved.": [
+   "02"
+  ],
+  "Start again": [
+   "02"
+  ],
+  "Connection lost. We'll keep trying. Your answers are safe.": [
+   "02"
+  ],
+  "Try again": [
+   "02",
+   "05"
+  ],
+  "We couldn't finish your plan. Try again, or ask our team to prepare it.": [
+   "02"
+  ],
+  "Ask our team": [
+   "02",
+   "03"
+  ],
+  "We found 2 options for your answers.": [
+   "02"
+  ],
+  "We have fewer verified hospitals for these answers. Our team can look for more.": [
+   "02"
+  ],
+  "Plan ready: 3 options.": [
+   "02"
+  ],
+  "Focus moves to the heading “Three options for you”.": [
+   "02"
+  ],
+  "“Checking verified hospitals.”": [
+   "02"
+  ],
+  "“Option 1 of 3 is ready: Balanced, Hospital B.”": [
+   "02"
+  ],
+  "“Plan ready: 3 options.”": [
+   "02"
+  ],
+  "Main state: 3 options, one hospital price awaiting a quote (partial)": [
+   "03"
+  ],
+  "Three options for you": [
+   "03",
+   "08",
+   "10"
+  ],
+  "Compare them side by side. Each one is a full plan you can change.": [
+   "03"
+  ],
+  "Viewing this plan": [
+   "03",
+   "08",
+   "10"
+  ],
+  "Hospital A: the earliest planned dates of these options": [
+   "03",
+   "08"
+  ],
+  "Hospital C: the lowest estimated total of these options": [
+   "03"
+  ],
+  "Compare side by side": [
+   "03"
+  ],
+  "Balanced · Hospital B": [
+   "03",
+   "04",
+   "05"
+  ],
+  "Earliest dates · Hospital A": [
+   "03",
+   "04",
+   "05"
+  ],
+  "Lowest estimate · Hospital C": [
+   "03",
+   "04",
+   "05"
+  ],
+  "Arrive": [
+   "03"
+  ],
+  "9 Aug 2027": [
+   "03"
+  ],
+  "1 Aug 2027": [
+   "03"
+  ],
+  "23 Aug 2027": [
+   "03"
+  ],
+  "Accreditation": [
+   "03"
+  ],
+  "JCI, checked 12 Feb 2027": [
+   "03"
+  ],
+  "NABH, checked 3 Feb 2027": [
+   "03"
+  ],
+  "NABH, checked 20 Jan 2027": [
+   "03"
+  ],
+  "Flights from Nairobi": [
+   "03"
+  ],
+  "Nonstop": [
+   "03"
+  ],
+  "1 stop": [
+   "03"
+  ],
+  "Stay to hospital": [
+   "03"
+  ],
+  "[DISTANCE]": [
+   "03"
+  ],
+  "Hospital price": [
+   "03"
+  ],
+  "What we assumed": [
+   "03"
+  ],
+  "Show all 15 assumptions": [
+   "03"
+  ],
+  "Tell us in the chat if any of this is wrong.": [
+   "03"
+  ],
+  "What would help": [
+   "03"
+  ],
+  "Answer a question to update all 3 options:": [
+   "03"
+  ],
+  "Do you have a budget?": [
+   "03"
+  ],
+  "Do you need step-free rooms?": [
+   "03"
+  ],
+  "Is a kitchen important?": [
+   "03"
+  ],
+  "We found 1 option for your answers.": [
+   "03"
+  ],
+  "Our team can look for more.": [
+   "03"
+  ],
+  "Every option is above your budget of [US$ BUDGET]. You can change your answers or talk to a person.": [
+   "03"
+  ],
+  "Arrive 9 Aug 2027 · hospital dates not set": [
+   "03",
+   "06"
+  ],
+  "You're offline. This is your plan as saved at 14:32. Prices may have changed.": [
+   "03"
+  ],
+  "This plan has expired. Plans without an account are kept for 30 days.": [
+   "03"
+  ],
+  "Start a new plan": [
+   "03"
+  ],
+  "You're viewing a plan someone shared with you. Sign in to make your own copy.": [
+   "03",
+   "04"
+  ],
+  "Main state: Balanced option, “Why this?” pressed on the stay (drawer shown below as state A)": [
+   "04"
+  ],
+  "Options": [
+   "04",
+   "05",
+   "08"
+  ],
+  "Your plan with Hospital B": [
+   "04",
+   "08"
+  ],
+  "Every item shows its status, how sure its price is, and who you pay.": [
+   "04"
+  ],
+  "Day by day": [
+   "04",
+   "05"
+  ],
+  "Why this?": [
+   "04",
+   "05",
+   "08"
+  ],
+  "Lock": [
+   "04",
+   "05",
+   "08"
+  ],
+  "Change": [
+   "04",
+   "05",
+   "08"
+  ],
+  "Flight partner A": [
+   "04",
+   "05",
+   "08"
+  ],
+  "Cab partner A": [
+   "04"
+  ],
+  "Stay A": [
+   "04",
+   "08"
+  ],
+  "Hospital B": [
+   "04",
+   "08"
+  ],
+  "Care partner A": [
+   "04"
+  ],
+  "What it costs": [
+   "04",
+   "08"
+  ],
+  "Show in KES": [
+   "04"
+  ],
+  "Estimates as of 23 Dec 2026. Exchange rate: [FX RATE] on [DATE].": [
+   "04"
+  ],
+  "Item": [
+   "04"
+  ],
+  "Estimate": [
+   "04"
+  ],
+  "How sure": [
+   "04"
+  ],
+  "Our margin is shown on every line of your quote.": [
+   "04"
+  ],
+  "About [KES RANGE]": [
+   "04",
+   "08"
+  ],
+  "Estimates, not a quote. We confirm every price before you pay. Pay hospital charges only to the hospital's own account.": [
+   "04"
+  ],
+  "Personal spending and anything not listed here are not in this plan.": [
+   "04"
+  ],
+  "What does “how sure” mean?": [
+   "04"
+  ],
+  "Request this journey": [
+   "04",
+   "07",
+   "08",
+   "09",
+   "10"
+  ],
+  "Nothing is booked or charged when you request.": [
+   "04"
+  ],
+  "Save plan": [
+   "04"
+  ],
+  "Share or download": [
+   "04"
+  ],
+  "Still to be confirmed": [
+   "04"
+  ],
+  "Why this stay?": [
+   "04",
+   "09"
+  ],
+  "Close": [
+   "04",
+   "07",
+   "09"
+  ],
+  "Why we chose it": [
+   "04",
+   "09"
+  ],
+  "How we know this": [
+   "04",
+   "09"
+  ],
+  "Rate from our partner's rate card, checked 20 Jan 2027.": [
+   "04",
+   "09"
+  ],
+  "Other choices": [
+   "04",
+   "09"
+  ],
+  "2 other checked stays fit your needs. Ask in the chat, or press Change.": [
+   "04",
+   "09"
+  ],
+  "What can change": [
+   "04",
+   "09"
+  ],
+  "We confirm the price when we book, after you accept a full quote.": [
+   "04",
+   "09"
+  ],
+  "Why Hospital B?": [
+   "04"
+  ],
+  "We check every hospital at the source, and again every 6 months.": [
+   "04"
+  ],
+  "How we list hospitals": [
+   "04"
+  ],
+  "We don't rank hospitals by who pays us. No hospital pays us to be listed.": [
+   "04"
+  ],
+  "Medical decisions": [
+   "04"
+  ],
+  "This is not medical advice. Hospital B's doctors decide if this treatment is right for you.": [
+   "04"
+  ],
+  "How sure is each price?": [
+   "04"
+  ],
+  "From most sure to least sure.": [
+   "04"
+  ],
+  "The provider sent a written price for you.": [
+   "04"
+  ],
+  "A range the provider gave us in writing. Not held for you.": [
+   "04"
+  ],
+  "From our partner's rate card.": [
+   "04"
+  ],
+  "Based on recent prices for this route or service.": [
+   "04"
+  ],
+  "Our planning estimate. Never used for hospital prices.": [
+   "04"
+  ],
+  "No price yet. Not in any total.": [
+   "04"
+  ],
+  "You changed this date. Undo the change, or choose another date.": [
+   "04"
+  ],
+  "Undo this change": [
+   "04",
+   "05",
+   "09"
+  ],
+  "You're offline. You can read your plan. Changes, chat and requests need a connection.": [
+   "04"
+  ],
+  "Main state: 2 items locked, the stay changed by chat, recovery stay being regenerated, a medical question refused": [
+   "05"
+  ],
+  "Version 2 · changed just now": [
+   "05"
+  ],
+  "2 items locked": [
+   "05"
+  ],
+  "Unlock to change": [
+   "05"
+  ],
+  "Stay B": [
+   "05"
+  ],
+  "Changed in version 2": [
+   "05"
+  ],
+  "Hospital B. It stays in your plan when you ask for changes.": [
+   "05"
+  ],
+  "Finding another stay…": [
+   "05"
+  ],
+  "Stop": [
+   "05"
+  ],
+  "Showing 5 of 10 items.": [
+   "05"
+  ],
+  "Change your plan": [
+   "05",
+   "09"
+  ],
+  "Chat with the planner": [
+   "05",
+   "09"
+  ],
+  "Keep Hospital B and show me a stay with a kitchen.": [
+   "05",
+   "09"
+  ],
+  "You locked Hospital B.": [
+   "05",
+   "09"
+  ],
+  "Done. I found a stay with a kitchen near your hospital. Your locked items stayed the same. See what changed below.": [
+   "05",
+   "09"
+  ],
+  "What changed": [
+   "05",
+   "09"
+  ],
+  "Version 2": [
+   "05",
+   "09"
+  ],
+  "Stay A → Stay B": [
+   "05",
+   "09"
+  ],
+  "Stay cost": [
+   "05",
+   "09"
+  ],
+  "[US$ RANGE] → [US$ RANGE]": [
+   "05",
+   "09"
+  ],
+  "No change: Hospital B, flights, dates.": [
+   "05",
+   "09"
+  ],
+  "Saved as version 2. You can undo it.": [
+   "05",
+   "09"
+  ],
+  "Can I fly home 5 days after surgery?": [
+   "05",
+   "06",
+   "09"
+  ],
+  "Question for your hospital": [
+   "05",
+   "06",
+   "09"
+  ],
+  "Your plan has not changed.": [
+   "05",
+   "06",
+   "09"
+  ],
+  "Make it cheaper": [
+   "05",
+   "09"
+  ],
+  "Move it to May": [
+   "05",
+   "09"
+  ],
+  "Add a traveller": [
+   "05",
+   "09"
+  ],
+  "Show a stay with a kitchen": [
+   "05",
+   "09"
+  ],
+  "Ask about your plan or ask for a change": [
+   "05",
+   "09"
+  ],
+  "Not locked": [
+   "05"
+  ],
+  "Locked items stay the same when you ask for changes.": [
+   "05"
+  ],
+  "Stay C": [
+   "05"
+  ],
+  "New": [
+   "05"
+  ],
+  "Saved as version 3. You can undo it.": [
+   "05"
+  ],
+  "We couldn't find another checked stay that fits. Your stay hasn't changed.": [
+   "05"
+  ],
+  "Your hospital is locked, so I kept it. I looked for lower stay and cab costs instead. Unlock the hospital to see other hospitals.": [
+   "05"
+  ],
+  "My number is [contact]. Please send me the plan.": [
+   "05"
+  ],
+  "We couldn't make that change. Your plan hasn't changed. Try again or talk to a person.": [
+   "05"
+  ],
+  "You're offline. Connect to send your message.": [
+   "05"
+  ],
+  "Call [EMERGENCY NUMBER]": [
+   "06",
+   "09"
+  ],
+  "We have paused your plan. Your answers are saved.": [
+   "06",
+   "09"
+  ],
+  "Back to my plan": [
+   "06",
+   "09"
+  ],
+  "We'll plan this with you": [
+   "06"
+  ],
+  "First name": [
+   "06",
+   "07"
+  ],
+  "Email": [
+   "06",
+   "07"
+  ],
+  "name@example.com": [
+   "06",
+   "07"
+  ],
+  "We reply by email. We use it only for your journey.": [
+   "06"
+  ],
+  "Language": [
+   "06"
+  ],
+  "English": [
+   "06"
+  ],
+  "I agree to the privacy notice.": [
+   "06"
+  ],
+  "Send my details": [
+   "06"
+  ],
+  "Our team will prepare your plan": [
+   "06"
+  ],
+  "Ask our team to find a hospital": [
+   "06"
+  ],
+  "Save your plan": [
+   "07"
+  ],
+  "Your plan stays with you when you sign up. Plans without an account are deleted after 30 days.": [
+   "07"
+  ],
+  "Who is this plan for?": [
+   "07"
+  ],
+  "Me. I'm the patient.": [
+   "07"
+  ],
+  "Someone else. I'm arranging it for them.": [
+   "07"
+  ],
+  "I agree to the terms and the privacy notice.": [
+   "07"
+  ],
+  "Email me a sign-in link": [
+   "07"
+  ],
+  "We'll fill in your country and language from your plan.": [
+   "07"
+  ],
+  "I already have an account. Sign in": [
+   "07"
+  ],
+  "Nothing is booked and nothing is charged now.": [
+   "07",
+   "09"
+  ],
+  "What happens next": [
+   "07",
+   "09"
+  ],
+  "You choose up to 3 hospitals and agree to share your request with them.": [
+   "07",
+   "09"
+  ],
+  "2": [
+   "07",
+   "09"
+  ],
+  "We send your request. Hospitals reply with written estimates.": [
+   "07",
+   "09"
+  ],
+  "You get one quote for everything. Every line shows the price, who you pay and our margin.": [
+   "07",
+   "09"
+  ],
+  "4": [
+   "07",
+   "09"
+  ],
+  "You decide. We book only after you accept the quote and pay.": [
+   "07",
+   "09"
+  ],
+  "If you go ahead": [
+   "07",
+   "09"
+  ],
+  "Travel, stay and care": [
+   "07",
+   "09"
+  ],
+  "At cost plus our margin, shown on every line of your quote": [
+   "07",
+   "09"
+  ],
+  "You pay the hospital yourself. Never to MedJourney.": [
+   "07",
+   "09"
+  ],
+  "Your plan (version 2) goes with your request. Our team checks it and replies by email within 2 business days.": [
+   "07",
+   "09"
+  ],
+  "Continue": [
+   "07",
+   "09"
+  ],
+  "Not now": [
+   "07",
+   "09"
+  ],
+  "Talk to a person first": [
+   "07",
+   "09"
+  ],
+  "Check your email": [
+   "07"
+  ],
+  "We sent a sign-in link to name@example.com. The link works for [N] minutes.": [
+   "07"
+  ],
+  "Send a new link": [
+   "07"
+  ],
+  "Wrong email? Change it": [
+   "07"
+  ],
+  "Plan saved to your account.": [
+   "07"
+  ],
+  "My plans": [
+   "07"
+  ],
+  "Enter an email address like name@example.com.": [
+   "07"
+  ],
+  "That link has expired. Send a new one to sign in.": [
+   "07"
+  ],
+  "This email already has an account. Sign in to add this plan to it.": [
+   "07"
+  ],
+  "You'll sign up first. Your plan comes with you.": [
+   "07"
+  ],
+  "Continue to sign up": [
+   "07"
+  ],
+  "Next screen: Request details": [
+   "07"
+  ],
+  "Choose hospitals (up to 3), consents C2 and C3, optional reports (C4). Designed in Sprint 2 (T-015).": [
+   "07"
+  ],
+  "More preferences (optional)": [
+   "08"
+  ],
+  "Patient + 1": [
+   "08"
+  ],
+  "Show all 10 items": [
+   "08"
+  ],
+  "Never to MedJourney": [
+   "08"
+  ],
+  "See every line": [
+   "08"
+  ],
+  "Nothing is booked or charged.": [
+   "08",
+   "10"
+  ],
+  "Save": [
+   "08",
+   "10"
+  ],
+  "Close chat": [
+   "09"
+  ],
+  "My father has chest pain and can’t breathe.": [
+   "09"
+  ],
+  "Planning is paused": [
+   "09"
+  ],
+  "ভাষা: বাংলা। ইংরেজিতে বদলান": [
+   "10"
+  ],
+  "একজন মানুষের সাথে কথা বলুন": [
+   "10"
+  ],
+  "ঢাকা → কলকাতা": [
+   "10"
+  ],
+  "হাঁটু প্রতিস্থাপন": [
+   "10"
+  ],
+  "রোগী + ১ জন সঙ্গী": [
+   "10"
+  ],
+  "মার্চ ২০২৭": [
+   "10"
+  ],
+  "এআই খসড়া — নিশ্চিত নয়": [
+   "10"
+  ],
+  "আনুমানিক দাম, কোটেশন নয়। কিছুই বুক বা চার্জ করা হয়নি।": [
+   "10"
+  ],
+  "আপনার জন্য তিনটি বিকল্প": [
+   "10"
+  ],
+  "ভারসাম্যপূর্ণ": [
+   "10"
+  ],
+  "আনুমানিক": [
+   "10"
+  ],
+  "হাসপাতাল A: খরচ, তারিখ ও দূরত্বের ভারসাম্য": [
+   "10"
+  ],
+  "NABH স্বীকৃত · যাচাই ৮ জানুয়ারি ২০২৭": [
+   "10"
+  ],
+  "পৌঁছানো ১ মার্চ ২০২৭ · অস্ত্রোপচারের তারিখ ঠিক করবে হাসপাতাল": [
+   "10"
+  ],
+  "হাসপাতালসহ আনুমানিক মোট": [
+   "10"
+  ],
+  "আজকের রেটে প্রায় [৳ RANGE]": [
+   "10"
+  ],
+  "হাসপাতাল ছাড়া আনুমানিক মোট": [
+   "10"
+  ],
+  "কাকে দেবেন": [
+   "10"
+  ],
+  "MedJourney-কে দেবেন": [
+   "10"
+  ],
+  "যাতায়াত, থাকা, যত্ন ও আমাদের ফি": [
+   "10"
+  ],
+  "মেডিকেল ভিসা": [
+   "10"
+  ],
+  "সরকারি ভিসা ওয়েবসাইটে দেবেন": [
+   "10"
+  ],
+  "সরকারি ফি": [
+   "10"
+  ],
+  "সরাসরি হাসপাতালকে দেবেন": [
+   "10"
+  ],
+  "হাসপাতালের নিজের দেওয়া পরিসীমা, সরাসরি হাসপাতালকে দেবেন। এটি কোটেশন নয়: আপনার হাসপাতালের লিখিত এস্টিমেট এর জায়গা নেবে।": [
+   "10"
+  ],
+  "হাসপাতালের দেওয়া পরিসীমা": [
+   "10"
+  ],
+  "দামের নিশ্চয়তা": [
+   "10"
+  ],
+  "পার্টনারের রেট": [
+   "10"
+  ],
+  "এই বিকল্পে সবচেয়ে কম নিশ্চিত দাম।": [
+   "10"
+  ],
+  "এই পরিকল্পনাটি দেখছেন": [
+   "10"
+  ],
+  "এই যাত্রার অনুরোধ করুন": [
+   "10"
+  ],
+  "কিছুই বুক বা চার্জ করা হয় না।": [
+   "10"
+  ],
+  "সংরক্ষণ": [
+   "10"
+  ],
+  "Dhaka → Kolkata": [
+   "10"
+  ],
+  "March 2027": [
+   "10"
+  ]
+ }
+}

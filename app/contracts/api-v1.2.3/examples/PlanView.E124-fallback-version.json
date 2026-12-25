@@ -1,0 +1,172 @@
+{
+ "plan_session": {
+  "plan_id": "pln_E124_example",
+  "state": "ANONYMOUS",
+  "language": "en",
+  "created_at": "2027-07-01T04:30:55Z",
+  "expires_at": "2027-07-31T04:30:55Z",
+  "current_version": 1,
+  "read_only": true,
+  "read_only_reason": "NOT_EDITABLE_OUTCOME",
+  "journey_id": null,
+  "active_run_id": null,
+  "undo": {
+   "available": false,
+   "restores_version": null
+  },
+  "chat": {
+   "enabled": false,
+   "disabled_reason": "READ_ONLY",
+   "turns_today": 0,
+   "turns_limit": 30
+  }
+ },
+ "plan": {
+  "schema_version": "RenderedPlan.v1",
+  "plan_id": "pln_E124_example",
+  "itinerary_id": "iti_E124_example",
+  "version": 1,
+  "parent_version": null,
+  "created_at": "2027-07-01T04:31:10Z",
+  "created_by": "AI",
+  "origin": "AI_PLANNER",
+  "review_state": "PENDING_COORDINATOR",
+  "ai_trace_id": "trc_E124_example",
+  "generated_by": {
+   "mode": "COORDINATOR",
+   "model": "claude-opus-5-5",
+   "answered_by_model": "claude-opus-5-5",
+   "effort": "medium",
+   "prompt_version": "compose.v1.3",
+   "schema_version": "PlanComposition.v1 (contracts v1.3)",
+   "generator_version": "optgen-1.5.1",
+   "rules_version": "rules-1.2.0",
+   "cost_engine_version": "cost-1.2.0",
+   "explanation_shown": false
+  },
+  "language": "en",
+  "outcome": "COORDINATOR_FALLBACK",
+  "disclaimer_code": "NONE",
+  "as_of": "2027-07-01",
+  "inputs_snapshot": {
+   "origin": {
+    "country": "BD",
+    "airport": "DAC"
+   },
+   "nationality": "BD",
+   "procedure": {
+    "code": "ORTHO_TKR_UNI"
+   },
+   "travellers": {
+    "attendants": 1,
+    "patient_age_band": "60-74",
+    "mobility": [
+     "NONE"
+    ],
+    "languages": [
+     "bn"
+    ]
+   },
+   "timing": {
+    "mode": "WINDOW",
+    "from": "2027-07-01",
+    "to": "2027-08-31"
+   },
+   "preferences": {
+    "package": "ESSENTIAL"
+   },
+   "language": "en",
+   "consent_c8": true
+  },
+  "candidate_set_id": "cs_E01_ccu_tkr_v1",
+  "option_sets_id": "os_E01_ccu_tkr_v1",
+  "hub": "CCU",
+  "visa": {
+   "route": "E_MEDICAL",
+   "visa_rule_id": "visa_bd_v1",
+   "apply_min_days": 4,
+   "apply_max_days": 120,
+   "earliest_arrival": "2027-07-13",
+   "attendants_planned": 1,
+   "source_status": "VERIFY",
+   "in_person_location": null
+  },
+  "currency": {
+   "plan_currency": "USD",
+   "display_currency": "BDT",
+   "fx_rate_id": "fx_USD_BDT_SYN",
+   "fx_rate": "120.00000000"
+  },
+  "assumptions": [],
+  "missing_info": [],
+  "clarifying_questions": [],
+  "notices": [
+   {
+    "code": "COORDINATOR_FALLBACK",
+    "template_id": "ntc_coordinator_fallback.v2"
+   }
+  ],
+  "warnings": [],
+  "required_confirmations": [],
+  "options": [],
+  "rendered": {
+   "language": "en",
+   "disclaimer_text": null,
+   "visa_lines": [
+    "Apply online. The patient needs an e-Medical visa. Each companion needs an e-Medical Attendant visa.",
+    "Apply 4–120 days before you travel."
+   ],
+   "options": [],
+   "assumptions": [],
+   "missing_info": [],
+   "clarifying_questions": [],
+   "notices": [
+    {
+     "code": "COORDINATOR_FALLBACK",
+     "text": "We couldn't finish your plan online this time. Our team will prepare it within 2 business days. Nothing has been booked or charged."
+    }
+   ],
+   "warnings": []
+  },
+  "validation": {
+   "passed": false,
+   "attempts": 3,
+   "checks_run": [
+    "V0",
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "V10",
+    "V11",
+    "V13",
+    "V14"
+   ],
+   "failures": [
+    {
+     "attempt": 1,
+     "check": "V7",
+     "code": "DIGIT_OUTSIDE_PLACEHOLDER",
+     "path": "/options/0/explanation"
+    },
+    {
+     "attempt": 2,
+     "check": "V7",
+     "code": "DIGIT_OUTSIDE_PLACEHOLDER",
+     "path": "/options/0/explanation"
+    },
+    {
+     "attempt": 3,
+     "check": "V7",
+     "code": "DIGIT_OUTSIDE_PLACEHOLDER",
+     "path": "/options/0/explanation"
+    }
+   ]
+  }
+ },
+ "diff_from_parent": null
+}

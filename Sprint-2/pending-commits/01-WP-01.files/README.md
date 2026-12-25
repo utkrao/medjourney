@@ -1,0 +1,68 @@
+# MedJourney app
+
+The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only** (decision F-12): no remote, push, pull request or deploy without the founder's approval.
+
+The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.3/` (WP-02).
+
+**No secrets in this repository, ever.** Configuration names are listed in [docs/configuration.md](docs/configuration.md). Real values are set by the founder outside the repository. Synthetic data only.
+
+## Requirements
+
+- **Node 26** (`.nvmrc`). No packages: everything runs on Node built-ins (ADR-011). Node runs `.ts` files directly by stripping types. There is **no type-checker** until WP-12, so the tests and the erasable-syntax check carry that load.
+- git.
+
+## Run the checks
+
+| Command | What it does |
+|---|---|
+| `sh scripts/check.sh` (or `npm run check`) | The full local gate, as below. Network-free. |
+| `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
+| `git config core.hooksPath scripts/hooks` | Turns on the hooks (once per clone; see [docs/git-workflow.md](docs/git-workflow.md)). |
+
+`npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
+
+## What the gate checks
+
+`scripts/check.sh` runs every step and fails if any step fails. The pre-commit hook runs it on an export of the index, so it checks exactly what will be committed.
+
+| Step | Script | Rule |
+|---|---|---|
+| Node 26 or later | `check.sh` | Type stripping on |
+| Hooks switched on | `check.sh` | `core.hooksPath` = `scripts/hooks` (skipped in the pre-commit snapshot) |
+| Secret scan | `scripts/scan-secrets.ts` | No `.env*` files (only a file named exactly `.env.example`), no key or certificate files, no key-like strings (Anthropic, AWS, private-key blocks, GitHub, Slack, Stripe, Razorpay, Google, npm, passwords in URLs, `NAME_KEY=value`). Rules: `scripts/lib/secret-scan.ts` |
+| Import boundary and purity | `scripts/check-imports.ts` | `src/core` imports only `node:*` and other `src/core` files. Runtime core code (not tests) uses only non-I/O built-ins and never reads the clock, the environment or the network. Rules: `scripts/lib/import-boundary.ts` |
+| Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
+| Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
+| Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
+| *Slot (WP-02)* | `scripts/check-manifest.ts`, `scripts/check-synthetic.ts` | Contracts copy matches its SHA-256 manifest and `Sprint-1/planner`; synthetic-data rule |
+| *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
+
+## Layout
+
+```
+app/
+├─ README.md  package.json  .gitignore  .npmrc  .nvmrc
+├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md
+├─ contracts/v1.3/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02); never edited here
+├─ src/
+│  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)
+│  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/
+│  ├─ llm/               provider-agnostic interface + record/replay transport (WP-10)
+│  ├─ server/  app/  ui/ after the registry opens (WP-12+)
+│  └─ i18n/              en master; bn entries marked UNREVIEWED until native review
+├─ db/migrations/        plain SQL (WP-11), run after WP-14
+├─ fixtures/             synthetic seed only; every record marked synthetic
+├─ evals/                eval runner and graders (WP-09)
+├─ tests/e2e/            Playwright (after the registry)
+└─ scripts/              check.sh, hooks/, lib/ (testable gate rules), gate CLIs
+```
+
+## Rules for every change
+
+- **Erasable TypeScript only:** no `enum`, no `namespace` with values, no parameter properties. Use `as const` objects and union types. Use `import type` for type-only imports.
+- **Modules are import-safe.** A CLI runs its main only under `if (import.meta.main)`, because the erasable-syntax check imports every module.
+- **Contracts are frozen copies.** A spec change goes to `Sprint-1/planner/` first, with a version bump, then gets re-copied.
+- **Tests ship with the code.** `sh scripts/check.sh` is green before every commit.
+- **Commits:** small, with the attribution trailer last. See [docs/git-workflow.md](docs/git-workflow.md). Never `--no-verify`.
+- **Dependencies:** none until WP-12. See [docs/dependencies.md](docs/dependencies.md).
+- **The founder reviews and tests the code before anything is used with real people.**
