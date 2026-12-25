@@ -33,7 +33,7 @@
 2. Code: the planner's deterministic core (Phase A) and **the whole planner API (WP-16, P1–P17)** are built in `app/` on Node built-ins, with in-memory storage behind a `PlanStore` interface, and merged: `main` **ee2d808**, 162 commits, 1,805 tests, `check.sh` 10/10, evals 208 runs (50 PASS, 158 SKIP, 0 FAIL, hard gates 0). Contracts v1.5.4, eval set v1.4.1, API contract v1.2.3 (C-50).
 3. **Sprint 4 closed on 25 Dec 2026** (F-32, F-35, F-39; C-50). Items 1–3 are done and QA-passed; item 4 (partner updates) waits for real replies. Spend ≈ US$135–200 [E] against US$110–170, over because of F-39 (quality first). Report `ops/reports/SPRINT-4-REPORT.md`; handover `ops/reports/SPRINT-4-HANDOVER.md`; close-out in section 6.6.
 4. npm packages can't be used in the BCG environment (C-37). In the founder's own setup they can: roadmap packages are pre-approved within policy, agents push to GitHub with CI, and agents may deploy previews with synthetic data (F-36).
-5. **Next:** the whole folder moves to one repo on the founder's personal GitHub (F-34, F-35; section 13). Then Sprint 5 (section 6.7.3), **approved 25 Dec 2026 (F-40)**; it starts once the move and FA-10 are done. F-21 and F-22 stay for Sprint 5; the PC-10 limits stay for v1 (F-40).
+5. **Next:** the whole folder is on the founder's private GitHub repo `utkrao/medjourney` (pushed 25 Dec, section 13.1). **Start with `START-HERE-NEW-SETUP.md`.** Draft plans for every sprint from 5 to 16, with full briefs for Sprint 5 (T-048 to T-060), are in `Sprint-5/` … `Sprint-16/` and `ops/reports/SPRINT-PLANS-5-16-NOTE.md` (F-41, C-51); the note lists the founder decisions each sprint needs and proposed corrections to section 6.7. Then Sprint 5 (section 6.7.3), **approved 25 Dec 2026 (F-40)**; it starts once the move and FA-10 are done. F-21 and F-22 stay for Sprint 5; the PC-10 limits stay for v1 (F-40).
 6. Roadmap decided (F-37): AWS Mumbai with SES; live AI spike in Sprint 5 (≤ US$25) after FA-10 in the first week; incorporation by end Feb; Razorpay; reviewers in April; ops staff and **closed beta (G1) in July 2027**; public launch about Sep 2027. Sprints 5–16 are planned in §6.7. Details (F-38): a closed beta of 20–30 invited users, which may open with one ready hub; the founder enters real hospital data from April; code-first design; tech choices by mj-tech-lead with a founder veto; planner AI cap of ₹20,000 a month.
 7. Founder's next steps: trademark search by Mon 4 Jan (FA-2); hospital emails Tue 5 – Thu 7 Jan (FA-6); counsel in the week of 11 Jan (FA-3); agent emails 12–21 Jan (FA-17); hub visits 27 Jan – 19 Feb (F-28, F-17).
 8. Nothing has touched real patients, real data, a live AI model, a database or a network service (Sprint 4 report).
@@ -73,8 +73,8 @@
 
 | ID | Meaning | Where defined |
 |---|---|---|
-| **F-01 … F-40** | Founder decisions | `ops/DECISIONS.md` |
-| **C-01 … C-50** | CEO-agent decisions (team level, marked "(CEO)") | `ops/DECISIONS.md` |
+| **F-01 … F-41** | Founder decisions | `ops/DECISIONS.md` |
+| **C-01 … C-51** | CEO-agent decisions (team level, marked "(CEO)") | `ops/DECISIONS.md` |
 | **D1 … D6** | The six founder **business** decisions confirmed 23 Dec 2026 (referral fees, hubs, hospital bills, flights, high-income markets, care after return) | `PLAN-v2-Full-Service.md` §12; DECISIONS |
 | **D1 … D20** | The planner's 20 deterministic **dependency rules** (dates, stays, visas, flights…). Same letters as above, different meaning | `PRD-2` §11.6; `Sprint-1/planner/rules/` |
 | **D-1 … D-4** | Decisions asked in the Sprint 1 plan (became F-07 to F-10) | `Sprint-1/SPRINT-PLAN.md` §9 |
@@ -253,7 +253,7 @@ Rule test vectors grew from 68 (v1.1) to 74, 76, 85 and now **90** (v1.5) (`Spri
 - **F-18:** ADR-004 stands for the live spike. The spike adds an **Opus 5.6 arm** (runbook arm 13b), and the model choice is decided on measured results. Opus 5.5 is listed as legacy and retires "not sooner than September 22, 2027" (`Sprint-1/planner/spike-runbook.md` S1; planner README Q1).
 - The server-side refusal fallback may be used **in the spike only**; beta use is decided on spike evidence (C-05; this overrides `PRD-2` §11.5's "enable server-side fallback").
 - Targets [E]: first progress ≤ 2 s; full plan P95 ≤ 40 s; cost ≤ ₹25 per plan (`PRD-2` §11.11).
-- **Live spike (WP-13):** spike runbook steps 1 and 3–14, measurement table M1–M18, **spend cap US$25**. Step 2 (the offline check) is already done as WP-08 (`05-build-plan.md` WP-13). **Decided for Sprint 5** in the founder's own setup, with at most US$25, after FA-10 and the run-budget and abort gate (F-37(2)). The spike result settles ADR-004 and a production AI spend cap (section 6.7.3).
+- **Live spike (WP-13):** spike runbook steps 1 and 3–14, measurement table M1–M20, **spend cap US$25**. Step 2 (the offline check) is already done as WP-08 (`05-build-plan.md` WP-13). **Decided for Sprint 5** in the founder's own setup, with at most US$25, after FA-10 and the run-budget and abort gate (F-37(2)). The spike result settles ADR-004 and a production AI spend cap (section 6.7.3).
 
 ### 3.6 Eval set and release stages
 
@@ -692,6 +692,8 @@ Extra counsel questions to add (Sprint 2 and 3 reports): metrics-only AI trace r
 
 #### 6.7.3 Sprint by sprint
 
+> **Detailed drafts (F-41, 25 Dec 2026):** each sprint below has a draft `Sprint-n/SPRINT-PLAN.md` (Sprint 5 with full briefs T-048 to T-060). mj-ceo re-checks each draft before its sprint; Sprints 6–16 still need the founder's approval. Proposed corrections to this section are in `ops/reports/SPRINT-PLANS-5-16-NOTE.md` §6.
+
 **Sprint 5: the new home, toolchain, database and live AI spike**
 - **Goal:** get the founder's own setup running; turn on type-checking and a real Postgres store; build the run-budget and abort gate; then run the live AI spike to settle the model.
 - **Scope (owner roles):**
@@ -699,13 +701,13 @@ Extra counsel questions to add (Sprint 2 and 3 reports): metrics-only AI trace r
   - **WP-12 toolchain** (mj-tech-lead; brief `ops/briefs/T-037.md`): batch 1 from F-27, with a built-in licence report instead of `license-checker-rseidelsohn` and `npm audit signatures` kept (Decided, F-36(1)); `tsc` strict with 0 errors over everything built so far (expect one type-fix pass, Sprint 3 report); ESLint, Prettier; ajv agrees with the WP-02 checker.
   - **WP-14 database runtime** (mj-tech-lead): `pg` + PGlite; migrations up and down; seed; the constraint tests (AC-G4, AC-K1, AC-L2); `version_reviews` (B-9, C-30); **a Postgres `PlanStore`** behind the existing interface, with device-scoped idempotency keys (K-3, C-40).
   - **Run budget and abort signal** (mj-tech-lead): the hard gate before the first live call (C-39; API contract §12).
-  - **WP-13 Anthropic adapter and live spike** (mj-ai-engineer): `@anthropic-ai/sdk`; spike runbook steps 1 and 3–14 and measurement table M1–M18; the Opus 5.6 arm 13b (F-18); step 8 (f), the chat-history check (Q20); **at most US$25** (Decided, F-37(2)); the key is read from the environment only.
+  - **WP-13 Anthropic adapter and live spike** (mj-ai-engineer): `@anthropic-ai/sdk`; spike runbook steps 1 and 3–14 and measurement table M1–M20; the Opus 5.6 arm 13b (F-18); step 8 (f), the chat-history check (Q20); **at most US$25** (Decided, F-37(2)); the key is read from the environment only.
   - *T-018* (Sprint 4 item 4; mj-partnerships-lead) starts here if replies to the January emails arrive by mid-January, otherwise in Sprint 6.
 - **Depends on:** Sprint 4 closed and the move done (F-35, F-34); FA-10 done in the first week (Decided, F-37(2)). No AWS account is needed.
 - **Changes from the Sprint 4 report (C-50):** contracts are v1.5.4 and the API v1.2.3; WP-16 is complete (P1–P17), not only part 1. WP-14's Postgres `PlanStore` must pass the whole API test suite (about 1,800 tests), store each version's working set (DM-24), add a last-event column on `plan_runs` (C-43), and use a loader that refuses a bracket in record names (X-5) and a mixed seed/fixture load (K-10). WP-12's type-fix pass covers the larger built-ins codebase. The run-budget gate builds on the cancel checkpoints in `src/server/api/cancel.ts`; what is left is an abort signal into the transport (J-1(b)). Adapt `ops/briefs/T-037.md` as the handover §3 says before using it.
 - **Approved 25 Dec 2026 (F-40)**, with this scope and budget; mj-ceo writes `Sprint-5/SPRINT-PLAN.md` from this section in the new setup and shares it; a material change in scope, dates or budget comes back to the founder. **F-21 and F-22 stay for Sprint 5** (Decided, F-40).
 - **Founder before it starts:** give the repo URL (FA-18) and confirm the push; complete FA-10 (own Claude API organisation, US$25 limit, key in the environment).
-- **Exit criteria:** the common criteria (6.7.1) met for the first time with the toolchain on; migrations up and down on PGlite; the Postgres store passes the same API tests as the in-memory store, including K-3; run-budget and abort tests pass; spike table M1–M18 filled, runbook §5 decisions proposed, spend ≤ US$25. **Closes:** every hard gate in section 8.1. **Then the founder decides** ADR-004 (model) and a production AI spend cap (to be decided).
+- **Exit criteria:** the common criteria (6.7.1) met for the first time with the toolchain on; migrations up and down on PGlite; the Postgres store passes the same API tests as the in-memory store, including K-3; run-budget and abort tests pass; spike table M1–M20 filled, runbook §5 decisions proposed, spend ≤ US$25. **Closes:** every hard gate in section 8.1. **Then the founder decides** ADR-004 (model) and a production AI spend cap (to be decided).
 - **Reviews:** WP-12: CEO reviews `docs/dependencies.md`, then QA; WP-14 and the gate: cross-review by mj-ai-engineer, then QA; WP-13: CEO reviews the results, the founder decides.
 - **Earliest dates [E]:** 4–15 Jan 2027. It can start as soon as the move and FA-10 are done.
 - **Budget [E]:** AI agents ≈ US$120–200; Claude API ≤ US$25 (Decided, F-37(2)).
@@ -1197,6 +1199,7 @@ Decided by the CEO under founder decisions, but the founder may change them: ema
 | F-38 | 2026-12-24 | Roadmap details: closed beta of **20–30 invited users**; **G1 may open with the ready hub**; the **founder enters real hospital data** from April 2027 via WP-19; **code-first design** (Storybook; Figma for review); remaining tech choices made by **mj-tech-lead within F-36(1)** as ADRs the founder can veto (India region where offered, else EU with counsel); **no hosted previews before AWS** (alpha local; first preview Sprint 8); **24×7 line** = cloud number ringing the on-duty ops person on a rota from July (provider and rota proposed in Sprint 9); **planner AI cap ₹20,000 a month** until the spike measures cost per plan |
 | F-39 | 2026-12-24 | Sprint 4: quality over budget. The US$170 stop is lifted with no cuts; Minors that fit the sprint's scope are fixed now, with extra fix passes (overriding one-fix-pass for Sprint 4 only); no new features; mj-ceo tells the main session when spend passes US$170, without waiting |
 | F-40 | 2026-12-25 | Sprint 5 approved as in §6.7.3 (with the Sprint 4 changes), to run in the founder's own setup after the move, ≈ US$120–200 [E] agents plus ≤ US$25 API; no second approval within that scope and budget. F-21 and F-22 stay for Sprint 5; the PC-10 limits stay for v1 |
+| F-41 | 2026-12-25 | Planning pack before leaving: `START-HERE-NEW-SETUP.md` (day-one checklist and first message) and draft plans for Sprints 5–16 with full Sprint 5 briefs, documents only, ≈ US$40–90 [E]; Sprints 6–16 still need approval each |
 
 Earlier founder answers that predate the F-numbering (7 Nov 2026: hybrid revenue, Kenya fallback, no contacts) are explained in section 2.7. Only "no contacts" survives, as F-01.
 
@@ -1317,6 +1320,8 @@ Claude Code with the agent role files; Claude Opus 5.5 for the agents; the priva
 
 ### 13.1 What moves (F-34, F-35)
 
+> **Done 25 Dec 2026.** Pushed to `https://github.com/utkrao/medjourney` (private), branch `main`, head **423925d** (163 commits). The founder ran `gh auth login` as `utkrao`; the main session pushed after checking the active account. Next: clone it in the new setup (section 13.4), FA-10, then Sprint 5.
+
 - **One repo for the whole MedJourney folder:** the code in `app/` with its full git history, the PRDs and plan, `ops/` (handbook, STATUS, DECISIONS, briefs, reports, reviews), the agent role files in `.claude/agents/`, the finance model, the Sprint folders, `Phase-0/`, and `design/` (canvas source files plus the PNG/PDF exports).
 - **How:** the main session pushes from the current environment to the repo URL the founder gives; `github.com` is allowed for the push command only; the founder confirms the URL and contents before it goes (F-34 (3); FA-18).
 - **When:** after Sprint 4 completes and the final Sprint 4 report and `ops/reports/SPRINT-4-HANDOVER.md` are written (F-35; C-42).
@@ -1341,7 +1346,7 @@ They apply after the move; the BCG-environment rules hold until then.
 |---|---|---|
 | Repo and CI | The founder gives the URL; the main session pushes; Sprint 5 adds the GitHub Actions workflow that runs `scripts/check.sh` on every push | F-34; F-36(2); FA-18 |
 | Claude Code and the agent team | Use the role files in `.claude/agents/` (mj-ceo + 10). Every agent reads `ops/AGENT-HANDBOOK.md` first. Briefs drop the BCG-only rules | Handbook; section 4.7 |
-| Node and git | Node 26 (`app/.nvmrc`) and git. In `app/`, run `sh scripts/check.sh` and expect all steps green. Keep `git -c core.hooksPath=scripts/hooks …` (F-22) until the founder decides otherwise | `app/README.md` |
+| Node and git | Node 26 (`app/.nvmrc`) and git. In `app/`, run `sh scripts/check.sh` and expect all steps green. Keep the per-commit hooks flag (F-22, kept by F-40); in the whole-folder repo it is `git -c core.hooksPath=app/scripts/hooks …`, once T-048 has adapted the hooks (section 13.1) | `app/README.md` |
 | Claude API (FA-10) | A Claude API organisation in the founder's own account, terms checked, US$25 spend limit, key in the environment outside the repo. **First week** | F-37(2); checklist A4 |
 | Packages | Sprint 5 installs batch 1 and `@anthropic-ai/sdk` under F-36(1), with entries in `app/docs/dependencies.md` | F-36(1); section 6.7.4 |
 | AWS, SES, Razorpay | Not in the first week: they follow incorporation (end Feb) | F-37(1), (6), (7); checklist B4 |

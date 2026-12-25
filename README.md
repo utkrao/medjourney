@@ -2,7 +2,7 @@
 
 Status: **v0.4 — 2026-12-23; Sprint 4 revision 2026-12-24.** The detailed PRD (Parts 1–5) has been rewritten for the full-service model, with the **AI Trip Planner as the core product**. **Development started 23 Dec 2026**, built by the AI agent team (F-11, F-12). Where documents differ, the PRD v0.4 wins over Plan v2.
 
-**Start here: [MASTER-PLAN.md](MASTER-PLAN.md)** is the single record of the whole plan, from Phase 0 to production launch: phases, sprints, work packages, gates, founder actions, every decision, and how to resume in a new setup.
+**Start here: [MASTER-PLAN.md](MASTER-PLAN.md)** is the single record of the whole plan, from Phase 0 to production launch: phases, sprints, work packages, gates, founder actions, every decision, and how to resume in a new setup. **New laptop or new Claude account? Open [START-HERE-NEW-SETUP.md](START-HERE-NEW-SETUP.md) first**: the day-one checklist and the first message to paste into Claude Code.
 
 | File | Contents |
 |---|---|

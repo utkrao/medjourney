@@ -18,7 +18,7 @@ Maintained by **mj-ceo**. Updated 25 Dec 2026: **Sprint 2 closed 24 Dec (F-23); 
 | FA-15 | Go-ahead on the first package list (12 packages) | `app/docs/dependencies.md` (c98f302) | **Done 24 Dec (F-27).** But the organisation's managed policy denies reading `node_modules`, so package work is **on hold** (C-37); see FA-1 and Sprint 3 report decisions 2–3 |
 | FA-16 | Choose the Kolkata visit window | `Phase-0/10-February-Visit-Sheet.md` §1.2 | **Done 24 Dec (F-28): Wed 27 Jan – Sat 6 Feb 2027**, then Mumbai 9–19 Feb. The team updates the batch-1 drafts before 5 Jan |
 | FA-17 | Send the IATA-agent emails | `Phase-0/outreach-drafts/agents/README.md` | **New.** 12–21 Jan, after FA-1 and FA-2, from a business address. QA T-036 passed (fixes done) |
-| FA-18 | Give the GitHub repo URL and confirm the contents before the push (F-34 (3)); keep GitHub Actions on for agent pushes (F-36(2)) | MASTER-PLAN §9 | Decided (F-34, F-36). **When:** At the move |
+| FA-18 | Give the GitHub repo URL and confirm the contents before the push (F-34 (3)); keep GitHub Actions on for agent pushes (F-36(2)) | MASTER-PLAN §9 | **Done 25 Dec 2026:** repo `https://github.com/utkrao/medjourney` (private), `main` pushed at 423925d (163 commits; `app/` history ends at ee2d808). Keep GitHub Actions on for agent pushes (F-36(2); Sprint 5). |
 | FA-19 | Domain and business email (Counsel Brief §8 step 3; checklist B1, B2) | MASTER-PLAN §9 | Planned [E]. **When:** Right after FA-2 clears; by 11 Jan for FA-17 (F-30) |
 | FA-20 | AWS account in Mumbai (`ap-south-1`): root user on a hardware key; human access through SSO with MFA (checklist B4). It needs the company PAN or certificate of incorporation | MASTER-PLAN §9 | Hosting decided (F-37(1)); date [E]. **When:** After incorporation, Mar 2027 [E]; before Sprint 8's preview |
 | FA-21 | SES sender domain with SPF, DKIM and DMARC (checklist B7) | MASTER-PLAN §9 | Decided (F-37(1)); date [E]. **When:** With FA-20; before Sprint 9 [E] |
@@ -89,6 +89,8 @@ Plan: `Sprint-4/SPRINT-PLAN.md`. Report: `ops/reports/SPRINT-4-REPORT.md`. **Han
 **Spend [E]:** about US$135–200 against US$110–170, over by F-39 (quality first; main was told). US$0 API.
 
 **Next:** the move (F-34; MASTER-PLAN §13), then Sprint 5, **approved 25 Dec (F-40)**, as in MASTER-PLAN §6.7.3 with the Sprint 4 changes listed in the report. It starts once the move and FA-10 are done.
+
+- **Planning pack (F-41, C-51):** draft plans `Sprint-5/` to `Sprint-16/SPRINT-PLAN.md` (Sprint 5 approved under F-40; Sprints 6–16 need approval), Sprint 5 briefs `ops/briefs/T-048.md` to `T-060.md` (T-048, the hooks fix, goes first), note `ops/reports/SPRINT-PLANS-5-16-NOTE.md`.
 
 ## Sprint 3 (AI team): closed 24 Dec (approved F-25; re-planned F-31)
 
