@@ -159,7 +159,7 @@ mj-ceo tells the founder (through the main session) before any run would take ag
 ## 10. Re-check before starting
 
 mj-ceo checks these in the new setup and adjusts this draft before T-048 starts. A change in scope, dates or budget beyond F-40 goes to the founder.
-1. **The clone:** `main` at 423925d (163 commits), `app/`'s history ending at ee2d808; `cd app && sh scripts/check.sh` passes 10/10; 1,805 tests; evals 208 runs, 0 FAIL, hard gates 0.
+1. **The clone:** `main` at ea63265 or later (423925d moved `app/` in; ea63265 added this planning pack), `app/`'s history ending at ee2d808; `cd app && sh scripts/check.sh` passes 10/10; 1,805 tests; evals 208 runs, 0 FAIL, hard gates 0.
 2. **The hooks gap still reproduces** (a commit with `-c core.hooksPath=app/scripts/hooks` is blocked). If the main session or founder already changed the hooks, T-048 shrinks.
 3. **FA-10:** done or dated; the Console limit set to US$25.
 4. **The founder's Claude plan** (subscription or API) and the model the agents run on: they set T-050's method and the rates in §8.

@@ -1320,7 +1320,7 @@ Claude Code with the agent role files; Claude Opus 5.5 for the agents; the priva
 
 ### 13.1 What moves (F-34, F-35)
 
-> **Done 25 Dec 2026.** Pushed to `https://github.com/utkrao/medjourney` (private), branch `main`, head **423925d** (163 commits). The founder ran `gh auth login` as `utkrao`; the main session pushed after checking the active account. Next: clone it in the new setup (section 13.4), FA-10, then Sprint 5.
+> **Done 25 Dec 2026.** Pushed to `https://github.com/utkrao/medjourney` (private), branch `main`: **423925d** (163 commits) moved `app/` in; **ea63265** added the F-41 planning pack. Any later commits outside `app/` are documents. The founder ran `gh auth login` as `utkrao`; the main session pushed after checking the active account. Next: clone it in the new setup (section 13.4), FA-10, then Sprint 5.
 
 - **One repo for the whole MedJourney folder:** the code in `app/` with its full git history, the PRDs and plan, `ops/` (handbook, STATUS, DECISIONS, briefs, reports, reviews), the agent role files in `.claude/agents/`, the finance model, the Sprint folders, `Phase-0/`, and `design/` (canvas source files plus the PNG/PDF exports).
 - **How:** the main session pushes from the current environment to the repo URL the founder gives; `github.com` is allowed for the push command only; the founder confirms the URL and contents before it goes (F-34 (3); FA-18).
