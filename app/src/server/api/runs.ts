@@ -7,15 +7,24 @@
 // - A stream is a subscription: it gets the buffered events after a seq, then live ones. Closing it does not cancel
 //   the run (so P15 can resume); only P16 does, through `requestCancel`.
 // - The buffer lives `planner.run.buffer_ttl_s` after the run ends; then the run is gone (P15: 404 RUN_NOT_FOUND).
+// - T-053 (C-39, review J-1(b); API v1.2.4 §2.7): each run has an AbortSignal, aborted by a cancel (P16, P13's abort)
+//   or by its budget (`planner.run.budget_s`). The budget starts at the run's first model call (`armBudget`) and is one
+//   deadline for every model call and retry after it; it is cleared when the run ends or is cancelled.
 // In production the buffer lives in the job store (Redis, DM-20); here, in this process.
 
 import { isoAt } from './http.ts';
 import type { EventType, PlanEvent, RunKind } from './types.ts';
 
-export type Timers = { setInterval(fn: () => void, ms: number): unknown; clearInterval(handle: unknown): void };
+export type Timers = {
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(handle: unknown): void;
+  /** T-053: the run budget's timer. Without both of these, Node's own (unref'd) are used. */
+  setTimeout?(fn: () => void, ms: number): unknown;
+  clearTimeout?(handle: unknown): void;
+};
 
-/** Node's timers, unref'd so an idle heartbeat never keeps a process alive by itself. */
-export const NODE_TIMERS: Timers = {
+/** Node's timers, unref'd so an idle heartbeat (or a run budget) never keeps a process alive by itself. */
+export const NODE_TIMERS: Required<Timers> = {
   setInterval(fn, ms) {
     const h = setInterval(fn, ms);
     h.unref();
@@ -23,6 +32,14 @@ export const NODE_TIMERS: Timers = {
   },
   clearInterval(h) {
     clearInterval(h as ReturnType<typeof setInterval>);
+  },
+  setTimeout(fn, ms) {
+    const h = setTimeout(fn, ms);
+    h.unref();
+    return h;
+  },
+  clearTimeout(h) {
+    clearTimeout(h as ReturnType<typeof setTimeout>);
   },
 };
 
@@ -38,6 +55,18 @@ export type RunHandle = {
   cancelRequested(): boolean;
   /** Resolves when P16 asks to cancel. */
   readonly cancelled: Promise<void>;
+  /**
+   * T-053 (C-39, review J-1(b)): aborted when the run is cancelled (P16, P13's abort) or its budget is spent. Every model
+   * call of the run takes it, so the transport stops the call itself, not only the run.
+   */
+  readonly signal: AbortSignal;
+  /** T-053: true once the run budget (`planner.run.budget_s`) has fired. A cancel is not a spent budget. */
+  budgetSpent(): boolean;
+  /**
+   * T-053: starts the run budget at the run's first model call: one deadline for every model call and retry after it.
+   * A no-op once started, without a budget, once the run was cancelled, or after it ended.
+   */
+  armBudget(): void;
   /** Appends and sends one event; the terminal one ends the run. Throws after the terminal event. */
   emit(type: EventType, data: PlanEvent['data']): PlanEvent;
   /** The seq the next event will get. */
@@ -73,8 +102,10 @@ export function sseFrame(event: PlanEvent): string {
 
 export const HEARTBEAT_FRAME = ': ping\n\n';
 
-export function createRunRegistry(opts: { now: () => number; bufferTtlS: number; heartbeatS: number; timers?: Timers }): RunRegistry {
+export function createRunRegistry(opts: { now: () => number; bufferTtlS: number; heartbeatS: number; timers?: Timers; budgetS?: number }): RunRegistry {
   const timers = opts.timers ?? NODE_TIMERS;
+  // The budget timer and its clear come from the same source: the given timers if they have both, else Node's.
+  const budgetTimers: Required<Pick<Timers, 'setTimeout' | 'clearTimeout'>> = timers.setTimeout !== undefined && timers.clearTimeout !== undefined ? { setTimeout: timers.setTimeout.bind(timers), clearTimeout: timers.clearTimeout.bind(timers) } : NODE_TIMERS;
   const runs = new Map<string, { handle: RunHandle; endedAt: () => number | null }>();
 
   const sweep = (): void => {
@@ -98,6 +129,14 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
       const cancelled = new Promise<void>((resolve) => {
         resolveCancel = resolve;
       });
+      const controller = new AbortController();
+      let budgetTimer: unknown = null;
+      let budgetArmed = false;
+      let budgetFired = false;
+      const stopBudget = (): void => {
+        if (budgetTimer !== null) budgetTimers.clearTimeout(budgetTimer);
+        budgetTimer = null;
+      };
       const drop = (sub: { controller: ReadableStreamDefaultController<Uint8Array>; heartbeat: unknown }, close: boolean): void => {
         timers.clearInterval(sub.heartbeat);
         subscribers.delete(sub);
@@ -122,6 +161,18 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
         plan_id,
         kind,
         cancelled,
+        signal: controller.signal,
+        budgetSpent: () => budgetFired,
+        armBudget() {
+          if (budgetArmed || opts.budgetS === undefined || endedAt !== null || controller.signal.aborted) return;
+          budgetArmed = true;
+          budgetTimer = budgetTimers.setTimeout(() => {
+            budgetTimer = null;
+            if (endedAt !== null || controller.signal.aborted) return;
+            budgetFired = true;
+            controller.abort();
+          }, opts.budgetS * 1000);
+        },
         events: () => structuredClone(events),
         ended: () => endedAt !== null,
         cancelRequested: () => cancelRequested,
@@ -135,6 +186,7 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
           for (const sub of [...subscribers]) send(sub, frame);
           if (type === 'done' || type === 'error') {
             endedAt = opts.now();
+            stopBudget();
             for (const sub of [...subscribers]) drop(sub, true);
           }
           return structuredClone(event);
@@ -163,6 +215,9 @@ export function createRunRegistry(opts: { now: () => number; bufferTtlS: number;
           if (endedAt !== null) return false;
           cancelRequested = true;
           resolveCancel();
+          // T-053: the run's model call in flight is aborted too (its transport sees the signal); the budget stops.
+          stopBudget();
+          if (!controller.signal.aborted) controller.abort();
           return true;
         },
         abort(error) {

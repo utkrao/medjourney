@@ -37,6 +37,13 @@ export type ApiConfig = {
   unavailable_retry_after_s: number;
   /** `planner.run.buffer_ttl_s`: how long P15 can replay a run after it ends. */
   run_buffer_ttl_s: number;
+  /**
+   * `planner.run.budget_s` (T-053; C-39, review J-1(b); API v1.2.4 §2.7): the run budget, one deadline per run from its
+   * first model call, covering every model call and retry in it (P1 compose, the P10 recompose, P5 with its tool rounds
+   * and change regenerates, P7). When it fires the call in flight is aborted and the run ends with its route's fallback:
+   * a stored COORDINATOR_FALLBACK version (P1, P10) or the TURN notice (P5, P7).
+   */
+  run_budget_s: number;
   /** `planner.sse.heartbeat_s`: a `: ping` comment line on every open stream. */
   sse_heartbeat_s: number;
   /** `planner.anon.session_days` (PRD-2 §11.2): `expires_at` of an anonymous session. */
@@ -80,6 +87,7 @@ export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'a
   max_concurrent_generations: 50,
   unavailable_retry_after_s: 30,
   run_buffer_ttl_s: 600,
+  run_budget_s: 60,
   sse_heartbeat_s: 15,
   anon_session_days: 30,
   kill_switch: false,
@@ -127,7 +135,7 @@ export function assertStartable(config: ApiConfig): void {
   if (config.pipeline.render.explanation_shown) problems.push('explanation_shown must be false: PlanView.v1 and PlanEvent.v1 pin it (C-20, C-18)');
   if (config.c8_text_version.trim() === '') problems.push('c8_text_version is empty: P1 needs the current C8 text version');
   if (config.allowed_origins.length === 0 || config.allowed_origins.some((o) => !/^https?:\/\/[^/\s]+$/.test(o))) problems.push('allowed_origins must list at least one origin (scheme://host[:port], no path)');
-  for (const key of ['anon_plans_per_device_per_day', 'chat_turns_per_plan_per_day', 'burst_writes_per_minute', 'regenerate_per_plan_per_hour', 'chat_max_slots_per_change', 'max_concurrent_generations', 'unavailable_retry_after_s', 'run_buffer_ttl_s', 'sse_heartbeat_s', 'anon_session_days'] as const) {
+  for (const key of ['anon_plans_per_device_per_day', 'chat_turns_per_plan_per_day', 'burst_writes_per_minute', 'regenerate_per_plan_per_hour', 'chat_max_slots_per_change', 'max_concurrent_generations', 'unavailable_retry_after_s', 'run_buffer_ttl_s', 'run_budget_s', 'sse_heartbeat_s', 'anon_session_days'] as const) {
     if (!positiveInt(config[key])) problems.push(`${key} must be a positive integer`);
   }
   if (problems.length > 0) throw new ApiStartupError(`the planner API can't start: ${problems.join('; ')}`);

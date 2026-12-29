@@ -92,6 +92,12 @@ describe('assertStartable', () => {
     assert.ok(Object.isFrozen(DEFAULT_API_CONFIG));
   });
 
+  test('T-053 (API v1.2.4 §2.7): planner.run.budget_s defaults to 60 [E] and must be a positive whole number of seconds', () => {
+    assert.equal(DEFAULT_API_CONFIG.run_budget_s, 60);
+    for (const run_budget_s of [0, -60, 1.5, Number.NaN]) assert.throws(() => assertStartable({ ...SYNTHETIC_CONFIG, run_budget_s }), /run_budget_s must be a positive integer/, String(run_budget_s));
+    assert.doesNotThrow(() => assertStartable({ ...SYNTHETIC_CONFIG, run_budget_s: 1 }));
+  });
+
   test('T-042a cross-review X-1: MJ-Contract names the planner contracts the app adopted and the frozen API contract (no docs-only patch)', () => {
     const [api, contracts] = MJ_CONTRACT.split('; ');
     assert.equal(contracts, `contracts-${CONTRACTS_VERSION}`);

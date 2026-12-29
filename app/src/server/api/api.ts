@@ -65,6 +65,7 @@ export type PlannerApiDeps = {
   /** Verifies a bot-check token (provider not chosen yet, API §12). */
   botCheck: (token: string) => boolean | Promise<boolean>;
   alert: (alert: ApiAlert) => void;
+  /** Heartbeat intervals and (T-053) the run budget's timer; default Node's, unref'd. Tests pass manual ones. */
   timers?: Timers;
   /**
    * The account session (WP-20: the auth provider is not chosen yet, API §12). Returns the signed-in user's ID
@@ -143,7 +144,8 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
   const deps: PlannerApiDeps & { enquiries: EnquiryTransport } = { ...input, enquiries: input.enquiries ?? createLogTransport() };
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
-  const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
+  // T-053: every run gets the frozen run budget (planner.run.budget_s); it starts at the run's first model call.
+  const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers, budgetS: config.run_budget_s });
   const pending = new Set<Promise<void>>();
   /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
   const inflight = new Map<string, Promise<void>>();

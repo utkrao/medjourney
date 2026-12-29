@@ -139,3 +139,78 @@ describe('review N-4 (T-045): P13 drops a plan\'s run buffers at once', () => {
     assert.equal(reg.forgetPlan('pln_A'), 0);
   });
 });
+
+describe('T-053 (C-39, review J-1(b)): the run signal and the run budget', () => {
+  /** A registry with a budget and clock-driven timeouts (heartbeats as above). */
+  function budgeted(budgetS = 60) {
+    let now = T0;
+    const due = new Map<number, { at: number; fn: () => void }>();
+    let next = 1;
+    const timers: Timers = {
+      setInterval: () => next++,
+      clearInterval: () => {},
+      setTimeout(fn, ms) {
+        due.set(next, { at: now + ms, fn });
+        return next++;
+      },
+      clearTimeout(h) {
+        due.delete(h as number);
+      },
+    };
+    const advance = (ms: number) => {
+      now += ms;
+      for (const [id, t] of [...due.entries()].sort((a, b) => a[1].at - b[1].at)) {
+        if (t.at > now) break;
+        due.delete(id);
+        t.fn();
+      }
+    };
+    return { reg: createRunRegistry({ now: () => now, bufferTtlS: 600, heartbeatS: 15, timers, budgetS }), advance, pending: () => due.size };
+  }
+
+  test('the budget starts at the first model call (armBudget), once, and fires budget_s later: the signal aborts and budgetSpent is true', () => {
+    const { reg, advance, pending } = budgeted(60);
+    const run = reg.start({ plan_id: 'pln_SYN_b', run_id: 'run_SYN_b1', kind: 'COMPOSE' });
+    advance(120_000);
+    assert.deepEqual([pending(), run.signal.aborted, run.budgetSpent()], [0, false, false], 'no budget before the first model call');
+    run.armBudget();
+    advance(30_000);
+    run.armBudget(); // a retry does not restart it
+    assert.equal(pending(), 1);
+    advance(29_999);
+    assert.deepEqual([run.signal.aborted, run.budgetSpent()], [false, false]);
+    advance(1);
+    assert.deepEqual([run.signal.aborted, run.budgetSpent(), run.cancelRequested(), pending()], [true, true, false, 0], 'a spent budget is not a cancel');
+  });
+
+  test('P16 (and P13\'s abort) aborts the signal and stops the budget; a cancel is not a spent budget', () => {
+    const { reg, advance, pending } = budgeted(60);
+    const a = reg.start({ plan_id: 'pln_SYN_b', run_id: 'run_SYN_b2', kind: 'CHAT' });
+    a.armBudget();
+    assert.equal(a.requestCancel(), true);
+    assert.deepEqual([a.signal.aborted, a.cancelRequested(), a.budgetSpent(), pending()], [true, true, false, 0]);
+    advance(60_000);
+    assert.equal(a.budgetSpent(), false);
+    a.armBudget();
+    assert.equal(pending(), 0, 'a cancelled run starts no budget');
+    const b = reg.start({ plan_id: 'pln_SYN_b', run_id: 'run_SYN_b3', kind: 'REGENERATE' });
+    b.armBudget();
+    b.abort({ code: 'PLAN_NOT_FOUND', retryable: false, retry_after_s: null });
+    assert.deepEqual([b.signal.aborted, b.budgetSpent(), pending()], [true, false, 0]);
+  });
+
+  test('the budget is cleared when the run ends; armBudget after the end, or without a budget, does nothing', () => {
+    const { reg, advance, pending } = budgeted(60);
+    const run = reg.start({ plan_id: 'pln_SYN_b', run_id: 'run_SYN_b4', kind: 'COMPOSE' });
+    run.armBudget();
+    run.emit('done', done);
+    assert.equal(pending(), 0);
+    advance(60_000);
+    run.armBudget();
+    assert.deepEqual([run.signal.aborted, run.budgetSpent(), pending()], [false, false, 0]);
+    const { reg: plain } = registry();
+    const free = plain.start({ plan_id: 'pln_SYN_b', run_id: 'run_SYN_b5', kind: 'COMPOSE' });
+    free.armBudget();
+    assert.equal(free.budgetSpent(), false, 'a registry without budgetS arms nothing');
+  });
+});
