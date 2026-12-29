@@ -26,6 +26,7 @@ import { clone } from '../../core/test-support/contracts.ts';
 import type { PlanRequest } from '../../core/contracts/types/plan-request.ts';
 import { referenceComposition } from '../planner/test-support/harness.ts';
 import { mergePatch } from './request-changes.ts';
+import { cancelOutranked } from './chat.ts';
 
 const PLAN = 'pln_E01_example';
 const STALLED = { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null };
@@ -454,6 +455,35 @@ describe('review W-5 (T-062; C-57, F-46 (1)): an EMERGENCY notice in an answer t
     const r = await lateChat([{ route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], 1, { store });
     assert.deepEqual([status(r.list), (r.list.at(-1)?.data as { no_change_reason: string }).no_change_reason, r.rows], [['message:USER', 'notice:EMERGENCY', 'done'], 'FALLBACK', [['USER', null, 1]]]);
     assert.deepEqual([r.h.alerts.map((a) => a.code), r.trace[5]], [['STORE_ERROR'], 'EMERGENCY']);
+  });
+
+  test('W-2: the rows\' write held past the watchdog (62 s): the ALERT went out before it, the server ends the turn (`error`); the late rows are refused (P6 lacks them) and alerted; the trace is kept', { timeout: 10_000 }, async () => {
+    const hold = holding('appendMessages');
+    hold.when = (n) => n === 2; // the turn's NOTICE rows
+    const late = gate();
+    const { h, chat } = await planned([{ route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], { store: hold.store, llm: (inner) => ({ ...inner, chat: async (r) => { await late.wait; return inner.chat(r); } }) });
+    const res = await chat(ASK);
+    const read = readEvents(res.body);
+    for (let i = 0; i < 20; i++) await turn();
+    h.advance(60_000);
+    h.advance(1_000);
+    late.open();
+    await hold.reached;
+    h.advance(1_000);
+    const list = await read;
+    valid(list);
+    assert.deepEqual([status(list), presentation(list), list.at(-1)?.data], [['message:USER', 'notice:EMERGENCY', 'error'], 'ALERT', STALLED]);
+    hold.held.open();
+    await h.api.idle();
+    assert.deepEqual((await hold.inner.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => m.role), ['USER'], 'the run had ended: the store refuses the late rows (V-2 (a))');
+    assert.deepEqual(h.alerts.map((a) => a.code).sort(), ['RUN_STALLED', 'STORE_ERROR']);
+    const traces = (await hold.inner.listTraces(PLAN)).filter((t) => t.stage === 'CHAT');
+    assert.deepEqual(traces.map((t) => [(t.flags as { notice_code: string }).notice_code, (t.validation as { aborted?: unknown }).aborted]), [['EMERGENCY', [{ call: 1, attempt: 1, cause: 'BUDGET' }]]]);
+  });
+
+  test('C-54 with W-5: a cancel that lands after the discarded EMERGENCY answer came back is too late for it (the budget\'s ending stands); a plain budget fallback and an ended run are not outranked', () => {
+    const open = { ended: () => false };
+    assert.deepEqual([cancelOutranked({ kind: 'fallback', emergency: true }, open), cancelOutranked({ kind: 'fallback' }, open), cancelOutranked({ kind: 'fallback', emergency: true }, { ended: () => true }), cancelOutranked({ kind: 'notice', code: 'EMERGENCY' }, open), cancelOutranked({ kind: 'notice', code: 'CLINICAL_QUESTION' }, open)], [true, false, false, true, false]);
   });
 
   test('P7 (and a P5 change\'s regenerate call): the regenerate route reads structured output only, so a late answer holding a show_notice tool block carries no notice: no ALERT, the V-1 ending', { timeout: 10_000 }, async () => {

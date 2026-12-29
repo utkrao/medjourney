@@ -24,6 +24,9 @@
 //   aborts the call in flight, or stops the next one, and the turn ends in the TURN fallback (a change already stored
 //   stands, with no fallback notice). A cancel aborts the call too. An EMERGENCY notice the model returned before a
 //   cancel is still shown and stored: the cancel came too late for it (cancelOutranked).
+// - Review W-5 (T-063; C-57, F-46 (1); API v1.2.5): an answer the late-answer guard discards (back after the budget)
+//   that carries an EMERGENCY show_notice still shows the ALERT; nothing else in it is used, and the turn ends as the
+//   budget makes it end (the TURN fallback notice, or the stored change). Only EMERGENCY goes out before its row (W-2).
 
 import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
 import type { NoticeCode, Slot } from '../../core/contracts/types/common.ts';
@@ -529,9 +532,11 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
  * change, X-1): the cancel came too late for it, as a P1 cancel that lands during the commit. Emergency always wins
  * (P5 build rules); the model is the second line behind the lexicon screen (C-18). Nothing is sent to the model after
  * the cancel either way (R-9). P13 is different: its abort has already ended the stream and erases the plan.
+ * Review W-5 (API v1.2.5): the same holds for the EMERGENCY a discarded late answer carried (the budget's outcome,
+ * `fallback` with `emergency`): a cancel after it came back is too late for it, and the turn ends as the budget makes it.
  */
-export function cancelOutranked(outcome: { kind: string; code?: NoticeCode }, run: Pick<RunHandle, 'ended'>): boolean {
-  return outcome.kind === 'notice' && outcome.code === 'EMERGENCY' && !run.ended();
+export function cancelOutranked(outcome: { kind: string; code?: NoticeCode; emergency?: boolean }, run: Pick<RunHandle, 'ended'>): boolean {
+  return ((outcome.kind === 'notice' && outcome.code === 'EMERGENCY') || (outcome.kind === 'fallback' && outcome.emergency === true)) && !run.ended();
 }
 
 /** Review V-3 (a) (T-061): the answer's (first) `show_notice` asks for EMERGENCY, and it is no refusal. */
