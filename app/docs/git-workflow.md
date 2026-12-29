@@ -1,6 +1,6 @@
 # Git workflow
 
-**For:** every engineering agent, the CEO (merges) and the founder. *WP-01, 23 Dec 2026; F-22 adopted 24 Dec 2026.* Sources: handbook §4, decisions F-12, C-16 and F-22, `Sprint-1/engineering/03-lifting-F-04.md` §2, `Sprint-2/SPRINT-PLAN.md` §2.
+**For:** every engineering agent, the CEO (merges) and the founder. *WP-01, 23 Dec 2026; F-22 adopted 24 Dec 2026; whole-folder repository commands T-048, 29 Dec 2026.* Sources: handbook §4, decisions F-12, C-16, F-22, F-34 and F-40, `Sprint-1/engineering/03-lifting-F-04.md` §2, `Sprint-2/SPRINT-PLAN.md` §2.
 
 ## 1. Local only
 
@@ -25,10 +25,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - **Last line, exactly:** `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. The commit-msg hook blocks anything else.
 - Small, meaningful commits. One dependency per commit (WP-12 onwards).
 
-Non-interactive form (agents have no editor; the `-c` flag runs the hooks, §3):
+Non-interactive form (agents have no editor; the `-c` flag runs the hooks, §3). In the whole-folder repository the flag is `app/scripts/hooks` from any folder of the work tree, `app/` included:
 
 ```sh
-git -c core.hooksPath=scripts/hooks commit -F - <<'MSG'
+git -c core.hooksPath=app/scripts/hooks commit -F - <<'MSG'
 feat(money): add outward rounding to 10 units
 
 WP-02. Deviations: none.
@@ -39,47 +39,49 @@ MSG
 
 ## 3. Hooks
 
-Hooks live in `scripts/hooks/` and are versioned with the code. **They run only when the command passes `-c core.hooksPath=scripts/hooks`** (F-22). The repository config never sets `core.hooksPath`, so nothing agent-written runs automatically when git is used outside the sandbox. **Every agent `git commit` and `git merge` passes the flag.** `scripts/check.sh` checks that the hooks exist and are executable and that `.git/config` sets no other `hooksPath`.
+Hooks live in `app/scripts/hooks/` and are versioned with the code. **They run only when the command passes the flag** (F-22, kept by F-40): `-c core.hooksPath=app/scripts/hooks` in the whole-folder repository (F-34), or `-c core.hooksPath=scripts/hooks` in a clone of `app/` on its own. Git reads a relative hooks path from the top of the work tree, whatever the current folder, so **in the whole-folder repository `scripts/hooks` names a folder that doesn't exist and git silently runs no hooks**. The repository config never sets `core.hooksPath`, so nothing agent-written runs automatically when git is used outside the sandbox. **Every agent `git commit` and `git merge` passes the flag.** `scripts/check.sh` (its hooks step, `scripts/check-hooks.sh`) checks that the hooks exist and are executable, that `.git/config` leaves `core.hooksPath` unset or sets exactly the layout's path, and prints the flag to use.
+
+The hooks find `app/` from their own path, not from the current folder, so the same files work in both layouts (T-048). Every git call in them runs at the top of the work tree.
 
 | Hook | Runs | Blocks |
 |---|---|---|
-| `pre-commit` | `scripts/scan-secrets.ts --staged-paths`, then exports the index to a temporary folder inside the git dir and runs `scripts/check.sh` there | `.env*` paths (only a file named exactly `.env.example` passes), key and certificate files, reserved names; then anything `check.sh` fails, including key-like strings in the staged contents and failing tests |
+| `pre-commit` | `scripts/scan-secrets.ts --staged-paths` over every staged path in the repository, then exports the whole index to a temporary folder inside the git dir and runs `scripts/check.sh` in the export's `app/` folder | `.env*` paths anywhere in the repository (only a file named exactly `.env.example` passes), key and certificate files, reserved names; then anything `check.sh` fails, including key-like strings in the staged contents of every file in the commit (inside and outside `app/`, force-added build output too) and failing tests |
 | `commit-msg` | `scripts/check-commit-msg.ts` | A message whose last non-empty line isn't the trailer, or that has no summary line |
 | `pre-merge-commit` | Same as `pre-commit` | A merge result that fails the gate |
 
-Because the gate runs on the exported index, unstaged edits and untracked files can't make a broken commit pass. Stage everything the commit needs.
+Because the gate runs on the exported index, unstaged edits and untracked files can't make a broken commit pass, and the manifest and synthetic-data steps compare with the staged `Sprint-1/planner`, `Sprint-2/api` and `Phase-0` lists. Stage everything the commit needs. `sh app/scripts/check.sh` from the top of the repository runs the same gate as `sh scripts/check.sh` from `app/`; outside the snapshot its secret scan lists the whole work tree from its top (tracked and untracked, non-ignored files), as CI will.
 
 ## 4. Parallel builders, reviews and merges (C-16)
 
-**One builder at a time works on `main`.** Builders who run in parallel each get a worktree and a branch inside `app/.worktrees/` (gitignored; the test run and every walk skip it).
+**One builder at a time works on `main`.** Builders who run in parallel each get a worktree and a branch in **`<repository root>/.worktrees/<task>`** (T-048): next to `app/`, gitignored by the root `.gitignore`. Each worktree is a whole copy of the folder, so its `app/` finds its own `Sprint-1/planner`, `Sprint-2/api` and `Phase-0` lists. The test run (it globs `app/`'s code roots only), every walk (`.worktrees` is skipped at any depth) and the main tree's secret scan never enter it. Worktrees made earlier in `app/.worktrees/` still work and stay ignored; make new ones at the root.
 
 **Builder (parallel run):**
 
 ```sh
-cd app                                         # the main worktree
+cd <repository root>                           # the main worktree: the folder with app/, ops/, Sprint-*/
 git worktree add .worktrees/T-022 -b T-022 main
 cd .worktrees/T-022
-# build, then: sh scripts/check.sh
+# build, then: sh app/scripts/check.sh
 git add <files>
-git -c core.hooksPath=scripts/hooks commit -F - <<'MSG' ... MSG   # hooks run on this branch's own scripts/hooks
+git -c core.hooksPath=app/scripts/hooks commit -F - <<'MSG' ... MSG   # hooks run on this branch's own app/scripts/hooks
 git log --oneline main..T-022                  # report the branch and head SHA to the CEO
 ```
 
 **Reviewer (cross-review or QA):** check the exact SHA under review in a detached worktree, never the moving branch.
 
 ```sh
-cd app
+cd <repository root>
 git worktree add --detach .worktrees/review-T-022 <sha>
-cd .worktrees/review-T-022 && sh scripts/check.sh
-# review; write findings to ops/reviews/T-<id>-cross-review.md (outside app/)
+cd .worktrees/review-T-022 && sh app/scripts/check.sh
+# review; write findings to ops/reviews/T-<id>-cross-review.md in the main worktree
 cd ../.. && git worktree remove .worktrees/review-T-022
 ```
 
 **CEO only: merge after acceptance.**
 
 ```sh
-cd app                                         # main worktree, on main, clean
-git -c core.hooksPath=scripts/hooks merge --no-ff T-022 -F - <<'MSG'
+cd <repository root>                           # main worktree, on main, clean
+git -c core.hooksPath=app/scripts/hooks merge --no-ff T-022 -F - <<'MSG'
 merge(T-022): WP-03 rules D1-D20 and WP-04 cost engine
 
 Accepted after cross-review <ref> and QA <ref>.
@@ -93,18 +95,18 @@ git branch -d T-022
 With the flag, `git merge` runs `pre-merge-commit` and `commit-msg`, so the merge result passes the same gate. Nobody else merges into `main`.
 
 **Notes:**
-- In a worktree, the relative `-c core.hooksPath=scripts/hooks` resolves to that worktree's own `scripts/hooks`. A branch that weakens a hook or `check.sh` therefore runs its weakened gate. Reviewers read every diff under `scripts/`.
-- Stage 2 checks that look for `Sprint-1/planner` walk up from the repository root. From `app/.worktrees/<task>` the walk still reaches the MedJourney folder.
+- In a worktree, the relative `-c core.hooksPath=app/scripts/hooks` resolves to that worktree's own `app/scripts/hooks`. A branch that weakens a hook or `check.sh` therefore runs its weakened gate. Reviewers read every diff under `app/scripts/`.
+- The checks that look for `Sprint-1/planner`, `Sprint-2/api` and the `Phase-0` lists walk up from `app/`: in a worktree they find that worktree's own copies, and in the pre-commit snapshot the staged copies. In a clone of `app/` on its own they warn and skip that half of the check.
 
 ## 5. Never commit
 
 Secrets of any kind; `.env*` files (the settings template is `env.example`, names and placeholders only, F-21: see `docs/configuration.md`); key or certificate files; files named `secrets` or `credentials*`; real patient, person, hospital-verified or price data; anything copied from outside the MedJourney folder.
 
-## 6. The repository (F-22) and what the sandbox allows
+## 6. The repository (F-22, F-34) and what the sandbox allows
 
-The founder's approved run created the repository outside the agent sandbox on 24 Dec 2026 (decision F-22): `git init -b main` in `app/`, with `user.name "MedJourney agent team"` and `user.email "agents@medjourney.invalid"`. **`core.hooksPath` is not set in the repository config**, and there is still no remote (F-12).
+The founder's approved run created the repository outside the agent sandbox on 24 Dec 2026 (decision F-22): `git init -b main` in `app/`, with `user.name "MedJourney agent team"` and `user.email "agents@medjourney.invalid"`. On 25 Dec 2026 it became **one repository for the whole MedJourney folder** (F-34; MASTER-PLAN §13.1): `app/`'s full history (ending at ee2d808), then one commit (423925d) that moves it under `app/` and adds the rest of the folder with a root `.gitignore`. It lives in the founder's private GitHub repository; work happens in clones of it, and only the CEO pushes (F-42). **`core.hooksPath` is not set in the repository config** (F-22, kept by F-40).
 
-- The agent sandbox protects `app/.git/config` (and its lock file) and `app/.git/hooks/`. Agents never write either: no `git config` writes, no `git init`, no files in `.git/hooks/`.
+- Agents never write `.git/config` (and its lock file) or `.git/hooks/` at the top of the repository: no `git config` writes, no `git init`, no files in `.git/hooks/`. If a clone's config has no `user.*`, pass the F-22 identity per command (`-c user.name=… -c user.email=…`, or the `GIT_AUTHOR_*`/`GIT_COMMITTER_*` variables), never by writing the config.
 - Commits, merges, worktrees and tags write only objects, refs, the index and logs, which the sandbox allows.
-- Hooks run per command (§3). Reviews re-run `scripts/check.sh` on the SHA under review.
-- The first ten commits (WP-01 and WP-02) were made this way on 24 Dec 2026 (T-021 stage 3).
+- Hooks run per command (§3), with `-c core.hooksPath=app/scripts/hooks`. Reviews re-run `sh app/scripts/check.sh` on the SHA under review.
+- The first ten commits (WP-01 and WP-02) were made this way on 24 Dec 2026 (T-021 stage 3); the first commits through the hooks in the whole-folder repository were T-048's, on 29 Dec 2026.

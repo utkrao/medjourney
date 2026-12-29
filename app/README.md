@@ -13,11 +13,14 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 
 ## Run the checks
 
+The repository is the whole MedJourney folder (F-34), with this folder as `app/`. Commands run from `app/` unless they say otherwise.
+
 | Command | What it does |
 |---|---|
-| `sh scripts/check.sh` (or `npm run check`) | The full local gate, as below. Network-free. |
+| `sh scripts/check.sh` (or `npm run check`); from the top of the repository, `sh app/scripts/check.sh` | The full local gate, as below. Network-free. The same from `app/`, from the top and from a worktree in `.worktrees/<task>`. |
 | `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
-| `git -c core.hooksPath=scripts/hooks commit …` (and `merge`) | Runs the hooks for that command (F-22). The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
+| `git -c core.hooksPath=app/scripts/hooks commit …` (and `merge`), from any folder of the repository | Runs the hooks for that command (F-22). In a clone of `app/` on its own the flag is `scripts/hooks`; in the whole-folder repository `scripts/hooks` silently runs no hooks. The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
+| `git worktree add .worktrees/<task> -b <task> main`, from the top of the repository | A parallel builder's or reviewer's worktree (C-16; T-048): gitignored, never scanned or tested from the main tree. |
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
 
@@ -30,12 +33,12 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 | Step | Script | Rule |
 |---|---|---|
 | Node 26 or later | `check.sh` | Type stripping on |
-| Hooks ready | `check.sh` | `scripts/hooks/` hooks exist and are executable, and `.git/config` sets no other `core.hooksPath` (F-22; skipped in the pre-commit snapshot) |
-| Secret scan | `scripts/scan-secrets.ts` | No `.env*` files (only a file named exactly `.env.example`; the settings template is `env.example`, F-21), no key or certificate files, no key-like strings (Anthropic, AWS, private-key blocks, GitHub, Slack, Stripe, Razorpay, Google, npm, passwords in URLs, `NAME_KEY=value`). Rules: `scripts/lib/secret-scan.ts` |
+| Hooks ready | `scripts/check-hooks.sh` | `scripts/hooks/` hooks exist and are executable, and `.git/config` leaves `core.hooksPath` unset or sets exactly the hooks folder's path from the top of the work tree (`app/scripts/hooks`, or `scripts/hooks` when `app/` is the root) (F-22; skipped in the pre-commit snapshot) |
+| Secret scan | `scripts/scan-secrets.ts` | Over the whole repository: the whole work tree listed from its top, or in the pre-commit snapshot every staged file, inside and outside `app/`. No `.env*` files (only a file named exactly `.env.example`; the settings template is `env.example`, F-21), no key or certificate files, no key-like strings (Anthropic, AWS, private-key blocks, GitHub, Slack, Stripe, Razorpay, Google, npm, passwords in URLs, `NAME_KEY=value`). Rules: `scripts/lib/secret-scan.ts` |
 | Import boundary and purity | `scripts/check-imports.ts` | `src/core` imports only `node:*` and other `src/core` files. Runtime core code (not tests) uses only non-I/O built-ins and never reads the clock, the environment or the network. `src/server` sends nothing out (review R-2): no `node:http`/`https`/`http2`/`net`/`tls`/`dns`/`dgram`/`child_process` (only `src/server/api/node-adapter.ts` keeps `node:http`, to serve), no packages or mail-named modules, runtime imports only from `src/`, and no `fetch`, `sendBeacon`, `XMLHttpRequest`, `WebSocket` or `EventSource` (tests may put a spy in their place, never call one). Rules: `scripts/lib/import-boundary.ts` |
 | Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
-| Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries, Node 26, executable hooks |
+| Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries (and the root `.gitignore` in the whole-folder repository), Node 26, executable hooks and `check-hooks.sh` |
 | Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.5.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
 | API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.2.3/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038; API v1.2.3 since the T-042 fix pass 2) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
 | Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
