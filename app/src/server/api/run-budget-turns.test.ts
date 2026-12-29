@@ -55,6 +55,11 @@ const doneOf = (list: PlanEvent[]) => list.at(-1)?.data as { result: string; no_
 const noticeOf = (list: PlanEvent[]) => list.find((e) => e.type === 'notice')?.data as { code: string; scope: string; presentation: string; template_id: string };
 const reader = (res: Response) => (res.body as ReadableStream<Uint8Array>).getReader();
 const aborted = (t: AiTraceRecord | undefined) => (t?.validation as { aborted?: unknown }).aborted;
+/** Lets the turn run until its transport holds `n` calls in flight (event-loop turns, no real waiting). */
+async function untilInFlight(h: ReturnType<typeof apiHarness>, n = 1): Promise<void> {
+  for (let i = 0; i < 200 && h.transport.inFlight() < n; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(h.transport.inFlight(), n, 'the call is in flight');
+}
 
 describe('T-053: the run budget on a P7 regenerate', () => {
   test('a hung regenerate call is aborted at budget_s: STARTED → notice COORDINATOR_FALLBACK (TURN, BANNER) → FAILED → done FALLBACK; no version; the call traced with its usage', async () => {
@@ -112,6 +117,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     const res = await chat('What are my options?');
     const r = reader(res);
     const before = await readUntil(r, (e) => e.type === 'message');
+    await untilInFlight(h);
     assert.equal((await cancel(res.headers.get('mj-run-id') as string)).status, 202);
     const list = [...before, ...(await readUntil(r, (e) => e.type === 'done'))];
     valid(list);
@@ -126,6 +132,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     const res = await chat('What are my options?');
     const r = reader(res);
     await readUntil(r, (e) => e.type === 'message');
+    await untilInFlight(h);
     const del = await h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${PLAN}`, { method: 'DELETE', headers: { origin: ORIGIN, 'idempotency-key': h.newKey(), cookie } }));
     assert.equal(del.status, 204);
     assert.deepEqual((await readUntil(r, (e) => e.type === 'done' || e.type === 'error')).at(-1)?.data, { code: 'PLAN_NOT_FOUND', retryable: false, retry_after_s: null });
@@ -143,6 +150,7 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     const res = await chat('What are my options?');
     const r = reader(res);
     const before = await readUntil(r, (e) => e.type === 'message');
+    await untilInFlight(h);
     h.advance(60_000);
     const list = [...before, ...(await readUntil(r, (e) => e.type === 'done'))];
     valid(list);

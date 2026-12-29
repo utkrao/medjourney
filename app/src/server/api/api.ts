@@ -28,7 +28,7 @@ import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } f
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
 import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, optionalJsonBody, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
 import type { FlagStore, RateCounter } from './limits.ts';
-import { createRunRegistry, type RunHandle, type RunRegistry, type Timers } from './runs.ts';
+import { createRunRegistry, timeoutsOf, type RunHandle, type RunRegistry, type Timers } from './runs.ts';
 import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord, VersionRecord } from './store.ts';
 import { composeTraceRow } from './traces.ts';
 import type { PlanDiff, PlanEvent } from './types.ts';
@@ -173,14 +173,29 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
   /**
    * FLAG-1, read before every model call (API §2.10). Review K-8 (decided in C-40; API v1.2 §2.10): a flag store that
    * can't be read counts as ON, so the run takes its kill-switch path (the coordinator hand-off keeps the answers) and
-   * never ends in an error. The failed read is alerted with codes and IDs only.
+   * never ends in an error. The failed read is alerted with codes and IDs only. Review U-1 (1) (T-057): the read is
+   * bounded: no answer within `planner.kill_switch.read_timeout_s` counts as unreadable too (on, FLAG_STORE_ERROR).
    */
+  const timeouts = timeoutsOf(deps.timers);
   async function killSwitchOn(where: { request_id: string; plan_id: string; run_id: string }): Promise<boolean> {
+    let timer: unknown = null;
+    const late = new Promise<'TIMEOUT'>((resolve) => {
+      timer = timeouts.setTimeout(() => resolve('TIMEOUT'), config.kill_switch_read_timeout_s * 1000);
+    });
+    const read = Promise.resolve().then(() => deps.flags.killSwitch());
     try {
-      return (await deps.flags.killSwitch()) === true;
+      const first = await Promise.race([read, late]);
+      if (first === 'TIMEOUT') {
+        read.catch(() => undefined); // a read that fails after the bound changes nothing
+        alert({ code: 'FLAG_STORE_ERROR', error: new FlagReadTimeout(), ...where });
+        return true;
+      }
+      return first === true;
     } catch (e) {
       alert({ code: 'FLAG_STORE_ERROR', error: e, ...where });
       return true;
+    } finally {
+      timeouts.clearTimeout(timer);
     }
   }
 
@@ -730,6 +745,11 @@ function errorName(e: unknown): string {
 /** Names a record refused by the record-text rule in an alert (review X-5; contracts v1.5.2 §5.2 rule 4). */
 class RecordTextAlert extends Error {
   override name = 'RecordTextError';
+}
+
+/** Review U-1 (1) (T-057): a flag-store read that didn't answer within planner.kill_switch.read_timeout_s (only its name travels). */
+class FlagReadTimeout extends Error {
+  override name = 'FlagReadTimeout';
 }
 
 /** Names a ProjectionError hand-off in an alert (the pipeline handled the error itself; only its name travels). */

@@ -90,15 +90,20 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
   });
 
   test('a budget spent between a call and its retry: no retry is sent; the fallback version keeps attempt 1 and its failures', async () => {
-    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection), times: 3 }] });
+    // Attempt 1 answers (invalid) at 59 s; the budget fires at 60 s, during the flag read before the retry (within its
+    // own 2 s bound, review U-1 (1)), so the retry is never sent.
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection), delay_ms: 59_000 }, { route: 'compose', response: endTurn(injection), times: 2 }] });
     const read = h.flags.killSwitch.bind(h.flags);
     let reads = 0;
     h.flags.killSwitch = async () => {
-      if (++reads === 2) h.advance(60_000); // the budget fires after attempt 1 failed validation, before the retry
+      if (++reads === 2) h.advance(1_000);
       return read();
     };
     const res = await h.create();
-    const list = await readEvents(res.body);
+    const r = (res.body as ReadableStream<Uint8Array>).getReader();
+    const before = await readUntil(r, composing);
+    h.advance(59_000);
+    const list = [...before, ...(await readUntil(r, (e) => e.type === 'done'))];
     valid(list);
     assert.deepEqual(kinds(list).filter((k) => k !== 'progress'), ['notice:COORDINATOR_FALLBACK', 'done']);
     assert.deepEqual([h.transport.calls.length, reads, doneOf(list).outcome, doneOf(list).model_called], [1, 2, 'COORDINATOR_FALLBACK', true]);
@@ -110,13 +115,16 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
   });
 
   test('the kill switch still wins: on when the budget is spent before a retry → the KILL_SWITCH hand-off', async () => {
-    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection), times: 3 }] });
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection), delay_ms: 59_000 }, { route: 'compose', response: endTurn(injection), times: 2 }] });
     let reads = 0;
     h.flags.killSwitch = async () => {
-      if (++reads === 2) h.advance(60_000);
+      if (++reads === 2) h.advance(1_000); // the budget fires during this read
       return reads === 2;
     };
-    const list = await readEvents((await h.create()).body);
+    const r = ((await h.create()).body as ReadableStream<Uint8Array>).getReader();
+    const before = await readUntil(r, composing);
+    h.advance(59_000);
+    const list = [...before, ...(await readUntil(r, (e) => e.type === 'done'))];
     valid(list);
     assert.deepEqual([kinds(list).filter((k) => k !== 'progress'), h.transport.calls.length], [['notice:KILL_SWITCH', 'done'], 1]);
   });
