@@ -31,7 +31,7 @@ import {
   serialiseManifest,
   type CopySpec,
 } from './lib/manifest.ts';
-import { repoRoot, walkFiles } from './lib/repo.ts';
+import { repoRoot, walkFiles, walkParent } from './lib/repo.ts';
 
 /** Every file of a copy under `base` (the spec's root files and folders only), keyed by path relative to `base`. */
 export function readContractFiles(base: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): Map<string, Uint8Array> {
@@ -48,7 +48,7 @@ export function readContractFiles(base: string, spec: Readonly<CopySpec> = CONTR
   return files;
 }
 
-/** The directory that contains the spec's source (Sprint-1/planner by default), found by walking up from `start`, or null. */
+/** The directory that contains the spec's source (Sprint-1/planner by default), found by walking up from `start` (in the snapshot, no higher than its top: walkParent), or null. */
 export function findSourceRoot(start: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): string | null {
   const hasSource = (dir: string): boolean => {
     try {
@@ -57,7 +57,7 @@ export function findSourceRoot(start: string, spec: Readonly<CopySpec> = CONTRAC
       return false;
     }
   };
-  return findUp(start, hasSource, dirname);
+  return findUp(start, hasSource, walkParent());
 }
 
 export function check(root: string, spec: Readonly<CopySpec> = CONTRACTS_SPEC): number {

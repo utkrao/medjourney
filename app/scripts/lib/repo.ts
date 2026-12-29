@@ -2,8 +2,8 @@
 // Every walk of a working folder and the test run use these lists, so `.worktrees/` is never
 // scanned. The pre-commit hook's index export holds staged files only (EXPORT_SKIP_DIRS).
 
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** Folders that hold code and tests. `node --test` gets one glob per root. */
 export const CODE_ROOTS = ['src', 'scripts', 'evals', 'db', 'fixtures'] as const;
@@ -20,12 +20,31 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
 
 /**
  * Reserved for Playwright (WP-18). Its `.ts` files need packages, so the
- * erasable-syntax import check skips this folder until the registry opens.
+ * erasable-syntax import check skips this folder until WP-18 brings its packages.
  */
 export const RESERVED_TS_DIRS = ['tests/e2e'] as const;
 
 /** Absolute path of the repository root (or of the pre-commit snapshot root). */
 export const repoRoot: string = join(import.meta.dirname, '..', '..');
+
+/**
+ * The parent-folder step for the walks that look above app/ for Sprint-1/planner, Sprint-2/api,
+ * the Phase-0 lists, the data templates and Sprint-0 documents (T-055 S-7). In the pre-commit
+ * snapshot (MJ_CHECK_SNAPSHOT=1 with MJ_SNAPSHOT_TOP, both set by the hook) the walk stops at the
+ * export's top: a folder that isn't staged is "not found", so the check warns and skips, and the
+ * working tree is never read. Everywhere else it is plain `dirname`.
+ */
+export function walkParent(env: NodeJS.ProcessEnv = process.env): (dir: string) => string {
+  const top = env.MJ_CHECK_SNAPSHOT === '1' ? env.MJ_SNAPSHOT_TOP : undefined;
+  if (top === undefined || top === '') return dirname;
+  let stop = top;
+  try {
+    stop = realpathSync(top);
+  } catch {
+    // keep the path as given
+  }
+  return (dir) => (dir === stop ? dir : dirname(dir));
+}
 
 /** True if `rel` (POSIX, repo-relative) is inside one of `dirs`. */
 export function isUnder(rel: string, dirs: readonly string[]): boolean {

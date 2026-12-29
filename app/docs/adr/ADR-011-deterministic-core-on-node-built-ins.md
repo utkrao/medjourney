@@ -2,6 +2,8 @@
 
 **Status:** Accepted (C-25, 23 Dec 2026; proposed in WP-01). Source: `Sprint-1/engineering/05-build-plan.md` §0, §1, §5.
 
+*29 Dec 2026 (T-049): the closed-registry context below is superseded for the founder's setup by F-36 (roadmap packages pre-approved within the policy, F-36(1)); current environment only (F-42): still no packages.*
+
 ## Context
 
 - The planner's numbers, rules and validation must come from code, never from model text (ADR-003; PRD-2 G-11). That code has to be exact and testable.

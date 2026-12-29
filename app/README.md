@@ -1,6 +1,6 @@
 # MedJourney app
 
-The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only** (decision F-12): no remote, push, pull request or deploy without the founder's approval.
+The MedJourney product code: one TypeScript monolith (ADR-001). **Branches, CI, merge after QA** (F-36(2); F-42(2) applies it in the current environment too): work happens on branches pushed to the founder's private GitHub repository, GitHub Actions runs the gate on every push and pull request (`.github/workflows/check.yml`), and the CEO merges only after QA and a green run. In the founder's setup, previews hold synthetic data only and every production deploy needs the founder's explicit go-ahead (F-36(3)). *Current environment only (F-42): no deploys; specialists don't push; the CEO does.*
 
 The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.5.4/` (WP-02; contracts v1.5 since T-041, v1.5.4 since the T-042 fix pass 2), and the planner eval set, frozen into `evals/v1.4.1/` with its README, coverage and rubric (WP-09; T-041, H-8).
 
@@ -9,7 +9,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 ## Requirements
 
 - **Node 26** (`.nvmrc`). No packages: everything runs on Node built-ins (ADR-011). Node runs `.ts` files directly by stripping types. There is **no type-checker** until WP-12, so the tests and the erasable-syntax check carry that load.
-- git.
+- git with `checkout-index --ignore-skip-worktree-bits` (2.36 or later [VERIFY]; the pre-commit export uses it, T-055 S-1).
 
 ## Run the checks
 
@@ -20,6 +20,9 @@ The repository is the whole MedJourney folder (F-34), with this folder as `app/`
 | `sh scripts/check.sh` (or `npm run check`); from the top of the repository, `sh app/scripts/check.sh` | The full local gate, as below. Network-free. The same from `app/`, from the top and from a worktree in `.worktrees/<task>`. |
 | `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
 | `git -c core.hooksPath=app/scripts/hooks commit …` (and `merge`), from any folder of the repository | Runs the hooks for that command (F-22). In a clone of `app/` on its own the flag is `scripts/hooks`; in the whole-folder repository `scripts/hooks` silently runs no hooks. The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
+| `node scripts/check-trailers.ts origin/main..HEAD` | The CI trailer check (C-52) on your own range: every commit must end with the trailer (the commit-msg rule). |
+| `node scripts/scan-commits.ts origin/main..HEAD` | The CI commit secret scan (T-055 S-5) on your own range: the gate's path and content rules on every file each commit adds or changes. It names the commit, path and line, never the matched text. |
+| GitHub Actions, `.github/workflows/check.yml` (top of the repository) | On every push to a branch and every pull request: the trailer check and the commit secret scan on the commits it adds, then `sh app/scripts/check.sh` (F-36(2); T-049). No stored credentials, read-only token. |
 | `git worktree add .worktrees/<task> -b <task> main`, from the top of the repository | A parallel builder's or reviewer's worktree (C-16; T-048): gitignored, never scanned or tested from the main tree. |
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
@@ -38,6 +41,8 @@ The repository is the whole MedJourney folder (F-34), with this folder as `app/`
 | Import boundary and purity | `scripts/check-imports.ts` | `src/core` imports only `node:*` and other `src/core` files. Runtime core code (not tests) uses only non-I/O built-ins and never reads the clock, the environment or the network. `src/server` sends nothing out (review R-2): no `node:http`/`https`/`http2`/`net`/`tls`/`dns`/`dgram`/`child_process` (only `src/server/api/node-adapter.ts` keeps `node:http`, to serve), no packages or mail-named modules, runtime imports only from `src/`, and no `fetch`, `sendBeacon`, `XMLHttpRequest`, `WebSocket` or `EventSource` (tests may put a spy in their place, never call one). Rules: `scripts/lib/import-boundary.ts` |
 | Unit tests | `scripts/run-tests.ts` | `node --test` with one explicit glob per code root (`src`, `scripts`, `evals`, `db`, `fixtures`), so `.worktrees/` is never scanned |
 | Erasable syntax | `scripts/erasable-syntax.test.ts` | Imports every `.ts` module once; Node rejects `enum`, parameter properties and other non-erasable syntax |
+| Gate policy | `scripts/gate-policy.test.ts` | Every step runs in every mode: only the secret scan differs between the pre-commit snapshot and the working tree; no step is removed, made conditional or skipped by an early exit (T-055 S-3). Rules: `scripts/lib/gate-policy.ts` |
+| CI workflow policy | `scripts/workflow-policy.test.ts` | `.github/workflows/check.yml` keeps its triggers, read-only token and pinned actions, runs exactly the trailer check, the commit secret scan and the gate, and nothing can switch them off (T-049; T-055 S-2). Skipped in an `app/`-only clone. Rules: `scripts/lib/workflow-policy.ts` |
 | Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries (and the root `.gitignore` in the whole-folder repository), Node 26, executable hooks and `check-hooks.sh` |
 | Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.5.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
 | API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.2.3/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038; API v1.2.3 since the T-042 fix pass 2) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
@@ -63,7 +68,7 @@ app/
 ├─ db/migrations/        plain SQL (WP-11), run after WP-14
 ├─ fixtures/             synthetic seed only; every record marked synthetic
 ├─ evals/                eval runner and graders (WP-09)
-├─ tests/e2e/            Playwright (after the registry)
+├─ tests/e2e/            Playwright (WP-18, when its packages arrive)
 └─ scripts/              check.sh, hooks/, lib/ (testable gate rules), gate CLIs
 ```
 

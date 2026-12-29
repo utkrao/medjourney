@@ -2,6 +2,8 @@
 
 **Status:** Accepted (C-25, 23 Dec 2026; proposed in WP-01). Implemented in WP-02: `contracts/v1.3/`, `src/core/contracts/`. Source: `Sprint-1/engineering/05-build-plan.md` §1, §2, WP-02, WP-12; T-002 planner README §3 (versioning).
 
+*29 Dec 2026 (T-049): the closed-registry context below is superseded for the founder's setup by F-36 (roadmap packages pre-approved within the policy, F-36(1)); current environment only (F-42): still no packages.*
+
 ## Context
 
 - The planner contracts are JSON Schemas (draft 2020-12) in `Sprint-1/planner/schemas/`, with examples and invalid examples. Contracts v1.3 is the version the build copies (C-17).

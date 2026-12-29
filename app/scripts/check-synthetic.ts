@@ -9,9 +9,9 @@
 // that part if the lists aren't found). Exit code 1 on any finding.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { CONTRACTS_DIR, findUp } from './lib/manifest.ts';
-import { repoRoot, walkFiles } from './lib/repo.ts';
+import { repoRoot, walkFiles, walkParent } from './lib/repo.ts';
 import { isBinary } from './lib/secret-scan.ts';
 import { compileRules, type Finding, type Lexicon, realHospitalTokens, scanJson, scanText, syntheticFlagFindings, syntheticFormats } from './lib/synthetic.ts';
 
@@ -24,7 +24,7 @@ export function loadHospitalTokens(root: string): { tokens: string[]; missing: s
   const tokens = new Set<string>();
   const missing: string[] = [];
   for (const list of HOSPITAL_LISTS) {
-    const base = findUp(root, (dir) => existsSync(join(dir, list)), dirname);
+    const base = findUp(root, (dir) => existsSync(join(dir, list)), walkParent());
     if (base === null) {
       missing.push(list);
       continue;

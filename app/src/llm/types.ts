@@ -5,7 +5,7 @@
 // tool calls) and regenerate (structured RegenerateItem). The pipeline talks to
 // `PlannerLlm` only. Underneath, a `LlmTransport` moves one request and returns one raw,
 // API-shaped response: the record/replay transport (replay.ts) now, the Anthropic adapter
-// (WP-13) after the registry and FA-10. Nothing here opens a socket, reads a key or reads
+// (WP-13) after its package (F-36(1)) and FA-10. Nothing here opens a socket, reads a key or reads
 // the environment.
 //
 // Field names of the raw response follow the Messages API as runbook §1 records them

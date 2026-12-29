@@ -42,7 +42,8 @@ check_node() {
 }
 
 # F-22 (option B): hooks run per command, `git -c core.hooksPath=<path> commit|merge`, so
-# nothing agent-written runs automatically outside the sandbox. <path> is app/scripts/hooks in
+# nothing agent-written runs automatically when anyone runs git without the flag (F-22's safety
+# reason, kept by F-40(2)). <path> is app/scripts/hooks in
 # the whole-folder repository (F-34) and scripts/hooks when app/ is the repository root; the
 # rule lives in scripts/check-hooks.sh (T-048), which tests run in both layouts.
 
@@ -68,7 +69,8 @@ step "eval-set manifest (evals/v1.4.1 vs MANIFEST.json, and Sprint-1/planner/eva
 step "planner evals OFFLINE (evals/v1.4.1: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
 
 # Slots for checks that arrive with later packages. Each becomes a real step
-# above when its package lands. Never delete a step to make the gate pass.
+# above when its package lands. Never delete a step to make the gate pass
+# (scripts/lib/gate-policy.ts fails if a step is removed or runs only in one mode; T-055 S-3).
 # (WP-09's slot is now the two steps above.)
 
 if [ -n "$failed" ]; then

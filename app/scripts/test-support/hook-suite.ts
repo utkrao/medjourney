@@ -124,6 +124,27 @@ export function hookSuite(layout: Layout): void {
         await tidy(ctx, [`${ctx.repo.prefix}GATE-FAIL`]);
       });
 
+      test('blocked: a key-like string in a staged entry with the skip-worktree bit (T-055 S-1)', async () => {
+        const head = await ctx.repo.head();
+        const rel = `${dirname(ctx.repo.other)}/skip-worktree.md`;
+        await stage(ctx, rel, `key: ${FAKE_TOKEN}\n`);
+        assert.equal((await ctx.repo.git(['update-index', '--skip-worktree', rel])).status, 0);
+        const why = new RegExp(`BLOCKED: ${esc(rel)}:1: possible GitHub token`);
+        await blocked(ctx, await ctx.repo.commit('docs(test): key in a skip-worktree entry'), why, head);
+        await ctx.repo.git(['update-index', '--no-skip-worktree', rel]);
+        await tidy(ctx, [rel]);
+      });
+
+      test('blocked: a failing gate from a staged entry with the skip-worktree bit (T-055 S-1)', async () => {
+        const head = await ctx.repo.head();
+        const rel = `${ctx.repo.prefix}GATE-FAIL`;
+        await stage(ctx, rel, 'staged, skip-worktree\n');
+        assert.equal((await ctx.repo.git(['update-index', '--skip-worktree', rel])).status, 0);
+        await blocked(ctx, await ctx.repo.commit('test(test): failing gate, skip-worktree'), /stub gate: GATE-FAIL is in the snapshot/, head);
+        await ctx.repo.git(['update-index', '--no-skip-worktree', rel]);
+        await tidy(ctx, [rel]);
+      });
+
       test('a staged fix passes while unstaged and untracked breakage in the working tree is ignored', async () => {
         await stage(ctx, ctx.repo.other, 'Synthetic notes, fixed.\n');
         ctx.repo.write(ctx.repo.other, `Synthetic notes.\nkey: ${FAKE_TOKEN}\n`);
@@ -150,10 +171,10 @@ export function hookSuite(layout: Layout): void {
           for (const [source, dir] of found) assert.match(dir, snapshot, source);
         });
       } else {
-        test('the manifest and synthetic-data walks reach the folder above the repository, as before (unchanged)', () => {
+        test('in the snapshot the walks stop at the export, so nothing above app/ is read; they warn and skip (T-055 S-7)', () => {
           const found = walks(ctx.initial.out);
           assert.equal(found.size, 4, ctx.initial.out);
-          for (const [source, dir] of found) assert.equal(dir, dirname(ctx.repo.top), source);
+          for (const [source, dir] of found) assert.equal(dir, 'nowhere', source);
         });
       }
 
@@ -180,6 +201,17 @@ export function hookSuite(layout: Layout): void {
         await blocked(ctx, r, /stub gate: GATE-FAIL is in the snapshot/, head);
         assert.equal((await repo.git(['merge', '--abort'])).status, 0);
       });
+
+      if (layout === 'whole-folder') {
+        test('a source folder removed from the index is not read from the working tree: the walk warns and skips (T-055 S-7)', async () => {
+          assert.equal((await ctx.repo.git(['rm', '-r', '-q', '--cached', 'Sprint-1/planner'])).status, 0);
+          const r = await ctx.repo.commit('chore(test): Sprint-1/planner leaves the index', { walk: true });
+          passes(r, 'a commit that removes Sprint-1/planner from the index (the working tree keeps it)');
+          const found = walks(r.out);
+          assert.equal(found.get('Sprint-1/planner'), 'nowhere', r.out);
+          assert.match(found.get('Sprint-2/api') ?? '', /\/mj-precommit\.\w+$/, r.out);
+        });
+      }
     });
 
     part(layout, "check-hooks.sh, the gate's hooks step", false, (ctx) => {
@@ -251,7 +283,7 @@ export function hookSuite(layout: Layout): void {
         assert.equal(found.size, 4, r.out);
         for (const [source, dir] of found) {
           if (layout === 'whole-folder') assert.match(dir, new RegExp(`^${snapshots}$`), source);
-          else assert.equal(dir, dirname(repo.top), source);
+          else assert.equal(dir, 'nowhere', source); // T-055 S-7: the snapshot walk stops at the export
         }
         // From the worktree's own working tree (no snapshot), the walk finds that worktree's own copies.
         const direct = walks((await run('node', [join(wt(), repo.prefix, 'scripts', 'where.ts')], wt(), repo.env)).out);

@@ -2,7 +2,8 @@
 # Hooks readiness (F-22; T-048): the "git hooks ready" step of scripts/check.sh.
 #
 # Hooks run per command, `git -c core.hooksPath=<path> commit|merge`, so nothing
-# agent-written runs automatically outside the sandbox. <path> is the hooks folder's
+# agent-written runs automatically when anyone runs git without the flag (F-22's safety
+# reason, kept by F-40(2)). <path> is the hooks folder's
 # path from the top of the work tree: app/scripts/hooks in the whole-folder repository
 # (F-34), scripts/hooks when app/ is the repository root. The hooks must exist and be
 # executable, and .git/config either leaves core.hooksPath unset or sets exactly <path>

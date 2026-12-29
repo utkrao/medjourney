@@ -4,7 +4,7 @@
 
 ## Status
 
-**No dependencies yet.** `package.json` has no dependency fields, and `scripts/repo-policy.test.ts` fails if one appears. Sprint 2 (WP-01 to WP-11) runs on Node built-ins only (F-20). The first packages arrive in WP-12, after the founder allows `registry.npmjs.org` (FA-9).
+**No dependencies yet.** `package.json` has no dependency fields, and `scripts/repo-policy.test.ts` fails if one appears. Sprint 2 (WP-01 to WP-11) runs on Node built-ins only (F-20). The first packages arrive in WP-12 (T-051), in the founder's setup, where packages named in the roadmap are pre-approved within the policy below and recorded here before install (F-36(1)). *Current environment only (F-42):* no packages at all, and nothing reads or writes a `node_modules` folder (the organisation's managed policy blocks it; C-36, C-37).
 
 ## Install policy
 
@@ -12,7 +12,7 @@
 2. `.npmrc` sets `ignore-scripts=true`, `save-exact=true` and `engine-strict=true`. If a package truly needs an install script, list it with the reason and run it explicitly (`npm rebuild <pkg>`) after CEO review. Playwright browsers are a separate, explicit step (they download from Playwright's CDN, not npm).
 3. Registry: `registry.npmjs.org` only. No git, URL or tarball dependencies. Run `npm audit signatures` after each install.
 4. Never run `npx <pkg>` in a way that downloads. Use `npx --no-install`.
-5. If the sandbox blocks a registry or host: stop and report it. Never look for another route.
+5. If a command, permission or network request is refused: stop and report it. Never look for another route. *Current environment only (F-42):* the sandbox lets network requests through only to listed hosts (F-26), so a host that isn't listed is refused; that is reported too, never worked around.
 
 ## Review checklist (one entry per dependency)
 
@@ -38,6 +38,8 @@
 
 ## Proposed first set: awaiting the founder's go-ahead (Sprint 3, 24 Dec 2026)
 
+> *Record, kept as it was proposed. The founder approved this set on 24 Dec 2026 (F-27). In the founder's setup, F-36(1) now covers every package named in the roadmap within the policy above, so later packages need no per-batch approval; a package outside the roadmap still needs the founder.*
+
 **Nothing below is installed.** The founder sees this list (via the main session) before any install (F-25, F-26). Versions, licences and install-script flags were read from `registry.npmjs.org` on 24 Dec 2026 with `npm view`, and the whole tree was resolved with `npm install --package-lock-only --ignore-scripts` in a scratch folder outside the repository (registry metadata only; no package code downloaded or run).
 
 | Package | Exact version | Licence | Used by | Why we need it | Install scripts |
@@ -59,7 +61,7 @@
 
 **Left out on purpose:** `secretlint` (the WP-01 secret scan already blocks key-shaped strings; revisit at CI time); `@anthropic-ai/sdk` (WP-13, not approved); everything for the website (Next.js, React, Tailwind, Storybook, axe, Playwright): a separate batch for WP-15, together with the browser-download host question.
 
-**How installs will run once approved (WP-12):** `npm install --save-exact --ignore-scripts <pkg>@<version>`, one package per commit with its entry below; `package-lock.json` committed; `npm ci` afterwards; `npm audit` (no high or critical) and `npm audit signatures` after each install. The npm cache is set per command (`npm_config_cache="$TMPDIR/npm-cache"`), because the default cache under the home folder is not writable in the sandbox; no home-folder path goes into `.npmrc`.
+**How installs run (WP-12, T-051):** `npm install --save-exact --ignore-scripts <pkg>@<version>`, one package per commit with its entry below; `package-lock.json` committed; `npm ci` afterwards; `npm audit` (no high or critical) and `npm audit signatures` after each install, and in CI (T-051 adds those steps to `.github/workflows/check.yml`). No home-folder path goes into `.npmrc`. *Current environment only (F-42):* no installs at all (C-37). If npm runs here at all, its cache is set per command (`npm_config_cache="$TMPDIR/npm-cache"`, with `TMPDIR` in the session scratchpad; C-36), because the default cache under the home folder is not writable in the sandbox (F-26); never `sudo` or `chown`.
 
 ## Entries
 
