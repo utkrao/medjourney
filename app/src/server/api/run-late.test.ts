@@ -285,3 +285,40 @@ describe('review V-3 (T-058, T-061): an EMERGENCY notice near a cancel reaches t
     assert.deepEqual([h.alerts.map((a) => a.code), (await inner.getRun(res.headers.get('mj-run-id') as string))?.state, (await inner.listTraces(PLAN)).filter((t) => t.stage === 'CHAT').length], [['STORE_ERROR'], 'DONE', 1]);
   });
 });
+
+describe('reviews W-3 and W-4 (T-062): a late answer leaves no trace of being used', () => {
+  test('W-3: the hand-off version made by the V-1 guard names no model of the discarded answer (generated_by nulls); the trace still records the call', { timeout: 10_000 }, async () => {
+    const late = gate();
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01, 'claude-late-model-x') }], llm: (inner) => ({ ...inner, compose: async (r) => { await late.wait; return inner.compose(r); } }) });
+    const res = await h.create();
+    const read = readEvents(res.body);
+    for (let i = 0; i < 20; i++) await turn();
+    h.advance(61_000);
+    late.open();
+    valid(await read);
+    await h.api.idle();
+    const g = (await h.store.getVersion('iti_SYN_2', 1))?.plan.generated_by;
+    assert.deepEqual([g?.mode, g?.model, g?.answered_by_model, g?.effort, g?.prompt_version], ['COORDINATOR', null, null, null, null]);
+    const [t] = await h.store.listTraces(res.headers.get('mj-plan-id') as string);
+    assert.deepEqual([t?.model, t?.attempts, (t?.validation as { attempts: { aborted?: string }[] }).attempts[0]?.aborted, t?.input_tokens], ['claude-opus-5-5', 1, 'BUDGET', 4900]);
+  });
+
+  test('W-4: on P5 and P7, an answer that comes back after a P16 (from a model that ignores its signal) is recorded as a stopped call (CANCEL, its usage), as on P1', { timeout: 10_000 }, async () => {
+    const T03 = { option_set_id: 'opt_A', slot: 'STAY_RECOVERY', candidate_id: 'stay_ccu_T03', reason_codes: ['LOWEST_RANGE'], explanation: 'A lower cost stay.' };
+    for (const route of ['chat', 'regenerate'] as const) {
+      const held = gate();
+      const recordings: Recording[] = route === 'chat' ? [{ route: 'chat', response: endTurn('You can compare the options in your plan.') }] : [{ route: 'regenerate', response: endTurn(T03) }];
+      const { h, cookie, chat } = await planned(recordings, { llm: (inner) => (route === 'chat' ? { ...inner, chat: async (r) => { await held.wait; return inner.chat(r); } } : { ...inner, regenerate: async (r) => { await held.wait; return inner.regenerate(r); } }) });
+      const res = route === 'chat' ? await chat('What are my options?') : await h.post(`/api/v1/plans/${PLAN}/items/it_A_stay_recovery/regenerate`, { base_version: 1, change_type: 'CHEAPER', constraints: ['LOWER_COST'] }, { cookie });
+      const read = readEvents(res.body);
+      for (let i = 0; i < 20; i++) await turn();
+      const cancel = await h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${PLAN}/runs/${res.headers.get('mj-run-id')}/cancel`, { method: 'POST', headers: { origin: ORIGIN, 'idempotency-key': h.newKey(), cookie } }));
+      assert.equal(cancel.status, 202);
+      assert.equal(((await read).at(-1)?.data as { result: string }).result, 'CANCELLED', route);
+      held.open();
+      await h.api.idle();
+      const [t] = (await h.store.listTraces(PLAN)).filter((x) => x.stage === (route === 'chat' ? 'CHAT' : 'REGENERATE'));
+      assert.deepEqual([t?.attempts, t?.input_tokens, t?.output, t?.answered_by_model, (t?.validation as { aborted?: unknown }).aborted, (t?.flags as { cancelled: boolean }).cancelled], [1, 4900, null, null, [{ call: 1, attempt: 1, cause: 'CANCEL' }], true], route);
+    }
+  });
+});

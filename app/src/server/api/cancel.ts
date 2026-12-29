@@ -82,8 +82,8 @@ function sentAbort(e: unknown): AbortedCall | null {
   return e instanceof LlmAbortedError && e.call.sent ? e.call : null;
 }
 
-/** Review V-1 (T-061): an answer that came back after the run's signal or budget, as the stopped call it counts as. */
-function lateAnswer(r: LlmResult): AbortedCall {
+/** Review V-1 (T-061), W-4 (T-062): an answer that came back after the run's signal, budget or cancel, as the stopped call it counts as. */
+export function lateAnswer(r: LlmResult): AbortedCall {
   return { route: r.route, attempt: r.attempt, requested_model: r.requested_model, effort: r.effort, prompt_version: r.prompt_version, schema_version: r.schema_version, sent: true, usage: r.usage };
 }
 
