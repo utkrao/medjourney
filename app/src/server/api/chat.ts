@@ -238,7 +238,8 @@ async function emergencyTurn(hc: HandlerContext, t: Turn, ctx: ResponseContext):
   return hc.sseResponse(stream, ctx, t.session.id, runId);
 }
 
-type ChatOutcome = { kind: 'reply'; unresolved: string; shown: string; reason: NoChangeReason } | { kind: 'notice'; code: NoticeCode } | { kind: 'fallback'; reason: string } | { kind: 'change_ended'; reason: NoChangeReason; code: NoticeCode } | { kind: 'cancelled' };
+/** `fallback.emergency` (review W-5): the discarded late answer carried an EMERGENCY `show_notice`, shown before the fallback. */
+type ChatOutcome = { kind: 'reply'; unresolved: string; shown: string; reason: NoChangeReason } | { kind: 'notice'; code: NoticeCode } | { kind: 'fallback'; reason: string; emergency?: boolean } | { kind: 'change_ended'; reason: NoChangeReason; code: NoticeCode } | { kind: 'cancelled' };
 
 /** The body of a non-emergency turn, after the run is claimed. */
 async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: VersionRecord, turnN: number): Promise<void> {
@@ -269,9 +270,12 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     // person. The row follows; if it can't be stored, that is alerted, never thrown, as on the screened emergency route.
     const urgent = events.filter((e) => e.type === 'notice' && (e.data as { code?: unknown }).code === 'EMERGENCY');
     for (const e of urgent) run.emit(e.type, e.data);
+    /** The rows' write failed after the EMERGENCY notice went out: only EMERGENCY goes out without its row (W-2). */
+    let rowsLost = false;
     try {
       if (rows.length > 0) await hc.deps.store.appendMessages(rows);
     } catch (e) {
+      rowsLost = true;
       if (urgent.length > 0) hc.alert({ code: 'STORE_ERROR', error: e, ...where }); // shown, but its row is missing
       // Review R-4: P13 erased the plan meanwhile (the run was aborted): the paid call's trace goes alone (stored erased
       // by the store's tombstone), and the run ends quietly. V-2 (T-061): so does a run the server ended while this
@@ -287,7 +291,7 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     // V-2 (b): the server ended the turn while the rows were being written (they landed first): the run row is the
     // server's now, so the trace goes alone, never with a second end of the run.
     if (run.closedBy() === 'SERVER') return traceAlone(trace);
-    for (const e of events) if (!urgent.includes(e)) run.emit(e.type, e.data);
+    for (const e of events) if (!urgent.includes(e) && !rowsLost) run.emit(e.type, e.data);
     try {
       await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: done.result, terminal: done as unknown as Record<string, unknown> }, trace);
     } catch (e) {
@@ -372,7 +376,12 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
         } else if (e instanceof RunBudgetSpent) {
           // T-053: the run budget is spent: the turn ends in the TURN fallback (or, after a stored change, with the change).
           if (e.call !== null) stopped.push({ ...e.call, cause: 'BUDGET', call: callNo });
-          return { kind: 'fallback', reason: 'RUN_BUDGET' };
+          // Review W-5 (T-062; C-57, F-46 (1)): an answer the late-answer guard discarded may still carry an EMERGENCY
+          // show_notice: the ALERT is shown before the fallback, and nothing else from that answer is used (no reply,
+          // other notice, change or tool round). The same checks as an answered show_notice: no refusal, a cleared model.
+          const late = e.answer;
+          const emergency = late !== null && emergencyNoticeIn(late) && (late.fallback === null || hc.config.pipeline.allowed_fallback_models.includes(late.answered_by_model));
+          return { kind: 'fallback', reason: 'RUN_BUDGET', ...(emergency ? { emergency: true } : {}) };
         } else if (!(e instanceof LlmTransportError)) {
           throw e;
         } else {
@@ -496,6 +505,15 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     // NOTICE row is written (text as shown, T05-m6), and the turn ends VERSION_CREATED: the change stands.
     const n = turnNoticeData(outcome.code, render, 'CHAT_REPLY');
     return end([noticeRow(hc, t, run.run_id, turnN, at(), n, true, created.n)], [{ type: 'notice', data: n }], doneFor('NOTICE_SHOWN'), trace);
+  }
+  if (outcome.kind === 'fallback' && outcome.emergency === true) {
+    // Review W-5 (API v1.2.5 P5 build rules, §2.8): the ALERT first, then the turn ends as the budget makes it end: the
+    // TURN fallback notice and `done` FALLBACK, or, after a stored change, the change with no fallback notice (step 8).
+    const alertNotice = turnNoticeData('EMERGENCY', render, 'CHAT_REPLY');
+    const alertRow = noticeRow(hc, t, run.run_id, turnN, at(), alertNotice, true, created?.n ?? t.base);
+    if (created !== null) return end([alertRow], [{ type: 'notice', data: alertNotice }], doneFor('FALLBACK'), trace);
+    const fb = turnNoticeData('COORDINATOR_FALLBACK', render, 'CHAT_REPLY');
+    return end([alertRow, noticeRow(hc, t, run.run_id, turnN, at(), fb, true, t.base)], [{ type: 'notice', data: alertNotice }, { type: 'notice', data: fb }], noChange(t.base, 'FALLBACK', true), trace);
   }
   if (outcome.kind === 'fallback') return created === null ? noticeEnd('COORDINATOR_FALLBACK', 'FALLBACK', true, trace) : end([], [], doneFor('FALLBACK'), trace);
   const version = created?.n ?? t.base;
@@ -674,7 +692,7 @@ function chatTraceRow(hc: HandlerContext, p: { run: RunHandle; t: Turn; calls: L
     effort: last?.effort ?? null,
     schema_version: null,
     engine_versions: {},
-    flags: { kill_switch: false, outcome: p.outcome.kind, fallback_reason: p.outcome.kind === 'fallback' ? p.outcome.reason : null, notice_code: p.outcome.kind === 'notice' ? p.outcome.code : null, tools: [...p.toolNames], text_dropped: p.textDropped, transport_error: p.transportError, base_version: p.t.base },
+    flags: { kill_switch: false, outcome: p.outcome.kind, fallback_reason: p.outcome.kind === 'fallback' ? p.outcome.reason : null, notice_code: p.outcome.kind === 'notice' ? p.outcome.code : p.outcome.kind === 'fallback' && p.outcome.emergency === true ? 'EMERGENCY' : null, tools: [...p.toolNames], text_dropped: p.textDropped, transport_error: p.transportError, base_version: p.t.base },
     inputs_hash: sha256Text(canonicalJson(p.inputs)),
     retrieved_ids: [],
     output: p.outcome.kind === 'reply' ? { reply: p.outcome.unresolved } : null,

@@ -99,6 +99,8 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
  * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; a PLAN notice only at the end of a
  * change block (v1.2.3, R-3); any other notice, and the one `message`(ASSISTANT), end the turn: only the terminal event
  * may follow. A screened turn has no model-phase event.
+ * v1.2.5: W-5 (C-57): the EMERGENCY ALERT shown from a discarded late answer is followed by the TURN
+ * COORDINATOR_FALLBACK notice, right after it, once.
  */
 export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
   const problems: string[] = [];
@@ -111,7 +113,9 @@ export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
     if (i === 0) return;
     if (e.type === 'done' || e.type === 'error') return;
     // A change turn's regenerate closes its tool_status after its notice (REGENERATE order inside a CHAT run, T-042b).
-    if (ended && !(e.type === 'tool_status' && e.data['state'] !== 'STARTED')) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
+    // W-5 (v1.2.5): the TURN fallback notice right after a discarded answer's EMERGENCY ALERT.
+    const w5 = isNotice(e, 'COORDINATOR_FALLBACK') && e.data['scope'] === 'TURN' && isNotice(events[i - 1], 'EMERGENCY');
+    if (ended && !w5 && !(e.type === 'tool_status' && e.data['state'] !== 'STARTED')) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
     if (e.type === 'message' && e.data['role'] === 'USER') problems.push(`a second message(USER) at seq ${e.seq}`);
     if (isNotice(e, 'HEALTH_DETAIL_REMINDER')) {
       if (!(i === 1 && userFirst)) problems.push(`HEALTH_DETAIL_REMINDER at seq ${e.seq} is not right after message(USER)`);

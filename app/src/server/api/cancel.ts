@@ -47,9 +47,15 @@ export class RunBudgetSpent extends Error {
   override name = 'RunBudgetSpent';
   /** The call the budget stopped in flight, for the trace; null when it was spent before the call (nothing was sent). */
   readonly call: AbortedCall | null;
-  constructor(call: AbortedCall | null) {
+  /**
+   * Review W-5 (T-062; C-57, F-46 (1)): the answer itself when it came back after the budget fired (the late-answer
+   * guard discarded it), so the caller can still show an EMERGENCY `show_notice` in it; nothing else in it is used.
+   */
+  readonly answer: LlmResult | null;
+  constructor(call: AbortedCall | null, answer: LlmResult | null = null) {
     super(call === null ? 'run budget spent before the model call' : `run budget spent during ${call.route} attempt ${call.attempt}`);
     this.call = call;
+    this.answer = answer;
   }
 }
 
@@ -135,7 +141,7 @@ export async function untilCancelled(run: RunHandle, start: (signal: AbortSignal
   }
   // Review V-1 (T-058, T-061): an answer that comes back after the budget fired (the signal aborted) counts as a call the
   // budget stopped, whatever model interface produced it: its usage goes to the trace, the answer is never used.
-  if (run.signal.aborted || run.budgetSpent()) throw new RunBudgetSpent(lateAnswer(first.value));
+  if (run.signal.aborted || run.budgetSpent()) throw new RunBudgetSpent(lateAnswer(first.value), first.value);
   return first.value;
 }
 

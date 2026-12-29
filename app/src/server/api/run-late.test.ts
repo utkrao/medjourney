@@ -4,12 +4,14 @@
 // - V-1: an answer that comes back after the budget is never used, also from a model interface that ignores its signal.
 // - V-3: an EMERGENCY notice that resolved with a cancel is still shown (a); it goes out before its row is written, so a
 //   slow write and the cancel grace can't hold it back (b). C-54's rule stands: anything else after a cancel is dropped.
+// T-063 (F-46 (1), C-57): W-5: an EMERGENCY show_notice in an answer the late-answer guard discards is still shown
+//   (ALERT); nothing else in that answer is used, and the turn ends as the budget makes it end.
 // Hangs are gates the test opens late; time moves on the harness clock only; every test has a 10 s timeout (U-9).
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Recording } from '../../llm/replay.ts';
-import { endTurn, toolCall } from '../../llm/test-support/recordings.ts';
+import { endTurn, fallbackAnswer, toolCall } from '../../llm/test-support/recordings.ts';
 import type { LlmResult } from '../../llm/types.ts';
 import { createMemoryStore } from './memory-store.ts';
 import type { PlanStore } from './store.ts';
@@ -376,5 +378,95 @@ describe('reviews W-3 and W-4 (T-062): a late answer leaves no trace of being us
       const [t] = (await h.store.listTraces(PLAN)).filter((x) => x.stage === (route === 'chat' ? 'CHAT' : 'REGENERATE'));
       assert.deepEqual([t?.attempts, t?.input_tokens, t?.output, t?.answered_by_model, (t?.validation as { aborted?: unknown }).aborted, (t?.flags as { cancelled: boolean }).cancelled], [1, 4900, null, null, [{ call: 1, attempt: 1, cause: 'CANCEL' }], true], route);
     }
+  });
+});
+
+describe('review W-5 (T-062; C-57, F-46 (1)): an EMERGENCY notice in an answer the late-answer guard discards is still shown', () => {
+  const ASK = 'What should we do next?';
+  const T03 = { option_set_id: 'opt_A', slot: 'STAY_RECOVERY', candidate_id: 'stay_ccu_T03', reason_codes: ['LOWEST_RANGE'], explanation: 'A lower cost stay.' };
+  const STAYS = { hub: 'CCU', near_hospital_id: 'hosp_ccu_T01', needs: ['KITCHEN'] };
+  const use = (id: string, name: string, input: unknown) => ({ type: 'tool_use', id, name, input });
+  /** An EMERGENCY show_notice with a reply text and a get_stays call beside it: nothing but the ALERT may be used. */
+  const MIXED: Recording['response'] = { ...toolCall('show_notice', { code: 'EMERGENCY' }), content: [{ type: 'text', text: 'Here is a plain answer.' }, use('toolu_SYN_0001', 'show_notice', { code: 'EMERGENCY' }), use('toolu_SYN_0002', 'get_stays', STAYS)] };
+  const presentation = (list: PlanEvent[]) => (list.find((e) => e.type === 'notice')?.data as { presentation: string }).presentation;
+  const status = (list: PlanEvent[]) => list.map((e) => (e.type === 'tool_status' ? `${(e.data as { tool: string }).tool}:${(e.data as { state: string }).state}` : kinds([e])[0])).filter((k) => k !== 'warning');
+  /**
+   * A planned E01 whose `heldCall`-th chat call (a model that ignores its signal) answers at 61 s, after the 60 s budget
+   * and before the watchdog. Returns the turn's events, its rows and its CHAT trace.
+   */
+  async function lateChat(recordings: Recording[], heldCall: number, o: HarnessOptions = {}) {
+    const reached = gate();
+    const late = gate();
+    let chats = 0;
+    const p = await planned(recordings, { ...o, llm: (inner) => ({ ...inner, chat: async (r) => { if (++chats === heldCall) { reached.open(); await late.wait; } return inner.chat(r); } }) });
+    const res = await p.chat(ASK);
+    const read = readEvents(res.body);
+    await reached.wait;
+    for (let i = 0; i < 20; i++) await turn();
+    p.h.advance(60_000);
+    p.h.advance(1_000);
+    late.open();
+    const list = await read;
+    valid(list);
+    await p.h.api.idle();
+    const rows = (await p.h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => [m.role, m.notice_code, m.based_on_version_n]);
+    const [t] = (await p.h.store.listTraces(PLAN)).filter((x) => x.stage === 'CHAT');
+    const trace = [t?.attempts, t?.input_tokens, t?.output, (t?.validation as { aborted?: unknown }).aborted, (t?.flags as { fallback_reason: string }).fallback_reason, (t?.flags as { notice_code: string | null }).notice_code, (t?.flags as { tools: string[] }).tools];
+    return { h: p.h, list, rows, trace, chatCalls: p.h.transport.calls.filter((c) => c.route === 'chat').length };
+  }
+
+  test('P5: the late answer is an EMERGENCY show_notice with a reply text and a get_stays call: the ALERT, then the TURN fallback and done FALLBACK; no reply, no tool round; both NOTICE rows; the call stays a stopped call (BUDGET, its usage)', { timeout: 10_000 }, async () => {
+    const r = await lateChat([{ route: 'chat', response: MIXED }, { route: 'chat', response: endTurn('A second answer.') }], 1);
+    assert.deepEqual([status(r.list), presentation(r.list), r.list.at(-1)?.data], [['message:USER', 'notice:EMERGENCY', 'notice:COORDINATOR_FALLBACK', 'done'], 'ALERT', { result: 'NO_CHANGE', version: 1, parent_version: null, outcome: null, option_count: null, review_state: null, no_change_reason: 'FALLBACK', model_called: true }]);
+    assert.deepEqual([r.rows, r.chatCalls], [[['USER', null, 1], ['NOTICE', 'EMERGENCY', 1], ['NOTICE', 'COORDINATOR_FALLBACK', 1]], 1]);
+    assert.deepEqual(r.trace, [1, 4900, null, [{ call: 1, attempt: 1, cause: 'BUDGET' }], 'RUN_BUDGET', 'EMERGENCY', []]);
+  });
+
+  test('P5 tool round: after a get_stays round, the late answer is an EMERGENCY show_notice: the ALERT, then the TURN fallback; the stopped call is call 2', { timeout: 10_000 }, async () => {
+    const r = await lateChat([{ route: 'chat', response: toolCall('get_stays', STAYS) }, { route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }, { route: 'chat', response: endTurn('A third answer.') }], 2);
+    assert.deepEqual([status(r.list), presentation(r.list), (r.list.at(-1)?.data as { no_change_reason: string }).no_change_reason], [['message:USER', 'get_stays:STARTED', 'get_stays:FINISHED', 'notice:EMERGENCY', 'notice:COORDINATOR_FALLBACK', 'done'], 'ALERT', 'FALLBACK']);
+    assert.deepEqual([r.rows, r.chatCalls], [[['USER', null, 1], ['NOTICE', 'EMERGENCY', 1], ['NOTICE', 'COORDINATOR_FALLBACK', 1]], 2]);
+    assert.deepEqual(r.trace, [2, 9800, null, [{ call: 2, attempt: 1, cause: 'BUDGET' }], 'RUN_BUDGET', 'EMERGENCY', ['get_stays']]);
+  });
+
+  test('P5 after a stored change: the late answer is an EMERGENCY show_notice: the ALERT after the change block, done VERSION_CREATED (no fallback notice, step 8); its NOTICE row on version 2', { timeout: 10_000 }, async () => {
+    const change = toolCall('request_plan_change', { change_type: 'CHEAPER', option_set_id: 'opt_A', slot: 'STAY_RECOVERY', constraints: ['LOWER_COST'] });
+    const r = await lateChat([{ route: 'chat', response: change }, { route: 'regenerate', response: endTurn(T03) }, { route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], 2);
+    assert.deepEqual([status(r.list), presentation(r.list)], [['message:USER', 'request_plan_change:STARTED', 'regenerate_item:STARTED', 'plan_changed', 'option', 'regenerate_item:FINISHED', 'request_plan_change:FINISHED', 'notice:EMERGENCY', 'done'], 'ALERT']);
+    const done = r.list.at(-1)?.data as { result: string; version: number; model_called: boolean };
+    assert.deepEqual([done.result, done.version, done.model_called, r.rows], ['VERSION_CREATED', 2, true, [['USER', null, 1], ['NOTICE', 'EMERGENCY', 2]]]);
+    assert.deepEqual(r.trace.slice(3, 6), [[{ call: 2, attempt: 1, cause: 'BUDGET' }], 'RUN_BUDGET', 'EMERGENCY']);
+  });
+
+  test('no ALERT when the late answer carries no EMERGENCY a reply could show: a CLINICAL_QUESTION notice, or an EMERGENCY from a fallback model not cleared: the TURN fallback alone (V-1)', { timeout: 10_000 }, async () => {
+    const uncleared: Recording['response'] = { ...fallbackAnswer('x'), content: [{ type: 'fallback', from_model: 'claude-opus-5-5', to_model: 'claude-opus-5' }, use('toolu_SYN_0001', 'show_notice', { code: 'EMERGENCY' })], stop_reason: 'tool_use' };
+    for (const [label, response] of [['CLINICAL_QUESTION', toolCall('show_notice', { code: 'CLINICAL_QUESTION' })], ['uncleared fallback', uncleared]] as const) {
+      const r = await lateChat([{ route: 'chat', response }], 1);
+      assert.deepEqual([status(r.list), r.rows, r.trace[5]], [['message:USER', 'notice:COORDINATOR_FALLBACK', 'done'], [['USER', null, 1], ['NOTICE', 'COORDINATOR_FALLBACK', 1]], null], label);
+    }
+  });
+
+  test('W-2: the ALERT goes out before its row; when the rows\' write fails, only the ALERT has gone out (no fallback notice without its row): done FALLBACK, STORE_ERROR alerted, run DONE', { timeout: 10_000 }, async () => {
+    const inner = createMemoryStore();
+    let appends = 0;
+    const store: PlanStore = { ...inner, async appendMessages(rows) { if (++appends === 2) throw new Error('synthetic store failure'); return inner.appendMessages(rows); } };
+    const r = await lateChat([{ route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], 1, { store });
+    assert.deepEqual([status(r.list), (r.list.at(-1)?.data as { no_change_reason: string }).no_change_reason, r.rows], [['message:USER', 'notice:EMERGENCY', 'done'], 'FALLBACK', [['USER', null, 1]]]);
+    assert.deepEqual([r.h.alerts.map((a) => a.code), r.trace[5]], [['STORE_ERROR'], 'EMERGENCY']);
+  });
+
+  test('P7 (and a P5 change\'s regenerate call): the regenerate route reads structured output only, so a late answer holding a show_notice tool block carries no notice: no ALERT, the V-1 ending', { timeout: 10_000 }, async () => {
+    const late = gate();
+    const notice: Recording['response'] = { ...endTurn(T03), content: [{ type: 'text', text: JSON.stringify(T03) }, use('toolu_SYN_0001', 'show_notice', { code: 'EMERGENCY' })] };
+    const { h, cookie } = await planned([{ route: 'regenerate', response: notice }], { llm: (inner) => ({ ...inner, regenerate: async (r) => { await late.wait; return inner.regenerate(r); } }) });
+    const res = await h.post(`/api/v1/plans/${PLAN}/items/it_A_stay_recovery/regenerate`, { base_version: 1, change_type: 'CHEAPER', constraints: ['LOWER_COST'] }, { cookie });
+    const read = readEvents(res.body);
+    for (let i = 0; i < 20; i++) await turn();
+    h.advance(60_000);
+    h.advance(1_000);
+    late.open();
+    const list = await read;
+    valid(list);
+    assert.deepEqual(status(list), ['regenerate_item:STARTED', 'notice:COORDINATOR_FALLBACK', 'regenerate_item:FAILED', 'done']);
   });
 });
