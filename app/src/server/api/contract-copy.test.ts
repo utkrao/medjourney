@@ -125,6 +125,28 @@ describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)'
     for (const id of ['U-1', 'U-2', 'U-3', 'U-4', 'U-6', 'U-8', 'decision (b)']) assert.ok(log.includes(id), id);
   });
 
+  test('v1.2.5 stream checker (V-5, W-5): a CHAT turn stopped before its USER row sends only `error` or `done` CANCELLED; a discarded answer\'s EMERGENCY ALERT may be followed by the TURN fallback notice; near-misses refused', () => {
+    const ev = (seq: number, type: string, data: Record<string, unknown>): StreamEvent => ({ plan_id: 'pln_SYN_v5', run_id: 'run_SYN_v5', run_kind: 'CHAT', seq, type, data });
+    const stream = (...list: [string, Record<string, unknown>][]) => list.map(([type, data], i) => ev(i + 1, type, data));
+    const error = ['error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null }] as [string, Record<string, unknown>];
+    const cancelled = ['done', { result: 'CANCELLED', no_change_reason: null, model_called: false }] as [string, Record<string, unknown>];
+    const user = ['message', { role: 'USER' }] as [string, Record<string, unknown>];
+    const notice = (code: string, scope = 'TURN') => ['notice', { code, scope }] as [string, Record<string, unknown>];
+    const fallbackDone = ['done', { result: 'NO_CHANGE', no_change_reason: 'FALLBACK', model_called: true }] as [string, Record<string, unknown>];
+    // V-5: the two accepted terminal-only streams.
+    assert.deepEqual(streamProblems(stream(error)), [], 'the watchdog: error alone');
+    assert.deepEqual(streamProblems(stream(cancelled)), [], 'P16 + the cancel grace: done CANCELLED alone');
+    // V-5 near-misses: still refused.
+    assert.match(streamProblems(stream(['done', { result: 'NO_CHANGE', no_change_reason: 'ANSWERED', model_called: true }])).join(), /a CHAT run starts with message\(USER\)/, 'a lone done that is not CANCELLED');
+    assert.match(streamProblems(stream(notice('HEALTH_DETAIL_REMINDER'), cancelled)).join(), /a CHAT run starts with message\(USER\)/, 'done CANCELLED after anything but message(USER)');
+    // W-5: the ALERT, then the TURN fallback notice, then done.
+    assert.deepEqual(streamProblems(stream(user, notice('EMERGENCY'), notice('COORDINATOR_FALLBACK'), fallbackDone)), []);
+    // W-5 near-misses: still refused.
+    assert.match(streamProblems(stream(user, notice('EMERGENCY'), notice('CLINICAL_QUESTION'), fallbackDone)).join(), /notice at seq 3 follows the event that ended the turn/, 'another notice after the ALERT');
+    assert.match(streamProblems(stream(user, notice('COORDINATOR_FALLBACK'), notice('EMERGENCY'), fallbackDone)).join(), /notice at seq 3 follows the event that ended the turn/, 'the ALERT after the fallback');
+    assert.match(streamProblems(stream(user, notice('EMERGENCY'), notice('COORDINATOR_FALLBACK'), notice('COORDINATOR_FALLBACK'), fallbackDone)).join(), /notice at seq 4 follows the event that ended the turn/, 'a second fallback notice');
+  });
+
   test('the stream checker catches the H-4 defect and the order rules', () => {
     const run = readApiContract('examples/PlanEvent.E124-coordinator-fallback-stream.json') as StreamEvent[];
     const h4 = run.map((e, i) => (i === 0 ? { ...e, plan_id: 'pln_E77_example' } : e));

@@ -6,6 +6,7 @@
 //   slow write and the cancel grace can't hold it back (b). C-54's rule stands: anything else after a cancel is dropped.
 // T-063 (F-46 (1), C-57): W-5: an EMERGENCY show_notice in an answer the late-answer guard discards is still shown
 //   (ALERT); nothing else in that answer is used, and the turn ends as the budget makes it end.
+// V-5 (API v1.2.5 §2.8): a P5 turn stopped before its USER row sends only `error` or `done` CANCELLED.
 // Hangs are gates the test opens late; time moves on the harness clock only; every test has a 10 s timeout (U-9).
 
 import assert from 'node:assert/strict';
@@ -468,5 +469,29 @@ describe('review W-5 (T-062; C-57, F-46 (1)): an EMERGENCY notice in an answer t
     const list = await read;
     valid(list);
     assert.deepEqual(status(list), ['regenerate_item:STARTED', 'notice:COORDINATOR_FALLBACK', 'regenerate_item:FAILED', 'done']);
+  });
+});
+
+describe('review V-5 (T-058; API v1.2.5 §2.8): a P5 turn stopped before its USER row is stored sends only its terminal event, and the stream checker accepts it', () => {
+  test('hung in listMessages: the watchdog sends `error` alone; P16 plus the cancel grace sends `done` CANCELLED alone; both pass the §2.8 checker', { timeout: 10_000 }, async () => {
+    for (const stop of ['watchdog', 'cancel'] as const) {
+      const hold = holding('listMessages');
+      hold.when = (n) => n === 1;
+      const { h, chat, cookie } = await planned([{ route: 'chat', response: endTurn('x') }], { store: hold.store });
+      const res = await chat('What are my options?');
+      const read = readEvents(res.body);
+      await hold.reached;
+      if (stop === 'watchdog') h.advance(62_000);
+      else {
+        const cancel = await h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${PLAN}/runs/${res.headers.get('mj-run-id')}/cancel`, { method: 'POST', headers: { origin: ORIGIN, 'idempotency-key': h.newKey(), cookie } }));
+        assert.equal(cancel.status, 202);
+        h.advance(2_000);
+      }
+      const list = await read;
+      valid(list);
+      assert.deepEqual(list.map((e) => [e.type, (e.data as { result?: string }).result ?? (e.data as { code?: string }).code]), [stop === 'watchdog' ? ['error', 'INTERNAL_ERROR'] : ['done', 'CANCELLED']], stop);
+      hold.held.open();
+      await h.api.idle();
+    }
   });
 });

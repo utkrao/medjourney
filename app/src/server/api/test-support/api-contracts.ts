@@ -99,13 +99,16 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
  * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; a PLAN notice only at the end of a
  * change block (v1.2.3, R-3); any other notice, and the one `message`(ASSISTANT), end the turn: only the terminal event
  * may follow. A screened turn has no model-phase event.
- * v1.2.5: W-5 (C-57): the EMERGENCY ALERT shown from a discarded late answer is followed by the TURN
- * COORDINATOR_FALLBACK notice, right after it, once.
+ * v1.2.5: V-5 (T-058): a turn stopped before its USER row is stored sends only its terminal event, `error` (the
+ * watchdog) or `done` CANCELLED (P16 plus the cancel grace), and nothing looser. W-5 (C-57): the EMERGENCY ALERT shown
+ * from a discarded late answer is followed by the TURN COORDINATOR_FALLBACK notice, right after it, once.
  */
 export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
   const problems: string[] = [];
   const isNotice = (e: StreamEvent | undefined, code?: string) => e?.type === 'notice' && (code === undefined || e.data['code'] === code);
   const first = events[0];
+  // V-5: exactly the two terminal-only streams of a turn stopped before its USER row.
+  if (events.length === 1 && first !== undefined && (first.type === 'error' || (first.type === 'done' && first.data['result'] === 'CANCELLED'))) return problems;
   const userFirst = first?.type === 'message' && first.data['role'] === 'USER';
   if (!userFirst && !isNotice(first, 'EMERGENCY')) problems.push('a CHAT run starts with message(USER)');
   let ended = false;
