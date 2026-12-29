@@ -1,0 +1,53 @@
+# MedJourney CI (F-36(2); T-049). Every push to a branch and every pull request runs the local
+# gate, app/scripts/check.sh, on a GitHub-hosted Linux runner, so the CEO merges only green
+# branches. It also checks the attribution trailer on every commit the push or pull request adds
+# (C-52): a commit made without the hooks flag, or with the wrong one, ran no hooks.
+#
+# Rules (app/scripts/lib/workflow-policy.ts checks them in every gate run):
+# - read-only token; no stored credentials, no environment values, no deploy steps;
+# - only GitHub's own actions/checkout and actions/setup-node, each pinned to a full commit SHA;
+# - never pull_request_target; run steps are single commands with no expressions in them.
+name: check
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+# One run per branch or pull request: a newer push cancels the older run, except on main, where
+# every pushed range is checked.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  gate:
+    name: gate (app/scripts/check.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository (full history, for the trailer check)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node from app/.nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: app/.nvmrc
+
+      # T-051 adds its package steps here, in CI only (check.sh stays network-free), each run in app/:
+      #   npm ci --ignore-scripts
+      #   npm audit --audit-level=high
+      #   npm audit signatures
+
+      - name: Commit trailers on the commits this push or pull request adds (commit-msg rule)
+        run: node app/scripts/check-trailers.ts
+
+      - name: Gate (sh app/scripts/check.sh)
+        if: success() || failure()
+        run: sh app/scripts/check.sh

@@ -1,12 +1,13 @@
 // Repository policy as tests (WP-01): zero dependencies, npm install policy,
-// ignore rules, Node version and executable hooks. WP-12 changes the dependency
-// test when the founder allows the registry (FA-9); nothing else should.
+// ignore rules, Node version and executable hooks. WP-12 (T-051) changes the
+// dependency test when the first packages arrive (F-36(1)); nothing else should.
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { repoRoot } from './lib/repo.ts';
+import { aboveApp, skipOutsideApp } from './test-support/layout.ts';
 
 const read = (rel: string): string => readFileSync(join(repoRoot, rel), 'utf8');
 const activeLines = (text: string): string[] =>
@@ -46,16 +47,12 @@ test('.gitignore covers installs, environment files, keys, worktrees and logs', 
   }
 });
 
-// The whole-folder repository (F-34): the folder above app/ holds ops/ and the root .gitignore.
-// In an app/-only clone (or its pre-commit snapshot) there is no such folder and the test is skipped.
-const top = join(repoRoot, '..');
-const wholeFolder = existsSync(join(top, 'ops', 'AGENT-HANDBOOK.md')) && existsSync(join(top, '.gitignore'));
-
+// The whole-folder repository (F-34); skipped in an app/-only clone (test-support/layout.ts).
 test(
   'root .gitignore (whole-folder repository) covers worktrees at the root, installs, environment files and keys',
-  { skip: wholeFolder ? false : 'app/ is not inside the whole-folder repository here' },
+  { skip: skipOutsideApp },
   () => {
-    const lines = activeLines(readFileSync(join(top, '.gitignore'), 'utf8'));
+    const lines = activeLines(readFileSync(join(aboveApp, '.gitignore'), 'utf8'));
     for (const entry of ['.worktrees/', 'node_modules/', '.env', '.env.*', '!.env.example', '*.pem', '*.key']) {
       assert.ok(lines.includes(entry), entry);
     }
