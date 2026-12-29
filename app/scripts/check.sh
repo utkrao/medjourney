@@ -69,7 +69,8 @@ step "eval-set manifest (evals/v1.4.1 vs MANIFEST.json, and Sprint-1/planner/eva
 step "planner evals OFFLINE (evals/v1.4.1: frozen fixtures, recorded outputs, hard gates)" node evals/run.ts
 
 # Slots for checks that arrive with later packages. Each becomes a real step
-# above when its package lands. Never delete a step to make the gate pass.
+# above when its package lands. Never delete a step to make the gate pass
+# (scripts/lib/gate-policy.ts fails if a step is removed or runs only in one mode; T-055 S-3).
 # (WP-09's slot is now the two steps above.)
 
 if [ -n "$failed" ]; then
