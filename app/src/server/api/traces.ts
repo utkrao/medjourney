@@ -2,7 +2,7 @@
 // Engine Spec §1 step 12).
 //
 // One row per P1 run, even with no model call (a screen stop, the kill switch); for a cancelled run once a model
-// call had started (P16); and for a run that a code fault ended after a model call (review J-2: `flags.fault` names
+// call had started (P16; T-053: the call is aborted, and its attempt carries `aborted` and the reported usage); and for a run that a code fault ended after a model call (review J-2: `flags.fault` names
 // the error, `flags.error_code` is the stream's INTERNAL_ERROR, `output` is null). It holds IDs, versions, codes, counts and the validated composition only:
 // - `inputs_hash` is a hash of the canonical request, never the request;
 // - `refusal` keeps the category, never the explanation (runbook S10);
@@ -79,7 +79,8 @@ export function composeTraceRow(p: {
       passed: plan?.validation.passed ?? false,
       checks_run: [...(plan?.validation.checks_run ?? [])],
       failures: structuredClone(plan?.validation.failures ?? trace.attempts.flatMap((a) => a.failures.map((f) => ({ attempt: a.attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })))),
-      attempts: trace.attempts.map((a) => ({ attempt: a.attempt, stop_reason: a.stop_reason, fallback: a.fallback, transport_error: a.transport_error, failures: a.failures.map((f) => ({ check: f.check, code: f.code, path: f.path.slice(0, 200) })) })),
+      // T-053: an attempt the run's signal stopped in flight says so (CANCEL or BUDGET); its tokens are the reported usage.
+      attempts: trace.attempts.map((a) => ({ attempt: a.attempt, stop_reason: a.stop_reason, fallback: a.fallback, transport_error: a.transport_error, failures: a.failures.map((f) => ({ check: f.check, code: f.code, path: f.path.slice(0, 200) })), ...(a.aborted === undefined ? {} : { aborted: a.aborted }) })),
     },
     attempts: trace.attempts.length,
     latency_ms: Math.max(0, Math.round(p.latency_ms)),

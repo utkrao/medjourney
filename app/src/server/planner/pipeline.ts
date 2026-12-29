@@ -25,6 +25,13 @@
 //   PipelineCancelledError, no plan (P16).
 // A ProjectionError (a record breaks the ModelView projection, before any call) is the coordinator
 // hand-off too: COORDINATOR_FALLBACK, fallback_reason PROJECTION_ERROR (API §2.6; T-030 §5 note).
+// T-053 (C-39, review J-1(b); API v1.2.4 §2.7, P16) adds the run's abort signal and budget to the controls:
+// - `callSignal()`, asked right before each model call and passed to it, so a cancel (P16, P13) or the run budget
+//   stops the call itself; the run starts its budget at the first ask;
+// - `budgetSpent()`, read before every model call after the kill switch (which wins): true → COORDINATOR_FALLBACK,
+//   fallback_reason RUN_BUDGET, no call;
+// - a call the signal stops (LlmAbortedError) ends the attempts at once: `cancelled()` true → PipelineCancelledError,
+//   else RUN_BUDGET. The attempt stays in the trace with `aborted` and the usage the transport had reported.
 // The trace now carries the generator's label audit, so an unplaced preferred hospital is on record
 // (review H-1, C-34), the retrieved record IDs and the accepted composition (ai_traces).
 
@@ -50,7 +57,7 @@ import type { CheckId, Failure } from '../../core/validator/codes.ts';
 import { buildRetryMessage } from '../../core/validator/retry.ts';
 import { validateComposition, validatePostCosting, type ValidatorDeps } from '../../core/validator/validator.ts';
 import { deepFreeze } from '../../core/freeze.ts';
-import { LlmTransportError, type LlmResult, type PlannerLlm, type TransportErrorCode } from '../../llm/types.ts';
+import { LlmAbortedError, LlmTransportError, type LlmResult, type PlannerLlm, type TransportErrorCode } from '../../llm/types.ts';
 
 export type Retrieval = {
   /** The country configuration (`countries[]`, `as_of`), read before retrieval (README §2; the eval set's country_config fixtures). */
@@ -82,6 +89,16 @@ export type PipelineControl = {
   killSwitch?: () => boolean | Promise<boolean>;
   /** P16: read at every stage and before and after every model call. true → PipelineCancelledError. */
   cancelled?: () => boolean;
+  /**
+   * T-053 (C-39, review J-1(b)): the run's abort signal, asked for right before each model call and passed to it, so a
+   * cancel (P16, P13) or the run budget stops the call itself. The run starts its budget at the first ask.
+   */
+  callSignal?: () => AbortSignal;
+  /**
+   * T-053: the run budget (`planner.run.budget_s`) is spent. Read before every model call, after the kill switch (the
+   * kill switch wins). true → COORDINATOR_FALLBACK (RUN_BUDGET), with no call.
+   */
+  budgetSpent?: () => boolean;
 };
 
 export type PipelineConfig = {
@@ -127,10 +144,15 @@ export type AttemptTrace = {
   failures: Failure[];
   /** Set when the transport failed (no answer): its code, never its message (review J-9). */
   transport_error: TransportErrorCode | null;
+  /**
+   * T-053: present when the run's signal stopped this call in flight: by a cancel (P16, P13) or the run budget. It has
+   * no answer; `usage` is what the transport had reported when the abort landed (or null).
+   */
+  aborted?: 'CANCEL' | 'BUDGET';
 };
 
-/** KILL_SWITCH (FLAG-1 on before a model call) and PROJECTION_ERROR (API §2.6) are WP-16's. */
-export type FallbackReason = 'VALIDATION_FAILED' | 'REFUSAL' | 'FALLBACK_MODEL_NOT_CLEARED' | 'TRANSPORT_ERROR' | 'KILL_SWITCH' | 'PROJECTION_ERROR';
+/** KILL_SWITCH (FLAG-1 on before a model call) and PROJECTION_ERROR (API §2.6) are WP-16's; RUN_BUDGET (planner.run.budget_s spent) is T-053's. */
+export type FallbackReason = 'VALIDATION_FAILED' | 'REFUSAL' | 'FALLBACK_MODEL_NOT_CLEARED' | 'TRANSPORT_ERROR' | 'KILL_SWITCH' | 'PROJECTION_ERROR' | 'RUN_BUDGET';
 
 /** The generator's label audit (README §6.1): superlatives skipped, and preferred hospitals that got no option (H-1). */
 export type LabelAudit = GenerateResult['labels'];
@@ -363,13 +385,28 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       // FLAG-1 is read before every model call (API §2.10): on → the coordinator hand-off, with no call.
       checkpoint();
       if ((await control.killSwitch?.()) === true) return fallback('KILL_SWITCH');
+      // T-053: one run budget covers every attempt; spent before a retry, the run hands off with no call (the kill switch above wins).
+      if (control.budgetSpent?.() === true) return fallback('RUN_BUDGET');
       stage('composing');
       const trace: AttemptTrace = { attempt, stop_reason: null, requested_model: null, answered_by_model: null, fallback: null, refusal_category: null, usage: null, failures: [], transport_error: null };
       attempts.push(trace);
       let result: LlmResult;
       try {
-        result = await deps.llm.compose({ view, language: request.language, attempt, retry_message: retry });
+        const signal = control.callSignal?.();
+        const composeRequest = { view, language: request.language, attempt, retry_message: retry };
+        result = await (signal === undefined ? deps.llm.compose(composeRequest) : deps.llm.compose(composeRequest, { signal }));
       } catch (e) {
+        if (e instanceof LlmAbortedError) {
+          // T-053: the run aborted the call (a cancel or the budget). No answer and no further attempt; a call that was
+          // sent stays on record with what the transport had reported (P1's rule: a paid call is always on record).
+          if (e.call.sent) {
+            trace.requested_model = e.call.requested_model;
+            trace.usage = e.call.usage;
+            trace.aborted = control.cancelled?.() === true ? 'CANCEL' : 'BUDGET';
+          } else attempts.pop();
+          checkpoint();
+          return fallback('RUN_BUDGET');
+        }
         if (!(e instanceof LlmTransportError)) throw e;
         trace.transport_error = e.code;
         checkpoint();

@@ -334,8 +334,8 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
     if (generations >= config.max_concurrent_generations) throw new ApiError('SERVICE_UNAVAILABLE', { retry_after_s: config.unavailable_retry_after_s });
     // Review J-1: the slot is taken in the same synchronous step as the check, before any await, so simultaneous
     // requests can't all pass the cap. Every exit that doesn't hand it to a run gives it back (finally below); a run
-    // gives it back when its pipeline settles. (A hung model call keeps it until WP-13's run budget and abort signal,
-    // a hard gate before the first live call: API §12.)
+    // gives it back, once, when its pipeline settles. T-053 (J-1(b) closed, API v1.2.4): a cancel or the run budget
+    // aborts a hung model call, so the pipeline settles at once and the slot comes back.
     const slot = takeSlot();
     // Review J-5: this request's daily plan is given back if no run of its own starts (a duplicate, a 5xx before the
     // stream opens) or if its run fails on our side (failRun). A user's cancel still counts.
@@ -428,6 +428,13 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
       },
       killSwitch: () => killSwitchOn({ request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }),
       cancelled: () => run.cancelRequested(),
+      // T-053 (C-39, review J-1(b)): every compose call takes the run's signal, so P16, P13 and the budget abort the call
+      // itself and the pipeline settles at once (the slot is released below). The budget starts at the first call.
+      callSignal: () => {
+        run.armBudget();
+        return run.signal;
+      },
+      budgetSpent: () => run.budgetSpent(),
     };
     const pipelineDeps: PipelineDeps = {
       ...deps.pipeline,
