@@ -78,6 +78,7 @@ Plan: `Sprint-5/SPRINT-PLAN.md` (approved F-40; part A changed by F-42). Report:
 - **T-053** (run budget and abort signal; MASTER-PLAN §8.1 row 1; API v1.2.4): merged f719a03. Cross-review **T-057 Part A ACCEPT WITH FIXES**, one fix pass; QA **T-058 area (a) PASS WITH MINORS**. CI green on 622eb67. V-1 and V-3 must be fixed before the first live call; V-2 with T-052 (C-55).
 - Tests 1,805 → 1,995; `check.sh` 10/10; evals unchanged (208 runs, 0 FAIL, hard gates 0). Spend ≈ US$59–95 [E].
 - **T-061** (safety fix for QA T-058's V-3, V-1 and V-2's in-memory part; F-44): merged 3c6ac3a with QA **T-062 PASS WITH MINORS** and one fix pass; CI green on 9c67c3f. Tests 2,015. W-2 and W-5 (contract wording) go to the next API commit (v1.2.5) with V-5 and V-7, before T-054 part 2 (C-57). Spend ≈ US$20–28 [E] (the founder accepted up to ≈ US$28).
+- **T-063** (API contract v1.2.5 and the W-5/V-7 fail-safe changes; F-45, F-46): merged 714f174 with QA **T-064 PASS WITH MINORS** (3 Nits, routed to the next API commit); CI green on b569858. Tests 2,028. Spend ≈ US$11–15 [E] (C-59).
 - **Waits for the founder's setup (F-42(3)):** T-050 (handbook, role files, the 17 F-42 labels in `app/`, first-week cost), T-051 (WP-12 with the type-fix pass), T-052 (WP-14 and the Postgres `PlanStore`, with U-1 (4), V-2), T-054 (adapter, then the live spike after V-1, V-3 and FA-10), and the rest of T-056 to T-060; T-018 if partner replies exist.
 
 ## Sprint 4 (AI team): closed 25 Dec (approved F-32; F-33, F-35, F-39)
