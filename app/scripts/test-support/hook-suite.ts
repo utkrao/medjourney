@@ -253,6 +253,11 @@ export function hookSuite(layout: Layout): void {
           if (layout === 'whole-folder') assert.match(dir, new RegExp(`^${snapshots}$`), source);
           else assert.equal(dir, dirname(repo.top), source);
         }
+        // From the worktree's own working tree (no snapshot), the walk finds that worktree's own copies.
+        const direct = walks((await run('node', [join(wt(), repo.prefix, 'scripts', 'where.ts')], wt(), repo.env)).out);
+        assert.equal(direct.size, 4);
+        for (const [source, dir] of direct) assert.equal(dir, layout === 'whole-folder' ? wt() : dirname(repo.top), source);
+
         const head = await repo.head(wt());
         repo.write(repo.other, 'Synthetic notes from a worktree, unsigned.\n', wt());
         await repo.git(['add', repo.other], wt());
