@@ -56,6 +56,17 @@ function usageOf(raw: RawResponse): Usage {
   return usageFrom(raw.usage);
 }
 
+/** Review U-2 (T-057): two usage reports merged count by count; counts only grow during a call, so the larger one stands. */
+export function mergeUsage(a: Usage | null, b: Usage): Usage {
+  if (a === null) return b;
+  return {
+    input_tokens: Math.max(a.input_tokens, b.input_tokens),
+    output_tokens: Math.max(a.output_tokens, b.output_tokens),
+    cache_read_input_tokens: Math.max(a.cache_read_input_tokens, b.cache_read_input_tokens),
+    cache_creation_input_tokens: Math.max(a.cache_creation_input_tokens, b.cache_creation_input_tokens),
+  };
+}
+
 /**
  * T-053: sends one request with the run's signal. The transport is asked to stop on the abort (TransportOptions.signal).
  * Whether or not it does, the call ends here as soon as the signal fires, with LlmAbortedError and the usage the
@@ -84,7 +95,7 @@ function sendUntilAborted(transport: LlmTransport, request: TransportRequest, si
       sent = transport.send(request, {
         signal,
         onUsage: (u) => {
-          if (!settled) reported = usageFrom(u);
+          if (!settled) reported = mergeUsage(reported, usageFrom(u));
         },
       });
     } catch (e) {

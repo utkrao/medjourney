@@ -105,7 +105,9 @@ export type TransportOptions = {
   /**
    * The call's usage so far, each time the provider reports it (a stream's `message_start`, then each `message_delta`),
    * so a call aborted in flight is traced with what was known when the abort landed (P1's rule: a paid call is always
-   * on record). Each report is cumulative and replaces the last.
+   * on record). A report may hold some counts only (a `message_delta` may carry `output_tokens` alone): the client
+   * merges reports count by count, keeping the larger value of each (review U-2, T-057), so a later partial report
+   * never zeroes an earlier count.
    */
   onUsage?: (usage: NonNullable<RawResponse['usage']>) => void;
 };

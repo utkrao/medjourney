@@ -149,6 +149,25 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     await tick();
   });
 
+  test('review U-2 (T-057): usage reported in parts (message_start counts, then a message_delta with output only) is merged count by count, so the aborted call keeps every count', async () => {
+    const split: LlmTransport = {
+      send(_r, o) {
+        o?.onUsage?.({ input_tokens: 4900, cache_read_input_tokens: 1600, output_tokens: 1 });
+        o?.onUsage?.({ output_tokens: 300 });
+        o?.onUsage?.({ output_tokens: 120 }); // an out-of-order or stale report never lowers a count
+        return new Promise<RawResponse>(() => {});
+      },
+    };
+    const ctl = new AbortController();
+    const p = createPlannerLlm(split).compose(compose, { signal: ctl.signal });
+    ctl.abort();
+    await assert.rejects(p, (e: unknown) => {
+      assert.ok(e instanceof LlmAbortedError);
+      assert.deepEqual(e.call.usage, { input_tokens: 4900, output_tokens: 300, cache_read_input_tokens: 1600, cache_creation_input_tokens: 0 });
+      return true;
+    });
+  });
+
   test('an answer that arrived before the abort is returned; the client leaves no listener on the run signal', async () => {
     const listeners = new Set<unknown>();
     const ctl = new AbortController();
