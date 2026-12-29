@@ -29,6 +29,20 @@ test('a linked worktree\'s .git file is skipped like the .git folder (T-022)', (
   }
 });
 
+test('whole-folder layout (T-048): a walk from the top never enters <root>/.worktrees/<task>', () => {
+  const base = mkdtempSync(join(tmpdir(), 'mj-walk-'));
+  try {
+    for (const rel of ['app/src/a.ts', '.worktrees/T-1/app/src/b.ts', 'app/.worktrees/T-2/app/src/c.ts']) {
+      mkdirSync(join(base, rel, '..'), { recursive: true });
+      writeFileSync(join(base, rel), 'export {};\n');
+    }
+    writeFileSync(join(base, '.worktrees', 'T-1', '.git'), 'gitdir: /elsewhere/.git/worktrees/T-1\n');
+    assert.deepEqual(walkFiles(base), ['app/src/a.ts']);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('the test run uses one glob per code root and never .worktrees', () => {
   const args = testArgs(['--test-reporter=dot']);
   assert.deepEqual(args, ['--test', '--test-reporter=dot', ...CODE_ROOTS.map((r) => `${r}/**/*.test.ts`)]);

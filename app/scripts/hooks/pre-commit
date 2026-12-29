@@ -1,16 +1,39 @@
 #!/bin/sh
-# MedJourney pre-commit gate (WP-01). Network-free. Never bypass it (--no-verify).
+# MedJourney pre-commit gate (WP-01; T-048). Network-free. Never bypass it (--no-verify).
 #
-# 1. Blocks staged paths that must never be committed: .env* (except a file
-#    named exactly .env.example), key and certificate files, reserved names.
-# 2. Exports the index (exactly what will be committed) to a temporary folder
-#    inside the git dir and runs scripts/check.sh there. Unstaged edits and
-#    untracked files can't make a broken commit pass, and the secret scan reads
-#    the staged contents of every file in the commit.
+# Runs with `git -c core.hooksPath=app/scripts/hooks commit` in the whole-folder
+# repository (F-34) and with `-c core.hooksPath=scripts/hooks` when app/ is the
+# repository root. It finds app/ from its own path, never from the current directory.
+# Git starts hooks at the top of the work tree, and every git call below runs there,
+# before any cd: in a linked worktree git exports GIT_DIR, and a git call made from a
+# subfolder would take that subfolder for the top of the work tree.
+#
+# 1. Blocks staged paths that must never be committed, anywhere in the repository:
+#    .env* (except a file named exactly .env.example), key and certificate files,
+#    reserved names.
+# 2. Exports the whole index (exactly what will be committed) to a temporary folder
+#    inside the git dir and runs check.sh in the export's app/ folder, with
+#    MJ_SNAPSHOT_TOP naming the export. Unstaged edits and untracked files can't make
+#    a broken commit pass. The secret scan reads the staged contents of every file in
+#    the commit, inside and outside app/; the manifest and synthetic-data steps find
+#    the staged Sprint-1/planner, Sprint-2/api and Phase-0 lists in the export.
 set -eu
 
-if ! node scripts/scan-secrets.ts --staged-paths; then
-  echo "pre-commit: BLOCKED (staged path). Unstage it: git rm --cached <path>"
+hooks=$(cd "$(dirname "$0")" && pwd -P)
+app=$(dirname "$(dirname "$hooks")")
+top=$(git rev-parse --show-toplevel)
+top=$(cd "$top" && pwd -P)
+case $app in
+  "$top") prefix='' ;;
+  "$top"/*) prefix="${app#"$top"/}/" ;;
+  *)
+    echo "pre-commit: BLOCKED: these hooks ($hooks) are not in this work tree ($top). Use the work tree's own hooks: git -c core.hooksPath=app/scripts/hooks ..."
+    exit 1
+    ;;
+esac
+
+if ! node "$app/scripts/scan-secrets.ts" --staged-paths; then
+  echo "pre-commit: BLOCKED by the staged-path scan (above). Unstage a blocked path: git rm --cached <path>"
   exit 1
 fi
 
@@ -20,10 +43,10 @@ trap 'rm -rf "$snap"' EXIT HUP INT TERM
 git checkout-index --all --prefix="$snap/"
 
 # The snapshot is not a git work tree; stop git env vars leaking into it.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR
 
-if (cd "$snap" && MJ_CHECK_SNAPSHOT=1 sh scripts/check.sh); then
+if (cd "$snap/$prefix" && MJ_CHECK_SNAPSHOT=1 MJ_SNAPSHOT_TOP="$snap" sh scripts/check.sh); then
   exit 0
 fi
-echo "pre-commit: BLOCKED: scripts/check.sh failed on the staged snapshot (above). Fix the cause and stage the fix."
+echo "pre-commit: BLOCKED: ${prefix}scripts/check.sh failed on the staged snapshot (above). Fix the cause and stage the fix."
 exit 1

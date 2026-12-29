@@ -8,8 +8,9 @@
 # Installs and build output
 node_modules/
 
-# Parallel-builder and reviewer worktrees (also in app/.gitignore)
-app/.worktrees/
+# Parallel-builder and reviewer worktrees: <repository root>/.worktrees/<task> (T-048;
+# app/docs/git-workflow.md §4). No leading slash: app/.worktrees/ (the older place) too.
+.worktrees/
 
 # Environment files and keys: real values stay outside the repository
 .env

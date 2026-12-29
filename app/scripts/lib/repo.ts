@@ -1,5 +1,6 @@
 // Repository layout facts shared by the gate scripts (WP-01).
-// Every walk and the test run use these lists, so `.worktrees/` is never scanned.
+// Every walk of a working folder and the test run use these lists, so `.worktrees/` is never
+// scanned. The pre-commit hook's index export holds staged files only (EXPORT_SKIP_DIRS).
 
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,19 +38,25 @@ export function isTestCode(rel: string): boolean {
 }
 
 /**
- * Every file below `base` as sorted, repo-relative POSIX paths.
- * Skips SKIP_DIRS names, whether folder or file (in a linked worktree `.git` is a
- * file pointing at the main repository), and does not follow symbolic links.
+ * Only `.git` is skipped in the pre-commit hook's index export (T-048): every other file
+ * there is staged content, including anything force-added under an ignored folder name.
  */
-export function walkFiles(base: string, sub = ''): string[] {
+export const EXPORT_SKIP_DIRS: ReadonlySet<string> = new Set(['.git']);
+
+/**
+ * Every file below `base` as sorted, repo-relative POSIX paths.
+ * Skips `skip` names (SKIP_DIRS by default), whether folder or file (in a linked worktree
+ * `.git` is a file pointing at the main repository), and does not follow symbolic links.
+ */
+export function walkFiles(base: string, sub = '', skip: ReadonlySet<string> = SKIP_DIRS): string[] {
   const out: string[] = [];
   const entries = readdirSync(join(base, sub), { withFileTypes: true });
   entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
     const rel = sub === '' ? entry.name : `${sub}/${entry.name}`;
-    if (entry.isSymbolicLink() || SKIP_DIRS.has(entry.name)) continue;
+    if (entry.isSymbolicLink() || skip.has(entry.name)) continue;
     if (entry.isDirectory()) {
-      out.push(...walkFiles(base, rel));
+      out.push(...walkFiles(base, rel, skip));
     } else if (entry.isFile()) {
       out.push(rel);
     }
