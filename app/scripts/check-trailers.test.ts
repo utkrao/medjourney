@@ -45,7 +45,8 @@ describe('rangeFor: the commits a push or pull request adds', () => {
 describe('check-trailers in a throwaway repository', () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'mj-trailers-')));
   const top = join(base, 'repo');
-  const env = isolatedEnv(base);
+  // No inherited GITHUB_* variables: in GitHub Actions they would describe the real run, not this repository.
+  const env = Object.fromEntries(Object.entries(isolatedEnv(base)).filter(([name]) => !name.startsWith('GITHUB_')));
   const sha: Record<string, string> = {};
   const git = (...args: string[]): string =>
     execFileSync('git', ['-c', 'user.name=MedJourney trailer test', '-c', 'user.email=trailer-test@medjourney.invalid', '-c', 'commit.gpgsign=false', ...args], {
