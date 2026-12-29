@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.2.3 (API contract v1.2.3 on contracts v1.5.4; T-042 fix pass 2)', () => {
+describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.5', () => {
     for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'PlanVersionList.v1.json', 'PlanMessageList.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
@@ -68,8 +68,8 @@ describe('contracts/api-v1.2.3 (API contract v1.2.3 on contracts v1.5.4; T-042 f
   test('v1.2.3 (QA T-046, C-48): §2.1 names the adopted versions; §2.8 CHAT lists the PLAN notice of a change block (R-3); §2.5 and P5 answer an emergency with a reused key (R-6); P10 keeps removed services out (R-7); P16 stops P5 and P7 (R-1)', () => {
     const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
     const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
-    assert.ok(text.startsWith('# MedJourney API contract v1.2.3: planner first\n'));
-    assert.match(section('### 2.1 Transport', '### 2.2'), /`MJ-Contract: api-v1\.2\.3; contracts-v1\.5\.4` \(v1\.2\.3\)/);
+    // The title and §2.1 name the current version: checked in the v1.2.4 test below (T-053 repointed them).
+    assert.match(text, /`MJ-Contract: api-v1\.2\.3; contracts-v1\.5\.4`\. One schema change/, 'v1.2.3: its changelog line stays');
     const chat = section('| CHAT (P5) |', '| REGENERATE (P7) |');
     assert.match(chat, /change blocks \(`plan_changed` → `option`\+ → `warning`\* → `notice`\(MISSING_DATA_…, PLAN\)\?\)/);
     assert.match(chat, /Only a TURN notice \(a screen, the kill switch, `show_notice`, COORDINATOR_FALLBACK, NO_ALTERNATIVE, CHANGE_FAILED\) ends the reply/);
@@ -79,6 +79,28 @@ describe('contracts/api-v1.2.3 (API contract v1.2.3 on contracts v1.5.4; T-042 f
     assert.match(section('### P16', '### P17'), /\*\*v1\.2\.3 \(R-1\):\*\* P5 and P7 too/);
     const log = section('### v1.2.3 changelog', '### v1.2.2 changelog');
     for (const id of ['R-1', 'R-2', 'R-3', 'R-4', 'R-5', 'R-6', 'R-7']) assert.ok(log.includes(id), id);
+  });
+
+  test('v1.2.4 (T-053; C-39, review J-1(b)): the title and §2.1 name v1.2.4; §2.7 the run budget and the abort signal; the kill switch wins; P5 states which rule wins for an EMERGENCY notice that arrived just before a cancel; P16 aborts the call; §12 shows J-1 closed and J-4 open', () => {
+    const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
+    const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+    assert.ok(text.startsWith('# MedJourney API contract v1.2.4: planner first\n'));
+    assert.match(section('### 2.1 Transport', '### 2.2'), /`MJ-Contract: api-v1\.2\.4; contracts-v1\.5\.4` \(v1\.2\.4\)/);
+    const budget = section('| `planner.run.budget_s` |', '| `planner.run.buffer_ttl_s` |');
+    for (const re of [/v1\.2\.4 \(T-053; C-39, J-1\(b\)\): the run budget/, /started by its first model call and covering every model call and retry after it/, /aborted through the transport's abort signal/, /a stored COORDINATOR_FALLBACK version/, /the TURN notice COORDINATOR_FALLBACK/, /an answer that arrives after the abort is never used or stored/, /The kill switch, read before every model call, wins over the budget/]) assert.match(budget, re);
+    assert.match(section('| `planner.max_concurrent_generations` |', '| `planner.run.budget_s` |'), /gives it back once, when its pipeline settles\. \*\*v1\.2\.4 \(T-053, J-1\(b\)\):\*\* a cancel, an erasure or the run budget aborts a hung model call/);
+    assert.match(section('### 2.10 Kill switch', '### 2.11'), /\*\*v1\.2\.4 \(T-053\):\*\* the run budget \(§2\.7\) is read after the kill switch, before every model call: when both apply, the kill switch wins/);
+    const p5 = section('**P5 build rules', '### P6');
+    assert.match(p5, /\*\*v1\.2\.4 \(T-053\): an EMERGENCY notice that arrived just before a cancel wins\.\*\*/);
+    assert.match(p5, /\*\*except an EMERGENCY `show_notice`\*\*: it is shown \(ALERT, India's number\) and stored/);
+    assert.match(p5, /An answer that arrived before the deadline is used: a `show_notice` is still shown, EMERGENCY as an ALERT \(X-1\)/);
+    assert.match(section('### P16', '### P17'), /\*\*v1\.2\.4 \(T-053, J-1\(b\) closed\):\*\* the cancel aborts a model call in flight through the transport's abort signal/);
+    const gaps = text.slice(text.indexOf('## 12. Gaps'));
+    assert.match(gaps, /Hard gate before WP-13, the first live model call \(v1\.1\.1, J-1; C-39\):.*\*\*Closed in v1\.2\.4 \(T-053\):\*\*/);
+    assert.match(gaps, /Go-live condition \(v1\.1\.1, J-4; C-39\):.*\*\*Still open in v1\.2\.4\*\*/);
+    const log = section('### v1.2.4 changelog', '### v1.2.3 changelog');
+    for (const id of ['J-1(b)', 'R-1', 'X-1', 'C-39']) assert.ok(log.includes(id), id);
+    for (const file of apiContractFiles('schemas')) assert.match(String((readApiContract(`schemas/${file}`) as { $comment: string }).$comment), /^api-v1\.2\.4 \(T-053/, file);
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {

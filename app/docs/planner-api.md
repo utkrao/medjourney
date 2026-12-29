@@ -1,6 +1,6 @@
 # Planner API (WP-16 part 1 and part 2)
 
-**For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2.3/`](../contracts/api-v1.2.3/) (API v1.2.3 since the T-042 fix pass 2). This page records how part 1 applies it, and what it does not do yet.
+**For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2.4/`](../contracts/api-v1.2.4/) (API v1.2.4 since T-053: the run budget and the abort signal). This page records how part 1 applies it, and what it does not do yet.
 
 ## What is built
 
@@ -17,12 +17,18 @@ Each label goes out at most once per run, in order. `checking_hospitals` ("Check
 ## Generation slots (`planner.max_concurrent_generations`, API §2.7)
 
 - A P1 takes its slot in the same synchronous step as the cap check, before anything is awaited, so simultaneous requests can't all get past the cap (review J-1). Above the cap: 503 with `Retry-After`, and the 503 doesn't use up a daily plan.
-- A request that took a slot and then stops (a 429, a store error, a replay of an existing key) gives the slot back at once. A run gives it back when its pipeline settles.
-- **Hard gate before WP-13, the first live model call (API §12, v1.1.1; C-39):** part 1 has no run budget and no abort. Two things must exist before any live call:
-  - **`planner.run.budget_s`** (60 s [E]) as a pipeline deadline that ends in COORDINATOR_FALLBACK;
-  - **an abort signal** carried by the transport request, so that P16 and the budget stop an in-flight call.
-  
-  Without them, a hung live call keeps its slot for good. P16 still ends the stream at once with `done` CANCELLED, but the slot is never released. Once the cap is reached, every later P1 from any device gets a 503. WP-13 tests that a cancel and the budget each free the slot.
+- A request that took a slot and then stops (a 429, a store error, a replay of an existing key) gives the slot back at once. A run gives it back, once, when its pipeline settles.
+- **Hard gate before WP-13, the first live model call (API §12, v1.1.1; C-39): closed by T-053 (API v1.2.4).** A cancel (P16), an erasure (P13) or the run budget aborts a hung model call, so the pipeline settles at once and the slot comes back; see "Run budget and abort signal" below. Before T-053 a hung call kept its slot for good, and once the cap was reached every later P1 got a 503 (review J-1(b)).
+
+## Run budget and abort signal (T-053; API v1.2.4 §2.7, P16; C-39, review J-1(b))
+
+- **The signal.** Every run has an `AbortSignal` (`RunHandle.signal`), aborted by P16, by P13's abort, or by the run budget. Every model call carries it: `PlannerLlm` calls take `{ signal }` (`src/llm/types.ts`, `LlmCallOptions`), and the client hands it to the transport beside the request (`TransportOptions`: `signal` and `onUsage`), because a `TransportRequest` is recorded and deep-copied. Nothing is sent once the signal has fired. A call in flight ends at once with `LlmAbortedError`, carrying what is known of it (`AbortedCall`: route, attempt, versions, whether it was sent, and the usage the transport had reported through `onUsage`). The client ends the call on the abort even if a transport ignores its signal, so no transport can hold a run or its slot.
+- **The budget.** `run_budget_s` (`planner.run.budget_s`, 60 s [E], `src/server/api/config.ts`), frozen at start with the rest (K-7). It starts at the run's first model call (`RunHandle.armBudget`) and is one deadline for every call and retry after it: P1's attempts, the P10 recompose, a P5 turn's calls (tool rounds, the reply retry, a chat change's regenerate calls) and P7's attempts. It is read before every model call, after the kill switch (which wins), and it aborts the call in flight when it fires. Screens, retrieval and emergency turns start none. The timer is cleared when the run ends or is cancelled; tests drive it with the harness clock (`advance`), never real time.
+- **When it fires.** P1 and the P10 recompose: the pipeline returns its COORDINATOR_FALLBACK version (fallback reason `RUN_BUDGET`), stored as usual, and the slot comes back. P5: the TURN notice COORDINATOR_FALLBACK and `done` FALLBACK, or, after a stored change, the change stands with no notice. P7: COORDINATOR_FALLBACK (TURN, BANNER), `tool_status` FAILED. An answer that arrived before the deadline is used; one that arrives after the abort never is.
+- **Cancels.** P16 aborts the call in flight (the transport sees the signal); the run ends at once, and the stopped call's trace is written after it ends. `untilCancelled` (`cancel.ts`) is the gate for P5 and P7 calls: cancel checkpoint, budget check, budget start, the call with the signal; it sorts an aborted call into `RunCancelled` or `RunBudgetSpent`. The pipeline does the same for compose calls (`PipelineControl.callSignal`, `budgetSpent`).
+- **EMERGENCY over a late cancel.** When P16 lands after the model's answer arrived but before the turn's closing rows are stored, the cancel wins (R-1), except for an EMERGENCY `show_notice`: it is shown and stored, and the turn ends as it would have (`cancelOutranked` in `chat.ts`; API v1.2.4 P5 build rules).
+- **Traces.** COMPOSE: an aborted attempt keeps `aborted` (CANCEL or BUDGET) and the reported usage in `validation.attempts[]`. CHAT and REGENERATE: a stopped call counts as an attempt, adds its usage, and is listed in `validation.aborted` (`{attempt, cause}`). P13's erasure applies to these rows as to any.
+- **For WP-13's adapter (T-054).** Pass `options.signal` to the provider request; on the abort reject with `LlmAbortedError` (never `LlmTransportError`) and never retry; report usage through `options.onUsage` as the stream reports it (`message_start`, then `message_delta`, cumulative); map provider timeouts to `LlmTransportError('TIMEOUT')`, with any SDK timeout no shorter than the run budget.
 
 ## Retrying after a failure (`Idempotency-Key`, API §2.5, v1.1.1; review J-6)
 
