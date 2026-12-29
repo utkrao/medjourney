@@ -19,6 +19,11 @@
 // - The reply: V4 on the allow-list (BARE_BRACKET, K-1) and V6–V11; placeholders resolved by the renderer against
 //   the version's working set; the resolved text must pass PlanEvent's message rule. A failure is one retry with
 //   block R; a second one (or a refusal or a transport error) is the TURN fallback. Never an invalid event.
+// - T-053 (C-39, review J-1(b); API v1.2.4): every model call takes the run's abort signal. The run budget
+//   (planner.run.budget_s, from the turn's first model call, over its tool rounds, reply retry and change regenerates)
+//   aborts the call in flight, or stops the next one, and the turn ends in the TURN fallback (a change already stored
+//   stands, with no fallback notice). A cancel aborts the call too. An EMERGENCY notice the model returned before a
+//   cancel is still shown and stored: the cancel came too late for it (cancelOutranked).
 
 import type { CandidateSet } from '../../core/contracts/types/candidate-set.ts';
 import type { NoticeCode, Slot } from '../../core/contracts/types/common.ts';
@@ -39,7 +44,7 @@ import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanMessageRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { DoneData, NoChangeReason, PlanEvent } from './types.ts';
 import { NOT_EDITABLE } from './views.ts';
-import { endCancelled, RunCancelled, untilCancelled } from './cancel.ts';
+import { endCancelled, RunBudgetSpent, RunCancelled, stoppedCalls, untilCancelled, type StoppedCall } from './cancel.ts';
 
 const DAY_MS = 86_400_000;
 const KEY_TTL_MS = DAY_MS; // §2.5
@@ -289,6 +294,8 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   /** The version a chat change made (T-042b): the reply resolves against it, and the turn ends VERSION_CREATED. */
   let changed: VersionRecord | null = null;
   const calls: LlmResult[] = [];
+  /** T-053: sent calls the run's signal stopped (a cancel or the budget), for the trace. */
+  const stopped: StoppedCall[] = [];
   const failures: (Failure & { attempt: number })[] = [];
   const toolNames: string[] = [];
   const rounds: { calls: ToolCall[]; results: { tool_use_id: string; content: unknown }[] }[] = [];
@@ -304,11 +311,11 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   // one included) is written once the run has ended.
   const cancelEnd = async (e: RunCancelled): Promise<void> => {
     e.after.push(async () => {
-      if (calls.length === 0 && transportError === null) return;
-      const tr = chatTraceRow(hc, { run, t, calls, failures, toolNames, outcome: { kind: 'cancelled' }, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started });
+      if (calls.length === 0 && stopped.length === 0 && transportError === null) return;
+      const tr = chatTraceRow(hc, { run, t, calls, stopped, failures, toolNames, outcome: { kind: 'cancelled' }, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started });
       await hc.deps.store.insertTrace({ ...tr, flags: { ...tr.flags, cancelled: true } });
     });
-    await endCancelled(hc, run, e, calls.length > 0);
+    await endCancelled(hc, run, e, calls.length > 0 || stopped.length > 0);
   };
   let outcome: ChatOutcome;
   try {
@@ -316,11 +323,18 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     for (let attempt = 1; calls.length < MAX_MODEL_CALLS; ) {
       let r: LlmResult;
       try {
-        // Review R-1, R-9: no call after a cancel; a cancel during it ends the turn at once, the answer discarded and traced when it returns (J-1(b)).
-        r = await untilCancelled(run, () => hc.deps.pipeline.llm.chat({ view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted, tool_rounds: rounds, language: t.session.language, attempt, retry_message: retry }), async (late) => {
+        // Review R-1, R-9: no call after a cancel; T-053 (J-1(b)): the call takes the run's signal, so a cancel or the
+        // budget aborts it in flight. A cancelled call is traced once the run has ended.
+        r = await untilCancelled(run, (signal) => hc.deps.pipeline.llm.chat({ view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted, tool_rounds: rounds, language: t.session.language, attempt, retry_message: retry }, { signal }), async (late, aborted) => {
           if (late !== null) calls.push(late);
+          else if (aborted !== null) stopped.push({ ...aborted, cause: 'CANCEL' });
         });
       } catch (e) {
+        if (e instanceof RunBudgetSpent) {
+          // T-053: the run budget is spent: the turn ends in the TURN fallback (or, after a stored change, with the change).
+          if (e.call !== null) stopped.push({ ...e.call, cause: 'BUDGET' });
+          return { kind: 'fallback', reason: 'RUN_BUDGET' };
+        }
         if (!(e instanceof LlmTransportError)) throw e;
         transportError = e.code;
         return { kind: 'fallback', reason: 'TRANSPORT_ERROR' };
@@ -419,10 +433,11 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
     if (e instanceof RunCancelled) return cancelEnd(e);
     throw e;
   }
-  if (run.cancelRequested()) return cancelEnd(new RunCancelled()); // review R-1: no reply or notice after the cancel point
+  // Review R-1: no reply or notice after the cancel point, except an EMERGENCY notice that arrived first (T-053, API v1.2.4).
+  if (run.cancelRequested() && !cancelOutranked(outcome, run)) return cancelEnd(new RunCancelled());
 
-  const modelCalled = calls.length > 0;
-  const trace = modelCalled || transportError !== null ? chatTraceRow(hc, { run, t, calls, failures, toolNames, outcome, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started }) : null;
+  const modelCalled = calls.length > 0 || stopped.length > 0;
+  const trace = modelCalled || transportError !== null ? chatTraceRow(hc, { run, t, calls, stopped, failures, toolNames, outcome, textDropped, transportError, inputs: { view, history, placeholders: [...allow], text_redacted: t.screen.text_redacted }, latency_ms: hc.deps.now() - started }) : null;
   // A change version stands once stored (§2.8): its turn ends VERSION_CREATED, with the reply if one passed, and no
   // fallback notice if the reply failed (API §4 P5 step 8: "the What changed card stands").
   const created = changed;
@@ -445,6 +460,19 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   const version = created?.n ?? t.base;
   const row: PlanMessageRecord = { id: hc.newId('pmsg'), plan_session_id: t.session.id, run_id: run.run_id, turn_n: turnN, role: 'ASSISTANT', text_redacted: null, redaction_counts: null, screen_result: null, text: outcome.unresolved, text_shown: outcome.shown, notice_code: null, notice_template_id: null, model_called: true, based_on_version_n: version, created_at: at() };
   return end([row], [{ type: 'message', data: { message_id: row.id, turn_n: turnN, role: 'ASSISTANT', text_source: 'MODEL_VALIDATED', text: outcome.shown, redaction_counts: null, version } }], doneFor(outcome.reason), trace);
+}
+
+/**
+ * T-053 (API v1.2.4 §4 P5 build rules, P16): which rule wins when a P16 cancel lands after the model's answer arrived but
+ * before the turn's closing rows are stored. The cancel wins (R-1: nothing stored or sent after the cancel point) for
+ * every outcome but one: an EMERGENCY `show_notice` the model returned before the cancel is still shown (an ALERT with
+ * India's number) and stored, and the turn ends as it would have (`done` NOTICE_SHOWN, or VERSION_CREATED after a stored
+ * change, X-1): the cancel came too late for it, as a P1 cancel that lands during the commit. Emergency always wins
+ * (P5 build rules); the model is the second line behind the lexicon screen (C-18). Nothing is sent to the model after
+ * the cancel either way (R-9). P13 is different: its abort has already ended the stream and erases the plan.
+ */
+export function cancelOutranked(outcome: { kind: string; code?: NoticeCode }, run: Pick<RunHandle, 'ended'>): boolean {
+  return outcome.kind === 'notice' && outcome.code === 'EMERGENCY' && !run.ended();
 }
 
 /**
@@ -582,9 +610,10 @@ export function toolStep(call: ToolCall, plan: VersionRecord['plan'], cs: Candid
 }
 
 /** The CHAT ai_traces row (§2.12; DM-17 stage CHAT): codes, counts and the validated reply only; inputs as a hash. */
-function chatTraceRow(hc: HandlerContext, p: { run: RunHandle; t: Turn; calls: LlmResult[]; failures: (Failure & { attempt: number })[]; toolNames: string[]; outcome: ChatOutcome; textDropped: boolean; transportError: string | null; inputs: unknown; latency_ms: number }): AiTraceRecord {
-  const last = p.calls[p.calls.length - 1];
-  const sum = (k: 'input_tokens' | 'output_tokens' | 'cache_read_input_tokens' | 'cache_creation_input_tokens') => p.calls.reduce((n, c) => n + c.usage[k], 0);
+function chatTraceRow(hc: HandlerContext, p: { run: RunHandle; t: Turn; calls: LlmResult[]; stopped: StoppedCall[]; failures: (Failure & { attempt: number })[]; toolNames: string[]; outcome: ChatOutcome; textDropped: boolean; transportError: string | null; inputs: unknown; latency_ms: number }): AiTraceRecord {
+  const last = p.calls[p.calls.length - 1] ?? p.stopped[p.stopped.length - 1];
+  // T-053: a stopped call counts as an attempt and adds the usage the transport had reported (P1's rule).
+  const sum = (k: 'input_tokens' | 'output_tokens' | 'cache_read_input_tokens' | 'cache_creation_input_tokens') => p.calls.reduce((n, c) => n + c.usage[k], 0) + p.stopped.reduce((n, c) => n + (c.usage?.[k] ?? 0), 0);
   const refused = p.calls.find((c) => c.refusal !== null);
   return {
     id: hc.newId('trc'),
@@ -593,7 +622,7 @@ function chatTraceRow(hc: HandlerContext, p: { run: RunHandle; t: Turn; calls: L
     run_id: p.run.run_id,
     prompt_version: last?.prompt_version ?? null,
     model: last?.requested_model ?? null,
-    answered_by_model: last?.answered_by_model ?? null,
+    answered_by_model: p.calls[p.calls.length - 1]?.answered_by_model ?? null,
     effort: last?.effort ?? null,
     schema_version: null,
     engine_versions: {},
@@ -602,8 +631,8 @@ function chatTraceRow(hc: HandlerContext, p: { run: RunHandle; t: Turn; calls: L
     retrieved_ids: [],
     output: p.outcome.kind === 'reply' ? { reply: p.outcome.unresolved } : null,
     refusal: refused === undefined ? null : { attempt: refused.attempt, category: refused.refusal?.category ?? null },
-    validation: { passed: p.outcome.kind === 'reply', failures: p.failures.map((f) => ({ attempt: f.attempt, check: f.check, code: f.code, path: f.path })), checks_run: ['V4', 'V6', 'V7', 'V8', 'V9', 'V11'] },
-    attempts: p.calls.length,
+    validation: { passed: p.outcome.kind === 'reply', failures: p.failures.map((f) => ({ attempt: f.attempt, check: f.check, code: f.code, path: f.path })), checks_run: ['V4', 'V6', 'V7', 'V8', 'V9', 'V11'], ...(p.stopped.length === 0 ? {} : { aborted: stoppedCalls(p.stopped) }) },
+    attempts: p.calls.length + p.stopped.length,
     latency_ms: Math.max(0, Math.round(p.latency_ms)),
     input_tokens: sum('input_tokens'),
     output_tokens: sum('output_tokens'),

@@ -16,7 +16,7 @@ import type { ApiConfig } from '../config.ts';
 import { createMemoryFlagStore, createMemoryRateCounter } from '../limits.ts';
 import { createMemoryStore } from '../memory-store.ts';
 import { createLogTransport, type EnquiryTransport } from '../enquiries.ts';
-import type { Timers } from '../runs.ts';
+import { createRunRegistry, type RunRegistry, type Timers } from '../runs.ts';
 import type { PlanStore } from '../store.ts';
 import { ORIGIN, SYNTHETIC_CONFIG } from './config.ts';
 
@@ -109,6 +109,11 @@ export type HarnessOptions = {
   accounts?: boolean;
   /** Replaces the enquiry transport (default: a local log the test can read). */
   enquiries?: EnquiryTransport;
+  /**
+   * T-053: the harness builds the run registry (as the API would, from the configuration) and returns it as `runs`, so a
+   * test can reach a run's handle (e.g. to cancel at an exact point). Default: the API builds its own.
+   */
+  runRegistry?: boolean;
 };
 
 /** The test-only account header (never read outside tests): a synthetic user ID stands for an account session. */
@@ -154,6 +159,7 @@ export function apiHarness(o: HarnessOptions = {}) {
   };
   const baseLlm = createPlannerLlm(transport);
   const enquiryLog = createLogTransport();
+  const runs: RunRegistry | null = o.runRegistry === true ? createRunRegistry({ now: () => nowMs, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers, budgetS: config.run_budget_s }) : null;
   const api = createPlannerApi(
     {
       pipeline: { validator: o.validator ?? validatorDeps, llm: o.llm === undefined ? baseLlm : o.llm(baseLlm), retrieval: o.retrieval === undefined ? baseRetrieval : o.retrieval(baseRetrieval) },
@@ -168,6 +174,7 @@ export function apiHarness(o: HarnessOptions = {}) {
       alert: (a) => alerts.push(a),
       timers,
       enquiries: o.enquiries ?? enquiryLog,
+      ...(runs === null ? {} : { runs }),
       ...(o.accounts === true ? { accounts: { userOf: async (req: Request) => { const u = req.headers.get(SYNTHETIC_USER_HEADER); return u !== null && /^usr_[A-Za-z0-9_]+$/.test(u) ? u : null; } } } : {}),
     },
     config,
@@ -180,6 +187,8 @@ export function apiHarness(o: HarnessOptions = {}) {
     store,
     flags,
     transport,
+    /** The run registry when `runRegistry` was asked for, else null. */
+    runs,
     timers,
     alerts,
     retrievals,

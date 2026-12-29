@@ -17,6 +17,9 @@
 //    review X-4); render.
 // 5. Store the version and the REGENERATE trace, then `plan_changed` → `option` → `warning`* → (`notice` PLAN)? →
 //    `tool_status` FINISHED (after the change block, T05-n1). Nothing shown is ever taken back.
+// T-053 (C-39, review J-1(b); API v1.2.4): each call takes the run's abort signal. The run budget aborts a call in flight
+// (or stops a retry) and ends the change like a failed call: COORDINATOR_FALLBACK (TURN) → `tool_status` FAILED; a
+// cancel aborts the call and ends the run CANCELLED. A stopped call stays in the trace with the reported usage.
 
 import type { RecordId, Slot } from '../../core/contracts/types/common.ts';
 import type { PlanComposition } from '../../core/contracts/types/plan-composition.ts';
@@ -37,7 +40,7 @@ import { ApiError, canonicalJson, isoAt, parseObject, readBody, sha256Text, unkn
 import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { DoneData, PlanEvent } from './types.ts';
-import { checkpoint, endCancelled, RunCancelled, untilCancelled } from './cancel.ts';
+import { checkpoint, endCancelled, RunBudgetSpent, RunCancelled, stoppedCalls, untilCancelled, type StoppedCall } from './cancel.ts';
 
 const HOUR_MS = 3_600_000;
 const KEY_TTL_MS = 86_400_000;
@@ -73,11 +76,11 @@ export type RegenerateOutcome =
  * re-rank refusal only when `preChecked` is false (P5 maps those to a tool result before calling).
  */
 type SlotInput = { session: PlanSessionRecord; current: VersionRecord; target: RegenerateTarget; via: 'UI' | 'CHAT'; requestId: string; presentation: 'BANNER' | 'CHAT_REPLY' };
-/** What a regenerate has done so far, for the cancel path (review R-1): its calls, failures and an open tool_status. */
-type SlotProgress = { calls: LlmResult[]; failures: (Failure & { attempt: number })[]; open: boolean; inputs: unknown; started: number };
+/** What a regenerate has done so far, for the cancel path (review R-1): its calls, failures and an open tool_status; T-053: the calls its run's signal stopped. */
+type SlotProgress = { calls: LlmResult[]; stopped: StoppedCall[]; failures: (Failure & { attempt: number })[]; open: boolean; inputs: unknown; started: number };
 
 export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: SlotInput): Promise<RegenerateOutcome> {
-  const cx: SlotProgress = { calls: [], failures: [], open: false, inputs: null, started: hc.deps.now() };
+  const cx: SlotProgress = { calls: [], stopped: [], failures: [], open: false, inputs: null, started: hc.deps.now() };
   try {
     return await regenerateSlotRun(hc, run, p, cx);
   } catch (e) {
@@ -85,9 +88,9 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: Slot
     // Review R-1 (P16): the run stops here; the open tool_status closes FAILED and nothing more is stored. The calls'
     // trace (a late one included) is written once the run has ended.
     if (cx.open) run.emit('tool_status', { tool: 'regenerate_item', state: 'FAILED', option_id: p.target.optionId, slot: p.target.slot });
-    if (cx.calls.length > 0) e.modelCalled = true;
+    if (cx.calls.length > 0 || cx.stopped.length > 0) e.modelCalled = true;
     e.after.push(async () => {
-      const tr = regenerateTraceRow(hc, { session: p.session, run, target: p.target, calls: cx.calls, failures: cx.failures, outcome: 'CANCELLED', transportError: null, inputs: cx.inputs, latency_ms: hc.deps.now() - cx.started });
+      const tr = regenerateTraceRow(hc, { session: p.session, run, target: p.target, calls: cx.calls, stopped: cx.stopped, failures: cx.failures, outcome: 'CANCELLED', transportError: null, inputs: cx.inputs, latency_ms: hc.deps.now() - cx.started });
       if (tr !== null) await hc.deps.store.insertTrace({ ...tr, flags: { ...tr.flags, cancelled: true } });
     });
     throw e;
@@ -145,8 +148,8 @@ async function regenerateSlotRun(hc: HandlerContext, run: RunHandle, p: SlotInpu
     const ctx = { option_set_id: target.optionId, slot: target.slot, candidates: rr.candidates.map((c) => ({ candidate_id: c.candidate_id, eligible_reason_codes: c.eligible_reason_codes })), placeholders, items: current.plan.options[target.optionIndex]?.items.map((it) => ({ item_id: it.item_id, slot: it.slot, locked: it.locked, edited_by: it.edited_by })) ?? [], hospital_id: option.hospital_id };
     cx.inputs = ctx;
     const model = await callRegenerate(hc, run, cx, { ws, target, rr: rr.candidates, ctx, language: p.session.language });
-    modelCalled = model.calls.length > 0;
-    trace = regenerateTraceRow(hc, { session: p.session, run, target, calls: model.calls, failures: model.failures, outcome: model.kind, transportError: model.transportError, inputs: ctx, latency_ms: model.latency_ms });
+    modelCalled = model.calls.length > 0 || cx.stopped.length > 0;
+    trace = regenerateTraceRow(hc, { session: p.session, run, target, calls: model.calls, stopped: cx.stopped, failures: model.failures, outcome: model.kind, transportError: model.transportError, inputs: ctx, latency_ms: model.latency_ms });
     if (model.kind !== 'OK') {
       const code = model.kind === 'FALLBACK' ? 'COORDINATOR_FALLBACK' : 'CHANGE_FAILED';
       return await failChange(hc, run, { trace, code, presentation: p.presentation, status, where, modelCalled });
@@ -248,11 +251,18 @@ async function callRegenerate(hc: HandlerContext, run: RunHandle, cx: SlotProgre
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let r: LlmResult;
     try {
-      // Review R-1, R-9: no call after a cancel; a cancel during it ends the run at once, the answer discarded and traced when it returns (no abort, J-1(b)).
-      r = await untilCancelled(run, () => hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }), async (late) => {
+      // Review R-1, R-9: no call after a cancel; T-053 (J-1(b)): the call takes the run's signal, so a cancel or the
+      // budget aborts it in flight. A cancelled call is traced once the run has ended.
+      r = await untilCancelled(run, (signal) => hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }, { signal }), async (late, aborted) => {
         if (late !== null) calls.push(late);
+        else if (aborted !== null) cx.stopped.push({ ...aborted, cause: 'CANCEL' });
       });
     } catch (e) {
+      if (e instanceof RunBudgetSpent) {
+        // T-053: the run budget is spent: the change ends like a failed call (COORDINATOR_FALLBACK, TURN); no retry.
+        if (e.call !== null) cx.stopped.push({ ...e.call, cause: 'BUDGET' });
+        return { kind: 'FALLBACK' as const, calls, failures, transportError, latency_ms: hc.deps.now() - started };
+      }
       if (!(e instanceof LlmTransportError)) throw e;
       transportError = e.code;
       return { kind: 'FALLBACK' as const, calls, failures, transportError, latency_ms: hc.deps.now() - started };
@@ -268,10 +278,12 @@ async function callRegenerate(hc: HandlerContext, run: RunHandle, cx: SlotProgre
 }
 
 /** The REGENERATE ai_traces row (§2.12): codes, counts, the accepted pick; the explanation stays in `output`, never shown (C-20). */
-function regenerateTraceRow(hc: HandlerContext, p: { session: PlanSessionRecord; run: RunHandle; target: RegenerateTarget; calls: LlmResult[]; failures: (Failure & { attempt: number })[]; outcome: string; transportError: string | null; inputs: unknown; latency_ms: number }): AiTraceRecord | null {
-  if (p.calls.length === 0 && p.transportError === null) return null;
-  const last = p.calls[p.calls.length - 1];
-  const sum = (k: 'input_tokens' | 'output_tokens' | 'cache_read_input_tokens' | 'cache_creation_input_tokens') => p.calls.reduce((n, c) => n + c.usage[k], 0);
+function regenerateTraceRow(hc: HandlerContext, p: { session: PlanSessionRecord; run: RunHandle; target: RegenerateTarget; calls: LlmResult[]; stopped: StoppedCall[]; failures: (Failure & { attempt: number })[]; outcome: string; transportError: string | null; inputs: unknown; latency_ms: number }): AiTraceRecord | null {
+  if (p.calls.length === 0 && p.stopped.length === 0 && p.transportError === null) return null;
+  const answered = p.calls[p.calls.length - 1];
+  const last = answered ?? p.stopped[p.stopped.length - 1];
+  // T-053: a stopped call counts as an attempt and adds the usage the transport had reported (P1's rule).
+  const sum = (k: 'input_tokens' | 'output_tokens' | 'cache_read_input_tokens' | 'cache_creation_input_tokens') => p.calls.reduce((n, c) => n + c.usage[k], 0) + p.stopped.reduce((n, c) => n + (c.usage?.[k] ?? 0), 0);
   const refused = p.calls.find((c) => c.refusal !== null);
   return {
     id: hc.newId('trc'),
@@ -280,17 +292,17 @@ function regenerateTraceRow(hc: HandlerContext, p: { session: PlanSessionRecord;
     run_id: p.run.run_id,
     prompt_version: last?.prompt_version ?? null,
     model: last?.requested_model ?? null,
-    answered_by_model: last?.answered_by_model ?? null,
+    answered_by_model: answered?.answered_by_model ?? null,
     effort: last?.effort ?? null,
     schema_version: last?.schema_version ?? null,
     engine_versions: {},
     flags: { outcome: p.outcome, slot: p.target.slot, option_id: p.target.optionId, change_type: p.target.changeType, transport_error: p.transportError },
     inputs_hash: sha256Text(canonicalJson(p.inputs)),
     retrieved_ids: [],
-    output: p.outcome === 'OK' && last?.output != null ? (JSON.parse(last.output) as Record<string, unknown>) : null,
+    output: p.outcome === 'OK' && answered?.output != null ? (JSON.parse(answered.output) as Record<string, unknown>) : null,
     refusal: refused === undefined ? null : { attempt: refused.attempt, category: refused.refusal?.category ?? null },
-    validation: { passed: p.outcome === 'OK', failures: p.failures.map((f) => ({ attempt: f.attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })) },
-    attempts: Math.min(3, p.calls.length),
+    validation: { passed: p.outcome === 'OK', failures: p.failures.map((f) => ({ attempt: f.attempt, check: f.check, code: f.code, path: f.path.slice(0, 200) })), ...(p.stopped.length === 0 ? {} : { aborted: stoppedCalls(p.stopped) }) },
+    attempts: Math.min(3, p.calls.length + p.stopped.length),
     latency_ms: Math.max(0, Math.round(p.latency_ms)),
     input_tokens: sum('input_tokens'),
     output_tokens: sum('output_tokens'),

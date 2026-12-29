@@ -28,7 +28,7 @@ import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } f
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
 import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, optionalJsonBody, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
 import type { FlagStore, RateCounter } from './limits.ts';
-import { createRunRegistry, type RunHandle, type Timers } from './runs.ts';
+import { createRunRegistry, type RunHandle, type RunRegistry, type Timers } from './runs.ts';
 import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord, VersionRecord } from './store.ts';
 import { composeTraceRow } from './traces.ts';
 import type { PlanDiff, PlanEvent } from './types.ts';
@@ -74,6 +74,11 @@ export type PlannerApiDeps = {
   accounts?: { userOf(request: Request): Promise<string | null> };
   /** Where a new enquiry is announced (P17). Default: the local log transport; there is no outbound email (C-44). */
   enquiries?: EnquiryTransport;
+  /**
+   * The run registry (default: one in this process, built from the configuration: buffer TTL, heartbeat, run budget).
+   * WP-14 may pass one over the job store (DM-20); a test passes its own to reach a run's handle (T-053).
+   */
+  runs?: RunRegistry;
 };
 
 export type PlannerApi = {
@@ -145,7 +150,7 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
   // T-053: every run gets the frozen run budget (planner.run.budget_s); it starts at the run's first model call.
-  const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers, budgetS: config.run_budget_s });
+  const runs = deps.runs ?? createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers, budgetS: config.run_budget_s });
   const pending = new Set<Promise<void>>();
   /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
   const inflight = new Map<string, Promise<void>>();
