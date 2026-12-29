@@ -16,14 +16,17 @@ const USAGE = { input_tokens: 812, output_tokens: 0, cache_read_input_tokens: 60
 function runLike(state: { cancelled?: boolean; spent?: boolean } = {}) {
   const ctl = new AbortController();
   let armed = 0;
+  let calls = 0;
   const run = {
     cancelRequested: () => state.cancelled === true,
     budgetSpent: () => state.spent === true,
     armBudget: () => { armed++; },
+    markModelCall: () => { calls++; },
+    modelCalls: () => calls,
     signal: ctl.signal,
     cancelled: new Promise<void>(() => {}), // never resolves here: each test drives the branch it names
   } as unknown as RunHandle;
-  return { run, ctl, state, armed: () => armed };
+  return { run, ctl, state, armed: () => armed, calls: () => calls };
 }
 
 describe('T-053: untilCancelled', () => {
@@ -36,7 +39,7 @@ describe('T-053: untilCancelled', () => {
     const r = runLike();
     let given: AbortSignal | null = null;
     assert.equal(await untilCancelled(r.run, async (signal) => { given = signal; return 'answer'; }, async () => {}), 'answer');
-    assert.deepEqual([given === r.ctl.signal, r.armed()], [true, 1]);
+    assert.deepEqual([given === r.ctl.signal, r.armed(), r.calls()], [true, 1, 1], 'T-057: the call is counted (RunHandle.modelCalls)');
   });
 
   test('a call stopped by the budget → RunBudgetSpent with what is known of it (null when it was never sent)', async () => {

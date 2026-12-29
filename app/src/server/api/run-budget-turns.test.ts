@@ -78,7 +78,7 @@ describe('T-053: the run budget on a P7 regenerate', () => {
     assert.deepEqual([doneOf(list).result, doneOf(list).no_change_reason, doneOf(list).model_called], ['NO_CHANGE', 'FALLBACK', true]);
     await h.api.idle();
     assert.deepEqual([h.transport.aborted, h.timers.timeouts(), (await h.store.getItinerary(PLAN))?.current_version_n], [[1], 0, 1]);
-    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, t.cache_read_tokens, (t.flags as { outcome: string }).outcome, aborted(t)]), [['REGENERATE', 1, 812, 600, 'FALLBACK', [{ attempt: 1, cause: 'BUDGET' }]]]);
+    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, t.cache_read_tokens, (t.flags as { outcome: string }).outcome, aborted(t)]), [['REGENERATE', 1, 812, 600, 'FALLBACK', [{ call: 1, attempt: 1, cause: 'BUDGET' }]]]);
   });
 
   test('a budget spent between a call and its retry: the retry is never sent; the change ends in the TURN fallback', async () => {
@@ -109,7 +109,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     assert.deepEqual([doneOf(list).result, doneOf(list).model_called], ['CANCELLED', true]);
     await h.api.idle();
     assert.deepEqual([h.transport.aborted, h.timers.timeouts()], [[1], 0]);
-    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { cancelled: boolean }).cancelled, t.output, aborted(t)]), [['REGENERATE', 1, 812, true, null, [{ attempt: 1, cause: 'CANCEL' }]]]);
+    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { cancelled: boolean }).cancelled, t.output, aborted(t)]), [['REGENERATE', 1, 812, true, null, [{ call: 1, attempt: 1, cause: 'CANCEL' }]]]);
   });
 
   test('P5: P16 during the chat call: the transport sees the abort; message(USER) → done CANCELLED; the USER row only; the trace has the aborted call', async () => {
@@ -124,7 +124,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     assert.deepEqual([kinds(list), doneOf(list).result, doneOf(list).model_called], [['message:USER', 'done'], 'CANCELLED', true]);
     await h.api.idle();
     assert.deepEqual([h.transport.aborted, (await h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => m.role)], [[1], ['USER']]);
-    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { cancelled: boolean }).cancelled, aborted(t)]), [['CHAT', 1, 812, true, [{ attempt: 1, cause: 'CANCEL' }]]]);
+    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { cancelled: boolean }).cancelled, aborted(t)]), [['CHAT', 1, 812, true, [{ call: 1, attempt: 1, cause: 'CANCEL' }]]]);
   });
 
   test('P13 during a chat call: 204; the call is aborted; error PLAN_NOT_FOUND; the trace is stored erased with its usage; no alert', async () => {
@@ -139,7 +139,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     await h.api.idle();
     assert.deepEqual([h.transport.aborted, written.length], [[1], 1]);
     const stored = await inner.getTrace(written[0]?.id as string);
-    assert.deepEqual([stored?.stage, stored?.plan_session_id, stored?.erased_at !== null, stored?.input_tokens, aborted(stored ?? undefined)], ['CHAT', null, true, 812, [{ attempt: 1, cause: 'CANCEL' }]]);
+    assert.deepEqual([stored?.stage, stored?.plan_session_id, stored?.erased_at !== null, stored?.input_tokens, aborted(stored ?? undefined)], ['CHAT', null, true, 812, [{ call: 1, attempt: 1, cause: 'CANCEL' }]]);
     assert.deepEqual(h.alerts, []);
   });
 });
@@ -158,7 +158,7 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     assert.deepEqual([noticeOf(list).scope, noticeOf(list).presentation, doneOf(list).no_change_reason, doneOf(list).model_called], ['TURN', 'CHAT_REPLY', 'FALLBACK', true]);
     await h.api.idle();
     assert.deepEqual([h.transport.aborted, (await h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => [m.role, m.notice_code])], [[1], [['USER', null], ['NOTICE', 'COORDINATOR_FALLBACK']]]);
-    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { fallback_reason: string }).fallback_reason, aborted(t)]), [['CHAT', 1, 812, 'RUN_BUDGET', [{ attempt: 1, cause: 'BUDGET' }]]]);
+    assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { fallback_reason: string }).fallback_reason, aborted(t)]), [['CHAT', 1, 812, 'RUN_BUDGET', [{ call: 1, attempt: 1, cause: 'BUDGET' }]]]);
   });
 
   test('one deadline per turn: a change stored, then the budget fires during the next chat call: the change stands (VERSION_CREATED), no fallback notice', async () => {
@@ -174,7 +174,7 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     assert.deepEqual([doneOf(list).result, doneOf(list).version, doneOf(list).model_called], ['VERSION_CREATED', 2, true]);
     await h.api.idle();
     const chatTrace = written.find((t) => t.stage === 'CHAT');
-    assert.deepEqual([chatTrace?.attempts, (chatTrace?.flags as { fallback_reason: string }).fallback_reason, aborted(chatTrace)], [2, 'RUN_BUDGET', [{ attempt: 1, cause: 'BUDGET' }]]);
+    assert.deepEqual([chatTrace?.attempts, (chatTrace?.flags as { fallback_reason: string }).fallback_reason, aborted(chatTrace)], [2, 'RUN_BUDGET', [{ call: 2, attempt: 1, cause: 'BUDGET' }]], 'review U-8: the stopped call is the turn\'s second chat call (its first reply attempt)');
     assert.deepEqual(h.transport.aborted, [3], 'the hung second chat call (call 3 of the run, after compose) was aborted');
   });
 

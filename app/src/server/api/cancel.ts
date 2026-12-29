@@ -35,12 +35,23 @@ export class RunBudgetSpent extends Error {
   }
 }
 
-/** T-053: a sent model call the run's signal stopped, and why: a cancel (P16, P13) or the run budget. */
-export type StoppedCall = AbortedCall & { cause: 'CANCEL' | 'BUDGET' };
+/**
+ * T-053: a sent model call the run's signal stopped, and why: a cancel (P16, P13) or the run budget. `call` is its place
+ * among the run's model calls of that trace (1–3; review U-8, T-057), so two stopped calls of one CHAT turn differ.
+ */
+export type StoppedCall = AbortedCall & { cause: 'CANCEL' | 'BUDGET'; call: number };
 
-/** T-053: what an ai_traces row keeps of its stopped calls (in `validation.aborted`): attempt and cause, codes only. */
-export function stoppedCalls(list: readonly StoppedCall[]): { attempt: number; cause: 'CANCEL' | 'BUDGET' }[] {
-  return list.map((c) => ({ attempt: c.attempt, cause: c.cause }));
+/** T-053: what an ai_traces row keeps of its stopped calls (in `validation.aborted`): place, attempt and cause, codes only. */
+export function stoppedCalls(list: readonly StoppedCall[]): { call: number; attempt: number; cause: 'CANCEL' | 'BUDGET' }[] {
+  return list.map((c) => ({ call: c.call, attempt: c.attempt, cause: c.cause }));
+}
+
+/**
+ * T-057: the trace flags of a run its stop ended: a cancel (P16) or an erasure (P13) is `cancelled`; a run the watchdog
+ * ended (review U-1) is a fault instead (`fault` RunStalled, `error_code` INTERNAL_ERROR), as its stream ended in `error`.
+ */
+export function stopFlags(run: RunHandle): { cancelled: boolean; fault?: string; error_code?: string } {
+  return run.stopReason() === 'STALL' ? { cancelled: false, fault: 'RunStalled', error_code: 'INTERNAL_ERROR' } : { cancelled: true };
 }
 
 /** A checkpoint: throws RunCancelled when the run was asked to stop. */
@@ -67,6 +78,7 @@ export async function untilCancelled<T>(run: RunHandle, start: (signal: AbortSig
   checkpoint(run);
   if (run.budgetSpent()) throw new RunBudgetSpent(null);
   run.armBudget();
+  run.markModelCall();
   const call = start(run.signal);
   const first = await Promise.race([call.then((value) => ({ value }), (error: unknown) => ({ error })), run.cancelled.then(() => 'cancel' as const)]);
   const cancelled = (): RunCancelled => {
@@ -98,12 +110,15 @@ export async function untilCancelled<T>(run: RunHandle, start: (signal: AbortSig
 /**
  * Ends a cancelled run (P16, or P13's abort): the run row CANCELLED with its terminal event, `done` CANCELLED at once,
  * then the deferred work (late traces). After P13 the row is gone (a no-op) and the event is dropped (the run was
- * aborted); a store failure is alerted, never thrown.
+ * aborted); a store failure is alerted, never thrown. T-057: a run the server has already closed (closeStuckRun: the
+ * cancel grace or the watchdog) has its row and terminal event already; only the late traces are left.
  */
 export async function endCancelled(hc: HandlerContext, run: RunHandle, e: RunCancelled, modelCalled: boolean): Promise<void> {
   const done = cancelledData(modelCalled || e.modelCalled);
   const where = { request_id: null, plan_id: run.plan_id, run_id: run.run_id };
-  await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'CANCELLED', ended_at: hc.nowIso(), last_seq: run.nextSeq(), result: 'CANCELLED', terminal: done as unknown as Record<string, unknown> }, null).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
-  if (!run.ended()) run.emit('done', done);
+  if (run.closedBy() !== 'SERVER') {
+    await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'CANCELLED', ended_at: hc.nowIso(), last_seq: run.nextSeq(), result: 'CANCELLED', terminal: done as unknown as Record<string, unknown> }, null).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
+    if (!run.ended()) run.emit('done', done);
+  }
   for (const f of e.after) await f().catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
 }

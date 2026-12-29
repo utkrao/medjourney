@@ -40,7 +40,8 @@ import { ApiError, canonicalJson, isoAt, parseObject, readBody, sha256Text, unkn
 import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { DoneData, PlanEvent } from './types.ts';
-import { checkpoint, endCancelled, RunBudgetSpent, RunCancelled, stoppedCalls, untilCancelled, type StoppedCall } from './cancel.ts';
+import { checkpoint, endCancelled, RunBudgetSpent, RunCancelled, stopFlags, stoppedCalls, untilCancelled, type StoppedCall } from './cancel.ts';
+import { closeStuckRun } from './supervise.ts';
 
 const HOUR_MS = 3_600_000;
 const KEY_TTL_MS = 86_400_000;
@@ -91,7 +92,7 @@ export async function regenerateSlot(hc: HandlerContext, run: RunHandle, p: Slot
     if (cx.calls.length > 0 || cx.stopped.length > 0) e.modelCalled = true;
     e.after.push(async () => {
       const tr = regenerateTraceRow(hc, { session: p.session, run, target: p.target, calls: cx.calls, stopped: cx.stopped, failures: cx.failures, outcome: 'CANCELLED', transportError: null, inputs: cx.inputs, latency_ms: hc.deps.now() - cx.started });
-      if (tr !== null) await hc.deps.store.insertTrace({ ...tr, flags: { ...tr.flags, cancelled: true } });
+      if (tr !== null) await hc.deps.store.insertTrace({ ...tr, flags: { ...tr.flags, ...stopFlags(run) } });
     });
     throw e;
   }
@@ -131,7 +132,10 @@ async function regenerateSlotRun(hc: HandlerContext, run: RunHandle, p: SlotInpu
     status('STARTED');
   } else {
     // RANKED: FLAG-1 before the model call (K-5); on (or unreadable, K-8): the TURN notice, no tool_status (§2.8).
-    if (await hc.killSwitchOn(where)) {
+    // T-057: a cancel that landed during the read wins (nothing is sent after the cancel point).
+    const switchedOn = await hc.killSwitchOn(where);
+    checkpoint(run);
+    if (switchedOn) {
       run.emit('notice', turnNoticeData('KILL_SWITCH', render, p.presentation));
       return { kind: 'KILL_SWITCH', modelCalled: false };
     }
@@ -255,12 +259,12 @@ async function callRegenerate(hc: HandlerContext, run: RunHandle, cx: SlotProgre
       // budget aborts it in flight. A cancelled call is traced once the run has ended.
       r = await untilCancelled(run, (signal) => hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }, { signal }), async (late, aborted) => {
         if (late !== null) calls.push(late);
-        else if (aborted !== null) cx.stopped.push({ ...aborted, cause: 'CANCEL' });
+        else if (aborted !== null) cx.stopped.push({ ...aborted, cause: 'CANCEL', call: attempt });
       });
     } catch (e) {
       if (e instanceof RunBudgetSpent) {
         // T-053: the run budget is spent: the change ends like a failed call (COORDINATOR_FALLBACK, TURN); no retry.
-        if (e.call !== null) cx.stopped.push({ ...e.call, cause: 'BUDGET' });
+        if (e.call !== null) cx.stopped.push({ ...e.call, cause: 'BUDGET', call: attempt });
         return { kind: 'FALLBACK' as const, calls, failures, transportError, latency_ms: hc.deps.now() - started };
       }
       if (!(e instanceof LlmTransportError)) throw e;
@@ -360,6 +364,8 @@ export async function regenerateItem(hc: HandlerContext, request: Request, url: 
     return reattach(hc, begun.existing, requestHash, ctx);
   }
   const run = hc.runs.start({ plan_id: session.id, run_id: runId, kind: 'REGENERATE' });
+  // Review U-1 (T-057): a regenerate hung outside a model call is ended by the server (after a P16, or past its deadline).
+  run.onStuck((why) => closeStuckRun(hc, run, why, { requestId: ctx.requestId }));
   const stream = run.subscribe(0);
   const work = (async () => {
     let out: RegenerateOutcome;
@@ -375,6 +381,7 @@ export async function regenerateItem(hc: HandlerContext, request: Request, url: 
         : { result: 'NO_CHANGE', version: current.n, parent_version: null, outcome: null, option_count: null, review_state: null, no_change_reason: out.kind, model_called: out.kind === 'FALLBACK' || out.kind === 'CHANGE_FAILED' ? true : out.modelCalled };
     await endRun(hc, run, done, out.kind === 'CHANGED' ? 'VERSION_CREATED' : 'NO_CHANGE');
   })().catch(async (e: unknown) => {
+    if (run.closedBy() === 'SERVER') return; // the server ended the run already; its late fault changes nothing
     hc.alert({ code: 'HANDLER_ERROR', error: e, request_id: ctx.requestId, plan_id: session.id, run_id: runId });
     await hc.deps.store.finishRun(runId, { state: 'FAILED', ended_at: hc.nowIso(), last_seq: run.nextSeq(), result: 'INTERNAL_ERROR' }).catch(() => undefined);
     if (!run.ended()) run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
@@ -385,6 +392,7 @@ export async function regenerateItem(hc: HandlerContext, request: Request, url: 
 
 /** Ends a P7 run: the run row (with its terminal event for replays), then `done`. A failed end is alerted; the run leaves RUNNING. */
 export async function endRun(hc: HandlerContext, run: RunHandle, done: DoneData, result: string): Promise<void> {
+  if (run.closedBy() === 'SERVER') return; // T-057: the server ended the run while it was hung (closeStuckRun)
   const where = { request_id: null, plan_id: run.plan_id, run_id: run.run_id };
   try {
     await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: hc.nowIso(), last_seq: run.nextSeq(), result, terminal: done as unknown as Record<string, unknown> }, null);

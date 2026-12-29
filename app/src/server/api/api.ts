@@ -41,12 +41,14 @@ import { chatHistoryList, chatTurn } from './chat.ts';
 import { requestChanges } from './request-changes.ts';
 import { claimPlan, deletePlan, requestJourney } from './lifecycle.ts';
 import { createEnquiry, createLogTransport, type EnquiryTransport } from './enquiries.ts';
+import { closeStuckRun } from './supervise.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
-export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR' | 'RECORD_TEXT'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
+/** T-057: RUN_STALLED, a run the watchdog ended (hung outside a model call, review U-1). */
+export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR' | 'RECORD_TEXT' | 'RUN_STALLED'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
 
 export type PlannerApiDeps = {
   /** The WP-08 pipeline's I/O: the validator, the model (the replay transport, WP-10) and retrieval. */
@@ -453,9 +455,9 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
       killSwitch: () => killSwitchOn({ request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }),
       cancelled: () => run.cancelRequested(),
       // T-053 (C-39, review J-1(b)): every compose call takes the run's signal, so P16, P13 and the budget abort the call
-      // itself and the pipeline settles at once (the slot is released below). The budget starts at the first call.
+      // itself and the pipeline settles at once (the slot is released below).
       callSignal: () => {
-        run.armBudget();
+        run.markModelCall();
         return run.signal;
       },
       budgetSpent: () => run.budgetSpent(),
@@ -467,25 +469,45 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
       newId: (kind) => (kind === 'plan' ? ids.plan : kind === 'itinerary' ? ids.itinerary : kind === 'trace' ? ids.trace : newId('os')),
       control,
     };
-    // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles.
+    // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles,
+    // or at once when P16 or P13 stops the run (review U-1 (2), T-057); the release is idempotent: once either way.
     const releaseSlot = p.slot.handOver();
+    // T-057 decision (b): a compose run's budget starts with the run, so a run slow before its first model call ends in
+    // the coordinator hand-off (model_called false, as the kill switch's) at its next model-call checkpoint. A run hung
+    // outside a model call past the budget and planner.run.grace_s is ended by the watchdog: error, slot back, daily plan
+    // given back (review U-1 (3)).
+    run.armBudget();
+    run.onStuck((why) => closeStuckRun(hc, run, why, { requestId: p.requestId, releaseSlot, ...(why === 'STALL' ? { refund: p.refund } : {}) }));
     const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline, p.extras ?? {})
       .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, error }))
       .finally(releaseSlot);
     const first = await Promise.race([settled, run.cancelled.then(() => 'cancel' as const)]);
 
     if (first === 'cancel' || (!first.ok && first.error instanceof PipelineCancelledError)) {
-      await deps.store.finishRun(ids.run, { state: 'CANCELLED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'CANCELLED' });
-      run.emit('done', cancelledData(modelCalled));
-      // P16: no version; a trace once the pipeline stops, if a model call had started.
-      const end = await settled;
-      const fault = !end.ok && !(end.error instanceof PipelineCancelledError) ? end.error : null;
-      const sofar = end.ok ? end.result.trace : end.error instanceof PipelineCancelledError ? end.error.trace : faultTrace(end.error);
-      if (fault !== null) alert({ code: 'PIPELINE_ERROR', error: fault, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
-      if (sofar !== null && sofar.attempts.length > 0) {
-        const trace = 'outcome' in sofar ? sofar : { ...sofar, outcome: null, fallback_reason: null, composition: null };
-        await deps.store.insertTrace(composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan: null, trace, cancelled: true, fault: fault === null ? null : errorName(fault), latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+      releaseSlot(); // review U-1 (2): at once, even while the pipeline is hung outside a model call
+      // A run the server closed (the watchdog, review U-1 (3)) has its terminal event and row already.
+      if (run.closedBy() !== 'SERVER') {
+        await deps.store.finishRun(ids.run, { state: 'CANCELLED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'CANCELLED' });
+        run.emit('done', cancelledData(modelCalled));
       }
+      const stalled = run.stopReason() === 'STALL';
+      // P16: no version; a trace once the pipeline stops, if a model call had started.
+      const writeTrace = async (): Promise<void> => {
+        const end = await settled;
+        const fault = !end.ok && !(end.error instanceof PipelineCancelledError) ? end.error : null;
+        const sofar = end.ok ? end.result.trace : end.error instanceof PipelineCancelledError ? end.error.trace : faultTrace(end.error);
+        if (fault !== null) alert({ code: 'PIPELINE_ERROR', error: fault, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+        if (sofar !== null && sofar.attempts.length > 0) {
+          const trace = 'outcome' in sofar ? sofar : { ...sofar, outcome: null, fallback_reason: null, composition: null };
+          await deps.store.insertTrace(composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan: null, trace, cancelled: !stalled, fault: fault !== null ? errorName(fault) : stalled ? 'RunStalled' : null, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+        }
+      };
+      // A stalled pipeline may never settle: its late trace is written if it does, without holding the run's work.
+      if (stalled) {
+        writeTrace().catch((e: unknown) => alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }));
+        return;
+      }
+      await writeTrace();
       return;
     }
     if (!first.ok) {
@@ -562,6 +584,7 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
 
   /** A run that fails on our side: FAILED, a stream `error` (retryable), and its daily plan given back (review J-5). */
   async function failRun(run: RunHandle, refund: () => Promise<void>): Promise<void> {
+    if (run.closedBy() === 'SERVER') return; // T-057: the watchdog ended it already (its row, error and refund)
     try {
       await deps.store.finishRun(run.run_id, { state: 'FAILED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'INTERNAL_ERROR' });
     } finally {
