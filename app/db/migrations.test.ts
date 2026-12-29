@@ -6,11 +6,11 @@
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { loadHospitalTokens } from '../scripts/check-synthetic.ts';
 import { findUp } from '../scripts/lib/manifest.ts';
-import { repoRoot } from '../scripts/lib/repo.ts';
+import { repoRoot, walkParent } from '../scripts/lib/repo.ts';
 import { compileRules, type Lexicon, scanText } from '../scripts/lib/synthetic.ts';
 import {
   APPEND_ONLY_TABLES,
@@ -138,7 +138,7 @@ describe('Data Model v1 tables and §8 order', () => {
 
   test('the table list covers every table the Data Model v1 document names in §3–§5 (when the document is found)', (t) => {
     const doc = 'Sprint-0/03-Data-Model-v1.md';
-    const base = findUp(repoRoot, (dir) => existsSync(join(dir, doc)), dirname);
+    const base = findUp(repoRoot, (dir) => existsSync(join(dir, doc)), walkParent());
     if (base === null) {
       t.skip(`${doc} not found above the repository: list check skipped`);
       return;

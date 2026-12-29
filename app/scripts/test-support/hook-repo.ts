@@ -88,13 +88,13 @@ export function stubCheck(): string {
 }
 
 const WHERE = `import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { findSourceRoot } from './check-manifest.ts';
 import { HOSPITAL_LISTS } from './check-synthetic.ts';
 import { API_SPEC, CONTRACTS_SPEC, findUp } from './lib/manifest.ts';
-import { repoRoot } from './lib/repo.ts';
+import { repoRoot, walkParent } from './lib/repo.ts';
 for (const spec of [CONTRACTS_SPEC, API_SPEC]) console.log(\`walk: \${spec.source} found in \${findSourceRoot(repoRoot, spec) ?? 'nowhere'}\`);
-for (const list of HOSPITAL_LISTS) console.log(\`walk: \${list} found in \${findUp(repoRoot, (d) => existsSync(join(d, list)), dirname) ?? 'nowhere'}\`);
+for (const list of HOSPITAL_LISTS) console.log(\`walk: \${list} found in \${findUp(repoRoot, (d) => existsSync(join(d, list)), walkParent()) ?? 'nowhere'}\`);
 `;
 
 /**

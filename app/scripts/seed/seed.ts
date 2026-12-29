@@ -9,9 +9,9 @@
 // without an error. Network-free; no database (WP-14 loads the files).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { findUp } from '../lib/manifest.ts';
-import { repoRoot } from '../lib/repo.ts';
+import { repoRoot, walkParent } from '../lib/repo.ts';
 import { convertTemplates, serialiseSeed, TABLE_SPECS, TEMPLATES_DIR } from './convert.ts';
 
 export const SEED_DIR = 'fixtures/seed';
@@ -43,7 +43,7 @@ export function referenceClashes(seedRows: readonly Record<string, unknown>[], f
 
 /** The templates folder above `root`, or null when it isn't there (e.g. a copy outside the MedJourney folder). */
 export function findTemplates(root: string): string | null {
-  const base = findUp(root, (dir) => existsSync(join(dir, TEMPLATES_DIR)), dirname);
+  const base = findUp(root, (dir) => existsSync(join(dir, TEMPLATES_DIR)), walkParent());
   return base === null ? null : join(base, TEMPLATES_DIR);
 }
 

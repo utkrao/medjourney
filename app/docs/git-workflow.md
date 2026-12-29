@@ -97,7 +97,7 @@ With the flag, `git merge` runs `pre-merge-commit` and `commit-msg`, so the merg
 
 **Notes:**
 - In a worktree, the relative `-c core.hooksPath=app/scripts/hooks` resolves to that worktree's own `app/scripts/hooks`. A branch that weakens a hook or `check.sh` therefore runs its weakened gate, locally and in CI (which runs the branch's own files). Reviewers read every diff under `app/scripts/` and `.github/`.
-- The checks that look for `Sprint-1/planner`, `Sprint-2/api` and the `Phase-0` lists walk up from `app/`: in a worktree they find that worktree's own copies, and in the pre-commit snapshot the staged copies. In a clone of `app/` on its own they warn and skip that half of the check.
+- The checks that look for `Sprint-1/planner`, `Sprint-2/api` and the `Phase-0` lists walk up from `app/`: in a worktree they find that worktree's own copies. In the pre-commit snapshot they look no higher than the export's top, so they use the staged copies and never the working tree; a folder that isn't staged (or a clone of `app/` on its own) makes them warn and skip that half of the check (T-055 S-7).
 
 ## 5. Never commit
 
