@@ -87,7 +87,7 @@ describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)'
     assert.ok(text.startsWith('# MedJourney API contract v1.2.4: planner first\n'));
     assert.match(section('### 2.1 Transport', '### 2.2'), /`MJ-Contract: api-v1\.2\.4; contracts-v1\.5\.4` \(v1\.2\.4\)/);
     const budget = section('| `planner.run.budget_s` |', '| `planner.run.buffer_ttl_s` |');
-    for (const re of [/v1\.2\.4 \(T-053; C-39, J-1\(b\)\): the run budget/, /started by its first model call and covering every model call and retry after it/, /aborted through the transport's abort signal/, /a stored COORDINATOR_FALLBACK version/, /the TURN notice COORDINATOR_FALLBACK/, /an answer that arrives after the abort is never used or stored/, /The kill switch, read before every model call, wins over the budget/]) assert.match(budget, re);
+    for (const re of [/v1\.2\.4 \(T-053; C-39, J-1\(b\)\): the run budget/, /One deadline per run covering every model call and retry in it/, /aborted through the transport's abort signal/, /a stored COORDINATOR_FALLBACK version/, /the TURN notice COORDINATOR_FALLBACK/, /an answer that arrives after the abort is never used or stored/, /The kill switch, read before every model call, wins over the budget/]) assert.match(budget, re);
     assert.match(section('| `planner.max_concurrent_generations` |', '| `planner.run.budget_s` |'), /gives it back once, when its pipeline settles\. \*\*v1\.2\.4 \(T-053, J-1\(b\)\):\*\* a cancel, an erasure or the run budget aborts a hung model call/);
     assert.match(section('### 2.10 Kill switch', '### 2.11'), /\*\*v1\.2\.4 \(T-053\):\*\* the run budget \(§2\.7\) is read after the kill switch, before every model call: when both apply, the kill switch wins/);
     const p5 = section('**P5 build rules', '### P6');
@@ -101,6 +101,28 @@ describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)'
     const log = section('### v1.2.4 changelog', '### v1.2.3 changelog');
     for (const id of ['J-1(b)', 'R-1', 'X-1', 'C-39']) assert.ok(log.includes(id), id);
     for (const file of apiContractFiles('schemas')) assert.match(String((readApiContract(`schemas/${file}`) as { $comment: string }).$comment), /^api-v1\.2\.4 \(T-053/, file);
+  });
+
+  test('v1.2.4 with the T-057 fix pass: where the budget starts (decision (b)); what is bounded (U-1); the two new settings; P16\'s "too late" for any outcome (U-6); CHAT stopped-call entries numbered (U-8); P13 keeps validation (SG-7)', () => {
+    const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
+    const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+    const budget = section('| `planner.run.budget_s` |', '| `planner.run.buffer_ttl_s` |');
+    assert.match(budget, /^\| `planner\.run\.budget_s` \| 60 \(1–600\) \|/);
+    assert.match(budget, /\*\*Where it starts \(T-057, decision \(b\)\):\*\* a compose run \(P1's compose attempts, the P10 recompose\) from the run's start; a P5 turn .* from their first model call, because their FALLBACK `done` requires `model_called` true/);
+    assert.match(budget, /also when the budget was spent before the first call \(then `model_called` false, as the kill switch's hand-off\)/);
+    assert.match(budget, /\*\*What is bounded \(T-057, U-1\):\*\* the budget bounds model calls; the run itself is bounded by its watchdog/);
+    assert.match(budget, /the server ends it with `error` INTERNAL_ERROR \(retryable; any open `tool_status` closes FAILED first\), its slot back/);
+    assert.match(budget, /statement timeout with the Postgres store \(T-052\)/);
+    assert.match(section('| `planner.run.grace_s` |', '| `planner.run.buffer_ttl_s` |'), /^\| `planner\.run\.grace_s` \| 2 \(1–60\) \|[^\n]*\n\| `planner\.kill_switch\.read_timeout_s` \| 2 \(1–30\) \|/);
+    assert.match(section('### 2.10 Kill switch', '### 2.11'), /a flag read with no answer within `planner\.kill_switch\.read_timeout_s` counts as unreadable: on, alerted/);
+    const p16 = section('### P16', '### P17');
+    assert.match(p16, /\*\*"Too late" \(T-057, U-6\):\*\* a cancel that lands while a run's closing rows or its version are being stored is too late for \*\*any\*\* outcome/);
+    assert.match(p16, /So after "Stop", the UI accepts whatever `done` the run sends/);
+    assert.doesNotMatch(p16, /is discarded when it returns and traced then/, 'U-6 (b): a transport that ignores its signal is ended by the client at the abort');
+    assert.match(section('| P5 | USER row every turn', '| P7 |'), /`\{call, attempt, cause\}`/);
+    assert.match(section('| P13 | Deleted', '| P14 |'), /`validation\.aborted` and `validation\.attempts\[\]\.aborted`, codes and counts only, is kept/);
+    const log = section('### v1.2.4 changelog', '### v1.2.3 changelog');
+    for (const id of ['U-1', 'U-2', 'U-3', 'U-4', 'U-6', 'U-8', 'decision (b)']) assert.ok(log.includes(id), id);
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {
