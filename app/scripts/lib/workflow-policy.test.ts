@@ -29,6 +29,8 @@ jobs:
           node-version-file: app/.nvmrc
       - run: node app/scripts/check-trailers.ts
       - if: success() || failure()
+        run: node app/scripts/scan-commits.ts
+      - if: success() || failure()
         run: sh app/scripts/check.sh
 `;
 
@@ -57,6 +59,7 @@ describe('workflowProblems', () => {
     ['a pin without its version comment', `actions/setup-node@${SHA_B} # v7.2.0`, `actions/setup-node@${SHA_B}`, /version in a comment/],
     ['no gate step', 'run: sh app/scripts/check.sh', 'run: echo skipped', /no step runs "sh app\/scripts\/check\.sh"/],
     ['no trailer step', 'run: node app/scripts/check-trailers.ts', 'run: echo skipped', /no step runs "node app\/scripts\/check-trailers\.ts"/],
+    ['no commit secret scan (T-055 S-5)', 'run: node app/scripts/scan-commits.ts', 'run: echo skipped', /no step runs "node app\/scripts\/scan-commits\.ts"/],
     ['an expression in a run step', 'run: sh app/scripts/check.sh', 'run: sh app/scripts/check.sh ${{ github.head_ref }}', /no expressions in run steps/],
     ['a multi-line run step', '      - run: node app/scripts/check-trailers.ts\n', '      - run: |\n          node app/scripts/check-trailers.ts\n', /single commands/],
     ['stored git credentials', 'persist-credentials: false', 'persist-credentials: true', /persist-credentials: false is missing/],

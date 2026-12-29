@@ -21,7 +21,8 @@ The repository is the whole MedJourney folder (F-34), with this folder as `app/`
 | `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
 | `git -c core.hooksPath=app/scripts/hooks commit …` (and `merge`), from any folder of the repository | Runs the hooks for that command (F-22). In a clone of `app/` on its own the flag is `scripts/hooks`; in the whole-folder repository `scripts/hooks` silently runs no hooks. The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
 | `node scripts/check-trailers.ts origin/main..HEAD` | The CI trailer check (C-52) on your own range: every commit must end with the trailer (the commit-msg rule). |
-| GitHub Actions, `.github/workflows/check.yml` (top of the repository) | On every push to a branch and every pull request: the trailer check on the commits it adds, then `sh app/scripts/check.sh` (F-36(2); T-049). No stored credentials, read-only token. |
+| `node scripts/scan-commits.ts origin/main..HEAD` | The CI commit secret scan (T-055 S-5) on your own range: the gate's path and content rules on every file each commit adds or changes. It names the commit, path and line, never the matched text. |
+| GitHub Actions, `.github/workflows/check.yml` (top of the repository) | On every push to a branch and every pull request: the trailer check and the commit secret scan on the commits it adds, then `sh app/scripts/check.sh` (F-36(2); T-049). No stored credentials, read-only token. |
 | `git worktree add .worktrees/<task> -b <task> main`, from the top of the repository | A parallel builder's or reviewer's worktree (C-16; T-048): gitignored, never scanned or tested from the main tree. |
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.

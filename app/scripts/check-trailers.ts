@@ -89,7 +89,7 @@ export function listCommits(top: string, revisions: readonly string[], env: Node
   }
 }
 
-function hasCommitIn(top: string, env: NodeJS.ProcessEnv): (sha: string) => boolean {
+export function hasCommitIn(top: string, env: NodeJS.ProcessEnv): (sha: string) => boolean {
   return (sha) => {
     try {
       execFileSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: top, env: withoutGitLocation(env), stdio: 'ignore' });
@@ -100,25 +100,32 @@ function hasCommitIn(top: string, env: NodeJS.ProcessEnv): (sha: string) => bool
   };
 }
 
-export function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, top: string | null = workTreeTop(repoRoot)): number {
+/**
+ * The commits a CI check covers: the revisions on the command line, or in GitHub Actions the
+ * event's range (rangeFor). Shared with scripts/scan-commits.ts, so both checks see the same commits.
+ * Prints the reason and returns an exit code (1 blocked, 2 usage) when there is no range.
+ */
+export function resolveRange(script: string, argv: readonly string[], env: NodeJS.ProcessEnv, top: string | null): Range | number {
   if (top === null) {
     console.error(`BLOCKED: git could not find the work tree that holds ${repoRoot}`);
     return 1;
   }
-  let range: Range;
-  if (argv.length > 0) {
-    range = { revisions: [...argv], label: argv.join(' ') };
-  } else if (env.GITHUB_ACTIONS === 'true') {
+  if (argv.length > 0) return { revisions: [...argv], label: argv.join(' ') };
+  if (env.GITHUB_ACTIONS === 'true') {
     try {
-      range = rangeFor(eventFromEnv(env), hasCommitIn(top, env));
+      return rangeFor(eventFromEnv(env), hasCommitIn(top, env));
     } catch (err) {
       console.error(`BLOCKED: ${(err as Error).message}`);
       return 1;
     }
-  } else {
-    console.error('usage: node scripts/check-trailers.ts <revision>...   (e.g. origin/main..HEAD; no arguments only in GitHub Actions)');
-    return 2;
   }
+  console.error(`usage: node scripts/${script} <revision>...   (e.g. origin/main..HEAD; no arguments only in GitHub Actions)`);
+  return 2;
+}
+
+export function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, top: string | null = workTreeTop(repoRoot)): number {
+  const range = resolveRange('check-trailers.ts', argv, env, top);
+  if (typeof range === 'number' || top === null) return typeof range === 'number' ? range : 1;
   const commits = listCommits(top, range.revisions, env);
   if (commits === null) {
     console.error(`BLOCKED: git could not list the commits for ${range.label}; CI needs the full history (fetch-depth: 0)`);

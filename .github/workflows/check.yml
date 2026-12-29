@@ -1,7 +1,8 @@
 # MedJourney CI (F-36(2); T-049). Every push to a branch and every pull request runs the local
 # gate, app/scripts/check.sh, on a GitHub-hosted Linux runner, so the CEO merges only green
-# branches. It also checks the attribution trailer on every commit the push or pull request adds
-# (C-52): a commit made without the hooks flag, or with the wrong one, ran no hooks.
+# branches. It also checks every commit the push or pull request adds, because a commit made
+# without the hooks flag, or with the wrong one, ran no hooks: the attribution trailer (C-52) and
+# the gate's secret-scan rules on each file the commit adds or changes (T-055 S-5).
 #
 # Rules (app/scripts/lib/workflow-policy.ts checks them in every gate run):
 # - read-only token; no stored credentials, no environment values, no deploy steps;
@@ -47,6 +48,10 @@ jobs:
 
       - name: Commit trailers on the commits this push or pull request adds (commit-msg rule)
         run: node app/scripts/check-trailers.ts
+
+      - name: Secret scan of the same commits (every file each one adds or changes)
+        if: success() || failure()
+        run: node app/scripts/scan-commits.ts
 
       - name: Gate (sh app/scripts/check.sh)
         if: success() || failure()

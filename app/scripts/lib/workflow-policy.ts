@@ -7,8 +7,8 @@ export const WORKFLOW_PATH = '.github/workflows/check.yml';
 /** The only actions the workflow may use, each pinned to a full commit SHA. */
 export const ALLOWED_ACTIONS: readonly string[] = ['actions/checkout', 'actions/setup-node'];
 
-/** The run steps the workflow must have: the trailer check (C-52) and the gate. */
-export const REQUIRED_RUNS: readonly string[] = ['node app/scripts/check-trailers.ts', 'sh app/scripts/check.sh'];
+/** The run steps the workflow must have: the trailer check (C-52), the commit secret scan (T-055 S-5) and the gate. */
+export const REQUIRED_RUNS: readonly string[] = ['node app/scripts/check-trailers.ts', 'node app/scripts/scan-commits.ts', 'sh app/scripts/check.sh'];
 
 type Line = { n: number; indent: number; text: string };
 
