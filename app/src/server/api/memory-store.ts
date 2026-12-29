@@ -289,6 +289,8 @@ export function createMemoryStore(): PlanStore {
         checkMessage(m);
         rule(sessions.has(m.plan_session_id) && !messages.some((x) => x.id === m.id), 'plan_messages_plan_session_id_fkey / pkey');
         rule(m.run_id === null || runs.has(m.run_id), 'plan_messages_run_id_fkey');
+        // Review V-2 (T-061): a run that is no longer RUNNING takes no new rows (in the same step as the write).
+        rule(m.run_id === null || runs.get(m.run_id)?.state === 'RUNNING', 'a run that has ended takes no new rows');
       }
       messages.push(...rows.map(copy));
     },
@@ -315,9 +317,11 @@ export function createMemoryStore(): PlanStore {
       if (trace !== null) traces.set(trace.id, copy(trace));
     },
 
-    async appendRunVersion({ version, trace }) {
+    async appendRunVersion({ version, trace, run_id }) {
       const itinerary = itineraries.get(version.itinerary_id);
       rule(itinerary !== undefined, 'itinerary_versions_itinerary_id_fkey');
+      // Review V-2 (T-061): a run that is no longer RUNNING stores no version (in the same step as the write).
+      rule(runs.get(run_id)?.state === 'RUNNING', 'a run that has ended stores no version');
       const list = versions.get(version.itinerary_id) ?? [];
       if (version.parent_n !== list.length || version.n !== list.length + 1) return { created: false, current_version: list.length === 0 ? null : list.length };
       checkVersion(version);

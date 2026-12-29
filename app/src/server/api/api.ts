@@ -562,6 +562,9 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
         run: { id: ids.run, ended_at: nowIso(), last_seq: doneSeq, ...(p.storeTerminal === true ? { terminal: done as unknown as Record<string, unknown> } : {}) },
       });
     } catch (e) {
+      // Review V-2 (b) (T-058, T-061): the server ended the run while its commit waited (the watchdog, or P16 + grace),
+      // so the store refused the version. The run is already ended; the paid call's trace is written alone.
+      if (run.closedBy() === 'SERVER') return writeClosedTrace(p, trace);
       // Nothing was stored, so nothing of the version is shown (§2.8) and no reply is promised (C-13).
       alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
       await failRun(run, p.refund);
@@ -577,6 +580,21 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
     if (sofar === null || sofar.attempts.length === 0) return;
     try {
       await deps.store.insertTrace(composeTraceRow({ id: p.ids.trace, plan_session_id: p.ids.plan, run_id: p.ids.run, request: p.request, plan: null, trace: { ...sofar, outcome: null, fallback_reason: null, composition: null }, cancelled: false, fault: errorName(error), latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+    } catch (e) {
+      alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: p.ids.plan, run_id: p.ids.run });
+    }
+  }
+
+  /**
+   * Review V-2 (b) (T-058, T-061): the COMPOSE row of a run the server ended while its commit waited, written alone (no
+   * version, no output), flagged as its stop says: `fault` RunStalled after the watchdog, `cancelled` after P16 + grace.
+   * Only when a model call was made (a paid call is always on record). A store failure here is alerted, never thrown.
+   */
+  async function writeClosedTrace(p: { run: RunHandle; request: PlanRequest; ids: { plan: string; trace: string; run: string }; startedMs: number; requestId: string }, trace: PipelineResult['trace']): Promise<void> {
+    if (trace.attempts.length === 0) return;
+    const stalled = p.run.stopReason() === 'STALL';
+    try {
+      await deps.store.insertTrace(composeTraceRow({ id: p.ids.trace, plan_session_id: p.ids.plan, run_id: p.ids.run, request: p.request, plan: null, trace: { ...trace, composition: null }, cancelled: !stalled, fault: stalled ? 'RunStalled' : null, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
     } catch (e) {
       alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: p.ids.plan, run_id: p.ids.run });
     }

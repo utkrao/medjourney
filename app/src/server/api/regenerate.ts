@@ -40,7 +40,7 @@ import { ApiError, canonicalJson, isoAt, parseObject, readBody, sha256Text, unkn
 import type { RunHandle } from './runs.ts';
 import type { AiTraceRecord, IdempotencyRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { DoneData, PlanEvent } from './types.ts';
-import { checkpoint, endCancelled, RunBudgetSpent, RunCancelled, stopFlags, stoppedCalls, untilCancelled, type StoppedCall } from './cancel.ts';
+import { checkpoint, endCancelled, lateAnswer, RunBudgetSpent, RunCancelled, stopFlags, stoppedCalls, untilCancelled, type StoppedCall } from './cancel.ts';
 import { closeStuckRun } from './supervise.ts';
 
 const HOUR_MS = 3_600_000;
@@ -201,7 +201,7 @@ async function regenerateSlotRun(hc: HandlerContext, run: RunHandle, p: SlotInpu
   checkpoint(run); // review R-1: nothing is stored after a cancel
   let stored: Awaited<ReturnType<typeof hc.deps.store.appendRunVersion>>;
   try {
-    stored = await hc.deps.store.appendRunVersion({ version, trace });
+    stored = await hc.deps.store.appendRunVersion({ version, trace, run_id: run.run_id });
   } catch (e) {
     if (run.cancelRequested()) throw new RunCancelled(); // review R-4: P13 erased the plan meanwhile; the trace goes alone
     throw e;
@@ -258,7 +258,8 @@ async function callRegenerate(hc: HandlerContext, run: RunHandle, cx: SlotProgre
       // Review R-1, R-9: no call after a cancel; T-053 (J-1(b)): the call takes the run's signal, so a cancel or the
       // budget aborts it in flight. A cancelled call is traced once the run has ended.
       r = await untilCancelled(run, (signal) => hc.deps.pipeline.llm.regenerate({ context, language: p.language, attempt, retry_message: retry }, { signal }), async (late, aborted) => {
-        if (late !== null) calls.push(late);
+        // Review W-4 (T-062): an answer that came back with or after a P16 is a stopped call (CANCEL, its usage), as on P1.
+        if (late !== null) cx.stopped.push({ ...lateAnswer(late), cause: 'CANCEL', call: attempt });
         else if (aborted !== null) cx.stopped.push({ ...aborted, cause: 'CANCEL', call: attempt });
       });
     } catch (e) {

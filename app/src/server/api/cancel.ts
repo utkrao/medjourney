@@ -8,7 +8,7 @@
 // The run budget (planner.run.budget_s) aborts the call the same way; then the caller ends the turn with its route's
 // fallback (RunBudgetSpent).
 
-import { LlmAbortedError, type AbortedCall } from '../../llm/types.ts';
+import { LlmAbortedError, type AbortedCall, type LlmResult } from '../../llm/types.ts';
 import type { HandlerContext } from './context.ts';
 import { cancelledData } from './events.ts';
 import type { RunHandle } from './runs.ts';
@@ -19,6 +19,24 @@ export class RunCancelled extends Error {
   readonly after: (() => Promise<void>)[] = [];
   /** A model call had started in this run (the `done` event's `model_called`). */
   modelCalled = false;
+  /**
+   * Review V-3 (a) (T-058, T-061): the call's answer when it resolved with, or just before, the cancel (in the same
+   * macrotask), so the caller can still apply C-54's rule (an EMERGENCY notice that arrived before the cancel is shown).
+   * Anything else in it is dropped (R-1); it is traced by `after` as before.
+   */
+  arrived: LlmResult | null = null;
+}
+
+/**
+ * Review V-3 (a): the call's answer if it settles within the current macrotask (it resolved with, or just before, the
+ * cancel: its resolution is only a few microtasks behind), else null. A call still pending after that, or one the abort
+ * rejected, gives null. One event-loop turn, never a timer: no clock is involved.
+ */
+async function arrivedWithCancel(call: Promise<LlmResult>): Promise<LlmResult | null> {
+  let got: LlmResult | null = null;
+  call.then((value) => { got = value; }, () => undefined);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  return got;
 }
 
 /**
@@ -64,6 +82,11 @@ function sentAbort(e: unknown): AbortedCall | null {
   return e instanceof LlmAbortedError && e.call.sent ? e.call : null;
 }
 
+/** Review V-1 (T-061), W-4 (T-062): an answer that came back after the run's signal, budget or cancel, as the stopped call it counts as. */
+export function lateAnswer(r: LlmResult): AbortedCall {
+  return { route: r.route, attempt: r.attempt, requested_model: r.requested_model, effort: r.effort, prompt_version: r.prompt_version, schema_version: r.schema_version, sent: true, usage: r.usage };
+}
+
 /**
  * Starts a model call and awaits it unless the run is cancelled first. `start` makes the call with the run's signal: it
  * is invoked only after the checkpoint, so a cancel that landed before the call sends nothing (review R-9: an argument
@@ -72,9 +95,10 @@ function sentAbort(e: unknown): AbortedCall | null {
  * - A cancel during the call (P16, P13): the call is aborted through the signal and RunCancelled is thrown at once;
  *   `onLate` gets, after the run has ended, the call's result (a call that ignored its signal) or what is known of the
  *   aborted call, to write its trace. The answer is never used.
- * - The budget during the call: the call is aborted; RunBudgetSpent carries what is known of it.
+ * - The budget during the call: the call is aborted; RunBudgetSpent carries what is known of it. Review V-1 (T-061): so
+ *   does an answer that comes back after the budget fired (a model interface that ignores its signal): it is not used.
  */
-export async function untilCancelled<T>(run: RunHandle, start: (signal: AbortSignal) => Promise<T>, onLate: (late: T | null, aborted: AbortedCall | null) => Promise<void>): Promise<T> {
+export async function untilCancelled(run: RunHandle, start: (signal: AbortSignal) => Promise<LlmResult>, onLate: (late: LlmResult | null, aborted: AbortedCall | null) => Promise<void>): Promise<LlmResult> {
   checkpoint(run);
   if (run.budgetSpent()) throw new RunBudgetSpent(null);
   run.armBudget();
@@ -90,7 +114,11 @@ export async function untilCancelled<T>(run: RunHandle, start: (signal: AbortSig
     });
     return e;
   };
-  if (first === 'cancel') throw cancelled();
+  if (first === 'cancel') {
+    const e = cancelled();
+    e.arrived = await arrivedWithCancel(call); // V-3 (a)
+    throw e;
+  }
   if ('error' in first) {
     if (!(first.error instanceof LlmAbortedError)) throw first.error;
     if (run.cancelRequested()) throw cancelled();
@@ -101,9 +129,13 @@ export async function untilCancelled<T>(run: RunHandle, start: (signal: AbortSig
     const e = new RunCancelled();
     e.modelCalled = true;
     const value = first.value;
+    e.arrived = value; // V-3 (a): the caller may still show an EMERGENCY notice (C-54)
     e.after.push(async () => onLate(value, null));
     throw e;
   }
+  // Review V-1 (T-058, T-061): an answer that comes back after the budget fired (the signal aborted) counts as a call the
+  // budget stopped, whatever model interface produced it: its usage goes to the trace, the answer is never used.
+  if (run.signal.aborted || run.budgetSpent()) throw new RunBudgetSpent(lateAnswer(first.value));
   return first.value;
 }
 

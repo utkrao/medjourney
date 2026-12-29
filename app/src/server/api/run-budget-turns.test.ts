@@ -179,14 +179,17 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     assert.deepEqual(h.transport.aborted, [3], 'the hung second chat call (call 3 of the run, after compose) was aborted');
   });
 
-  test('X-1 holds when the budget fires: a show_notice EMERGENCY the model returned before the deadline is still shown as an ALERT, after the change; done VERSION_CREATED', { timeout: 10_000 }, async () => {
+  test('X-1 holds when the budget fires: a show_notice EMERGENCY the turn received before the deadline is still shown as an ALERT, after the change; done VERSION_CREATED', { timeout: 10_000 }, async () => {
     let h: ReturnType<typeof apiHarness> | undefined;
-    let chats = 0;
-    const p = await planned([{ route: 'chat', response: CHANGE }, { route: 'regenerate', response: endTurn(T03) }, { route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], {
-      // The budget fires right after the second chat answer arrived (before the turn ends).
-      llm: (llm) => ({ ...llm, chat: async (r, o): Promise<LlmResult> => { const out = await llm.chat(r, o); if (++chats === 2) h?.advance(60_000); return out; } }),
-    });
+    let appends = 0;
+    // The budget fires after the turn received its second chat answer, while the NOTICE row is being written. (T-061,
+    // review V-1: an answer that comes back after the budget counts as a stopped call, so the deadline falls after
+    // receipt here; before T-061 this test fired it inside the model wrapper, which now counts as a late answer.)
+    const inner = createMemoryStore();
+    const store: PlanStore = { ...inner, async appendMessages(rows) { if (++appends === 2) h?.advance(60_000); return inner.appendMessages(rows); } };
+    const p = await planned([{ route: 'chat', response: CHANGE }, { route: 'regenerate', response: endTurn(T03) }, { route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], { store });
     h = p.h;
+    const t0 = p.h.now();
     const list = await readEvents((await p.chat('A cheaper recovery stay please.')).body);
     valid(list);
     const emergency = list.find((e) => e.type === 'notice')?.data as { code: string; presentation: string };
@@ -194,7 +197,8 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     assert.ok(list.findIndex((e) => e.type === 'notice') > list.findIndex((e) => e.type === 'plan_changed'), 'after the change block');
     assert.deepEqual([doneOf(list).result, doneOf(list).version], ['VERSION_CREATED', 2]);
     await p.h.api.idle();
-    assert.deepEqual((await p.h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => [m.role, m.notice_code]), [['USER', null], ['NOTICE', 'EMERGENCY']]);
+    assert.ok(appends === 2 && p.h.now() - t0 === 60_000, 'the clock passed the budget during the NOTICE row\'s write');
+    assert.deepEqual((await inner.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => [m.role, m.notice_code]), [['USER', null], ['NOTICE', 'EMERGENCY']]);
   });
 });
 

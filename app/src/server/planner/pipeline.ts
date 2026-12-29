@@ -391,8 +391,8 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
       const trace: AttemptTrace = { attempt, stop_reason: null, requested_model: null, answered_by_model: null, fallback: null, refusal_category: null, usage: null, failures: [], transport_error: null };
       attempts.push(trace);
       let result: LlmResult;
+      const signal = control.callSignal?.();
       try {
-        const signal = control.callSignal?.();
         const composeRequest = { view, language: request.language, attempt, retry_message: retry };
         result = await (signal === undefined ? deps.llm.compose(composeRequest) : deps.llm.compose(composeRequest, { signal }));
       } catch (e) {
@@ -412,9 +412,19 @@ export async function runPlanPipeline(request: PlanRequest, deps: PipelineDeps, 
         checkpoint();
         return fallback('TRANSPORT_ERROR');
       }
-      last = result;
       Object.assign(trace, { stop_reason: result.stop_reason, requested_model: result.requested_model, answered_by_model: result.answered_by_model, fallback: result.fallback, refusal_category: result.refusal?.category ?? null, usage: result.usage });
-      checkpoint(); // P16: an answer that arrives after a cancel is discarded (the trace keeps the call)
+      // P16: an answer that arrives after a cancel is discarded (the trace keeps the call, marked aborted CANCEL).
+      if (control.cancelled?.() === true) trace.aborted = 'CANCEL';
+      checkpoint();
+      // Review V-1 (T-058, T-061): an answer that arrives after the run's signal fired or its budget was spent is an
+      // aborted call, whatever model interface produced it (one that ignores its signal included): its usage stays in
+      // the trace, the answer is not validated, costed or stored, and the run hands off (RUN_BUDGET). Review W-3
+      // (T-062): before `last = result`, so the hand-off version names no model of the discarded answer.
+      if (signal?.aborted === true || control.budgetSpent?.() === true) {
+        trace.aborted = 'BUDGET';
+        return fallback('RUN_BUDGET');
+      }
+      last = result;
       if (result.fallback !== null && !config.allowed_fallback_models.includes(result.answered_by_model)) return fallback('FALLBACK_MODEL_NOT_CLEARED');
 
       const record = (list: readonly Failure[], ran: readonly CheckId[]) => {
