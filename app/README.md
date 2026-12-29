@@ -45,7 +45,7 @@ The repository is the whole MedJourney folder (F-34), with this folder as `app/`
 | CI workflow policy | `scripts/workflow-policy.test.ts` | `.github/workflows/check.yml` keeps its triggers, read-only token and pinned actions, runs exactly the trailer check, the commit secret scan and the gate, and nothing can switch them off (T-049; T-055 S-2). Skipped in an `app/`-only clone. Rules: `scripts/lib/workflow-policy.ts` |
 | Repository policy | `scripts/repo-policy.test.ts` | Zero dependencies, `.npmrc` policy, `.gitignore` entries (and the root `.gitignore` in the whole-folder repository), Node 26, executable hooks and `check-hooks.sh` |
 | Contract manifest | `scripts/check-manifest.ts` | `contracts/v1.5.4/` (the five folders plus `README.md` and `spike-runbook.md`, R-5) matches its SHA-256 `MANIFEST.json` byte for byte, and matches `Sprint-1/planner` when that folder is found above the repository (warns and skips that half otherwise). Rules: `scripts/lib/manifest.ts` |
-| API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.2.4/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038; API v1.2.4 since T-053) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
+| API contract manifest | `scripts/check-manifest.ts --api` | `contracts/api-v1.2.5/` (`schemas/`, `examples/`, `api-contract-v1.md`; WP-16, T-038; API v1.2.5 since T-063) matches its `MANIFEST.json` and `Sprint-2/api` the same way |
 | Synthetic data | `scripts/check-synthetic.ts` | Contracts v1.3 README §3 over `contracts/` and `fixtures/`: zero-filled phones and document numbers, fake names only, no common real names; `synthetic: true` where the format has the flag; no real hospital name from `Phase-0/06`, `/07`. Rules: `scripts/lib/synthetic.ts` |
 | *Slot (WP-09)* | eval harness | Hard gates on frozen fixtures |
 
@@ -56,13 +56,13 @@ app/
 ├─ README.md  package.json  env.example  .gitignore  .npmrc  .nvmrc
 ├─ docs/                 adr/ (ADR-011+), configuration.md, dependencies.md, git-workflow.md, planner-api.md (WP-16)
 ├─ contracts/v1.5.4/       frozen copy of Sprint-1/planner + SHA-256 manifest (WP-02, T-032a); never edited here
-├─ contracts/api-v1.2.4/ frozen copy of Sprint-2/api (PlanEvent, PlanDiff, PlanView, PlanVersionList, PlanMessageList schemas, examples) + manifest (T-042c)
+├─ contracts/api-v1.2.5/ frozen copy of Sprint-2/api (PlanEvent, PlanDiff, PlanView, PlanVersionList, PlanMessageList schemas, examples) + manifest (T-042c)
 ├─ src/
 │  ├─ core/              PURE: Node built-ins only; no I/O, no clock (as_of is an input)
 │  │  └─ contracts/ money/ dates/ ids/ rules/ generator/ cost/ safety/ projections/ validator/ render/
 │  ├─ llm/               provider-agnostic interface + record/replay transport (WP-10)
 │  ├─ server/planner/    the offline pipeline (WP-08) and the user-edit engine the API and the eval harness share (T-042b)
-│  ├─ server/api/        the planner API (WP-16: P1–P17, all of API v1.2.4; Web Request → Response, SSE; PlanStore + in-memory store)
+│  ├─ server/api/        the planner API (WP-16: P1–P17, all of API v1.2.5; Web Request → Response, SSE; PlanStore + in-memory store)
 │  ├─ app/  ui/          after packages are possible (WP-15, WP-17)
 │  └─ i18n/              en master; bn entries marked UNREVIEWED until native review
 ├─ db/migrations/        plain SQL (WP-11), run after WP-14

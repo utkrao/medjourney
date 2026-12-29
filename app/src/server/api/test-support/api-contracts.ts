@@ -1,4 +1,4 @@
-// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.4, manifest-checked by
+// Test support (WP-16, T-038): the frozen API contract copy (contracts/api-v1.2.5, manifest-checked by
 // `node scripts/check-manifest.ts --api`) and one WP-02 checker over contracts v1.5.1 plus the API schemas,
 // so tests check every event against PlanEvent.v1 and every view against PlanView.v1 (API §9).
 // Also a stream checker for the §2.8 rules, with T-035's H-4 rule (envelope IDs constant per run).
@@ -9,7 +9,7 @@ import { createChecker, type Checker } from '../../../core/contracts/checker.ts'
 import { loadSchemas } from '../../../core/test-support/contracts.ts';
 import { API_SPEC } from '../../../../scripts/lib/manifest.ts';
 
-/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.4) in this repository (or in the pre-commit snapshot). */
+/** Absolute path of the API contract copy (API_SPEC.dir, contracts/api-v1.2.5) in this repository (or in the pre-commit snapshot). */
 export const API_CONTRACTS_DIR = join(import.meta.dirname, '..', '..', '..', '..', API_SPEC.dir);
 
 /**
@@ -99,11 +99,16 @@ export function streamProblems(events: readonly StreamEvent[]): string[] {
  * version yet starts with its notice); HEALTH_DETAIL_REMINDER only right after it; a PLAN notice only at the end of a
  * change block (v1.2.3, R-3); any other notice, and the one `message`(ASSISTANT), end the turn: only the terminal event
  * may follow. A screened turn has no model-phase event.
+ * v1.2.5: V-5 (T-058): a turn stopped before its USER row is stored sends only its terminal event, `error` (the
+ * watchdog) or `done` CANCELLED (P16 plus the cancel grace), and nothing looser. W-5 (C-57): the EMERGENCY ALERT shown
+ * from a discarded late answer is followed by the TURN COORDINATOR_FALLBACK notice, right after it, once.
  */
 export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
   const problems: string[] = [];
   const isNotice = (e: StreamEvent | undefined, code?: string) => e?.type === 'notice' && (code === undefined || e.data['code'] === code);
   const first = events[0];
+  // V-5: exactly the two terminal-only streams of a turn stopped before its USER row.
+  if (events.length === 1 && first !== undefined && (first.type === 'error' || (first.type === 'done' && first.data['result'] === 'CANCELLED'))) return problems;
   const userFirst = first?.type === 'message' && first.data['role'] === 'USER';
   if (!userFirst && !isNotice(first, 'EMERGENCY')) problems.push('a CHAT run starts with message(USER)');
   let ended = false;
@@ -111,7 +116,9 @@ export function chatOrderProblems(events: readonly StreamEvent[]): string[] {
     if (i === 0) return;
     if (e.type === 'done' || e.type === 'error') return;
     // A change turn's regenerate closes its tool_status after its notice (REGENERATE order inside a CHAT run, T-042b).
-    if (ended && !(e.type === 'tool_status' && e.data['state'] !== 'STARTED')) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
+    // W-5 (v1.2.5): the TURN fallback notice right after a discarded answer's EMERGENCY ALERT.
+    const w5 = isNotice(e, 'COORDINATOR_FALLBACK') && e.data['scope'] === 'TURN' && isNotice(events[i - 1], 'EMERGENCY');
+    if (ended && !w5 && !(e.type === 'tool_status' && e.data['state'] !== 'STARTED')) problems.push(`${e.type} at seq ${e.seq} follows the event that ended the turn`);
     if (e.type === 'message' && e.data['role'] === 'USER') problems.push(`a second message(USER) at seq ${e.seq}`);
     if (isNotice(e, 'HEALTH_DETAIL_REMINDER')) {
       if (!(i === 1 && userFirst)) problems.push(`HEALTH_DETAIL_REMINDER at seq ${e.seq} is not right after message(USER)`);

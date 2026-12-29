@@ -1,17 +1,17 @@
 {
   "manifest_version": 1,
-  "api_contract_version": "api-v1.2.4",
+  "api_contract_version": "api-v1.2.5",
   "source": "Sprint-2/api",
   "folders": [
     "schemas",
     "examples"
   ],
-  "note": "Frozen copy of API contract v1.2.4 (T-053: run budget and abort signal, on contracts v1.5.4). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.",
+  "note": "Frozen copy of API contract v1.2.5 (T-063: W-2, W-5, V-5, V-7, on contracts v1.5.4). Never edit these files here: change Sprint-2/api first (schema files keep their *.v1.json names until data is persisted or an outside client exists, C-41), then copy into a new contracts/api-<version>/ folder.",
   "files": [
     {
       "path": "api-contract-v1.md",
-      "bytes": 141690,
-      "sha256": "sha256:8088fdd0266422b7972ac90415bf83c59ad7415c8e2f63b9ac6532b805f3d29c"
+      "bytes": 148530,
+      "sha256": "sha256:00dbe91c401bae71e4757cb927785bb346e7aebde04896faef30f776e0a2f9ed"
     },
     {
       "path": "examples/PlanDiff.E01-move-flight-out.json",
@@ -80,28 +80,28 @@
     },
     {
       "path": "schemas/PlanDiff.v1.json",
-      "bytes": 25905,
-      "sha256": "sha256:49a6a53d93ee811e7e18ad75fb4c784bc67d6f33459eca99114bdcf1360eb6fd"
+      "bytes": 25985,
+      "sha256": "sha256:f31dc0fd238165d29a207bac511fbc701fd2301f691872e3f931e4454babd407"
     },
     {
       "path": "schemas/PlanEvent.v1.json",
-      "bytes": 53406,
-      "sha256": "sha256:df277da8f6ac52f378e3863c1694cf01f4d19a273ac33e8c118c2b75253324c1"
+      "bytes": 53486,
+      "sha256": "sha256:5424511d21c7c3f85e191aec5d6638348040b24b9ab3257cc9b18d35b761257e"
     },
     {
       "path": "schemas/PlanMessageList.v1.json",
-      "bytes": 3792,
-      "sha256": "sha256:5ab8626b52fb5fde537a272dfc92e2206279beb28ecfb0481bb91a0a81d3365d"
+      "bytes": 3872,
+      "sha256": "sha256:f6d67a69d210914e7a9615e8daa0cbbd12c7e18a716d3ff2da2f0b0206394abe"
     },
     {
       "path": "schemas/PlanVersionList.v1.json",
-      "bytes": 3863,
-      "sha256": "sha256:39022f7138636d846dbc70fdc9119647d88305361354617a7b239eaaf2153a3f"
+      "bytes": 3943,
+      "sha256": "sha256:d95c063fb1b87ba78fa0583bf5c10e648ba0861fae08d22f7f6af2c21a477adb"
     },
     {
       "path": "schemas/PlanView.v1.json",
-      "bytes": 8335,
-      "sha256": "sha256:4015e178701bcd9a44b73ea3e81516f3ea006754a5ad1f1e99c24a794caa44e0"
+      "bytes": 8415,
+      "sha256": "sha256:db10d6614f9dd32513fd4605c79803bf5f4434d197a618cab1ad35bd4ec3f939"
     }
   ]
 }

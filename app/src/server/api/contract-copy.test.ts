@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_CONTRACTS_DIR, apiChecker, apiContractFiles, byRun, readApiContract, streamProblems, type StreamEvent } from './test-support/api-contracts.ts';
 
-describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)', () => {
+describe('contracts/api-v1.2.5 (API contract v1.2.5 on contracts v1.5.4; T-063)', () => {
   test('the checker loads PlanEvent, PlanDiff and PlanView next to contracts v1.5', () => {
     for (const id of ['PlanEvent.v1.json', 'PlanDiff.v1.json', 'PlanView.v1.json', 'PlanVersionList.v1.json', 'PlanMessageList.v1.json', 'RenderedPlan.v1.json']) assert.ok(apiChecker.ids.includes(id), id);
   });
@@ -81,11 +81,11 @@ describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)'
     for (const id of ['R-1', 'R-2', 'R-3', 'R-4', 'R-5', 'R-6', 'R-7']) assert.ok(log.includes(id), id);
   });
 
-  test('v1.2.4 (T-053; C-39, review J-1(b)): the title and §2.1 name v1.2.4; §2.7 the run budget and the abort signal; the kill switch wins; P5 states which rule wins for an EMERGENCY notice that arrived just before a cancel; P16 aborts the call; §12 shows J-1 closed and J-4 open', () => {
+  test('v1.2.4 (T-053; C-39, review J-1(b)): its changelog line stays; §2.7 the run budget and the abort signal; the kill switch wins; P5 states which rule wins for an EMERGENCY notice that arrived just before a cancel; P16 aborts the call; §12 shows J-1 closed and J-4 open', () => {
     const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
     const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
-    assert.ok(text.startsWith('# MedJourney API contract v1.2.4: planner first\n'));
-    assert.match(section('### 2.1 Transport', '### 2.2'), /`MJ-Contract: api-v1\.2\.4; contracts-v1\.5\.4` \(v1\.2\.4\)/);
+    // The title, §2.1 and the schemas' $comment name the current version: checked in the v1.2.5 test below (T-063 repointed them).
+    assert.match(text, /`MJ-Contract: api-v1\.2\.4; contracts-v1\.5\.4`\. No schema rule changes/, 'v1.2.4: its changelog line stays');
     const budget = section('| `planner.run.budget_s` |', '| `planner.run.buffer_ttl_s` |');
     for (const re of [/v1\.2\.4 \(T-053; C-39, J-1\(b\)\): the run budget/, /One deadline per run covering every model call and retry in it/, /aborted through the transport's abort signal/, /a stored COORDINATOR_FALLBACK version/, /the TURN notice COORDINATOR_FALLBACK/, /an answer that arrives after the abort is never used or stored/, /The kill switch, read before every model call, wins over the budget/]) assert.match(budget, re);
     assert.match(section('| `planner.max_concurrent_generations` |', '| `planner.run.budget_s` |'), /gives it back once, when its pipeline settles\. \*\*v1\.2\.4 \(T-053, J-1\(b\)\):\*\* a cancel, an erasure or the run budget aborts a hung model call/);
@@ -100,7 +100,7 @@ describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)'
     assert.match(gaps, /Go-live condition \(v1\.1\.1, J-4; C-39\):.*\*\*Still open in v1\.2\.4\*\*/);
     const log = section('### v1.2.4 changelog', '### v1.2.3 changelog');
     for (const id of ['J-1(b)', 'R-1', 'X-1', 'C-39']) assert.ok(log.includes(id), id);
-    for (const file of apiContractFiles('schemas')) assert.match(String((readApiContract(`schemas/${file}`) as { $comment: string }).$comment), /^api-v1\.2\.4 \(T-053/, file);
+    for (const file of apiContractFiles('schemas')) assert.match(String((readApiContract(`schemas/${file}`) as { $comment: string }).$comment), /; v1\.2\.4: no schema rule changes; the run budget and the abort signal are behaviour, J-1\(b\);/, file);
   });
 
   test('v1.2.4 with the T-057 fix pass: where the budget starts (decision (b)); what is bounded (U-1); the two new settings; P16\'s "too late" for any outcome (U-6); CHAT stopped-call entries numbered (U-8); P13 keeps validation (SG-7)', () => {
@@ -123,6 +123,57 @@ describe('contracts/api-v1.2.4 (API contract v1.2.4 on contracts v1.5.4; T-053)'
     assert.match(section('| P13 | Deleted', '| P14 |'), /`validation\.aborted` and `validation\.attempts\[\]\.aborted`, codes and counts only, is kept/);
     const log = section('### v1.2.4 changelog', '### v1.2.3 changelog');
     for (const id of ['U-1', 'U-2', 'U-3', 'U-4', 'U-6', 'U-8', 'decision (b)']) assert.ok(log.includes(id), id);
+  });
+
+  test('v1.2.5 (T-063; F-45, F-46, C-57, C-58): the title, §2.1 and the schemas name v1.2.5; W-2 in P5 and P16; W-5 in §2.7, §2.8, P5 and P7; V-5 in §2.8; V-7 in §2.10; the changelog cites each', () => {
+    const text = readFileSync(join(API_CONTRACTS_DIR, 'api-contract-v1.md'), 'utf8');
+    const section = (from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+    assert.ok(text.startsWith('# MedJourney API contract v1.2.5: planner first\n'));
+    assert.match(section('### 2.1 Transport', '### 2.2'), /`MJ-Contract: api-v1\.2\.5; contracts-v1\.5\.4` \(v1\.2\.5\)/);
+    for (const file of apiContractFiles('schemas')) assert.match(String((readApiContract(`schemas/${file}`) as { $comment: string }).$comment), /^api-v1\.2\.5 \(T-063, 30 Dec 2026\) on planner contracts v1\.5\.4 \(v1\.2\.5: no schema rule changes;/, file);
+    const budget = section('| `planner.run.budget_s` |', '| `planner.run.grace_s` |');
+    assert.match(budget, /an answer that arrives after the abort is never used or stored, .*\*\*v1\.2\.5 \(W-5; F-46 \(1\), C-57\): one exception\.\*\* A P5 chat call's late answer that carries an EMERGENCY `show_notice` still shows its ALERT before the route's fallback/);
+    assert.match(budget, /P7 and a P5 change's regenerate calls read structured output only, so their answers carry no notice/);
+    const chat = section('| CHAT (P5) |', '| REGENERATE (P7) |');
+    assert.match(chat, /\*\*v1\.2\.5 \(V-5\):\*\* a turn stopped before its USER row is stored sends only its terminal event: `error` \(the watchdog\) or `done` CANCELLED \(P16 plus the cancel grace\)/);
+    assert.match(chat, /\*\*v1\.2\.5 \(W-5\):\*\* the ALERT of an EMERGENCY `show_notice` in an answer the budget discarded ends the model phase, and the TURN COORDINATOR_FALLBACK notice follows it at once, once, before `done`/);
+    assert.match(section('### 2.10 Kill switch', '### 2.11'), /\*\*v1\.2\.5 \(V-7; F-46 \(2\), C-58\):\*\* so does an answer that is not a boolean .*: the kill switch is on, with a FLAG_STORE_ERROR alert \(codes only; the value is never logged\)\. `true` means on and `false` means off\./);
+    const p5 = section('**P5 build rules', '### P6');
+    assert.match(p5, /\*\*v1\.2\.5 \(W-2; C-57, C-58\): the ALERT first, then its row\.\*\* .*its NOTICE row is then stored while the run is still open\. If the server has already ended the run .*, or the write fails, the row is refused, a STORE_ERROR alert is raised \(never thrown\), and P6 .* may lack it/);
+    assert.match(p5, /Only EMERGENCY goes out before its row: every other notice and the reply are sent once their rows are stored\. This is the model route's counterpart of the screened route's rule above/);
+    assert.match(p5, /\*\*v1\.2\.5 \(W-5; F-46 \(1\), C-57, C-58\): an EMERGENCY in an answer the budget discarded is still shown\.\*\*/);
+    assert.match(p5, /Nothing else in that answer is used: no reply, no other notice, no change, no tool round\. The call stays a stopped call \(`aborted` BUDGET, its usage\)/);
+    assert.match(p5, /\*\*the ALERT → `notice` COORDINATOR_FALLBACK \(TURN\) → `done` NO_CHANGE FALLBACK\*\* \(`model_called` true\), with both NOTICE rows; after a stored change, \*\*the ALERT → `done` VERSION_CREATED\*\*/);
+    assert.match(p5, /\*\*With a cancel, C-54 gives the ending \(above\):\*\* .*a P16 that lands after a discarded EMERGENCY answer came back is too late for it/);
+    assert.match(section('### P7', '### P8'), /\*\*v1\.2\.5 \(W-5\):\*\* the regenerate route reads structured output \(RegenerateItem\.v1\) and offers the model no tools, so no P7 answer, nor the answer of a P5 change's regenerate call, carries a `show_notice`/);
+    assert.match(section('### P16', '### P17'), /\*\*v1\.2\.5 \(W-2\):\*\* it is sent as an ALERT first and its NOTICE row stored while the run is still open; .*Only EMERGENCY goes out before its row/);
+    const log = section('### v1.2.5 changelog', '### v1.2.4 changelog');
+    assert.match(log, /`MJ-Contract: api-v1\.2\.5; contracts-v1\.5\.4`\. No schema rule changes/);
+    const rows = log.split('\n').filter((l) => /^\| \d \|/.test(l));
+    assert.deepEqual(rows.map((l) => (l.match(/\*\*(W-2|W-5|V-5|V-7)\*\*/) ?? [])[1]), ['W-2', 'W-5', 'V-5', 'V-7'], 'one line per change, each citing its finding');
+    for (const l of rows) assert.match(l, /C-5[78]/, 'each line cites C-57 or C-58');
+  });
+
+  test('v1.2.5 stream checker (V-5, W-5): a CHAT turn stopped before its USER row sends only `error` or `done` CANCELLED; a discarded answer\'s EMERGENCY ALERT may be followed by the TURN fallback notice; near-misses refused', () => {
+    const ev = (seq: number, type: string, data: Record<string, unknown>): StreamEvent => ({ plan_id: 'pln_SYN_v5', run_id: 'run_SYN_v5', run_kind: 'CHAT', seq, type, data });
+    const stream = (...list: [string, Record<string, unknown>][]) => list.map(([type, data], i) => ev(i + 1, type, data));
+    const error = ['error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null }] as [string, Record<string, unknown>];
+    const cancelled = ['done', { result: 'CANCELLED', no_change_reason: null, model_called: false }] as [string, Record<string, unknown>];
+    const user = ['message', { role: 'USER' }] as [string, Record<string, unknown>];
+    const notice = (code: string, scope = 'TURN') => ['notice', { code, scope }] as [string, Record<string, unknown>];
+    const fallbackDone = ['done', { result: 'NO_CHANGE', no_change_reason: 'FALLBACK', model_called: true }] as [string, Record<string, unknown>];
+    // V-5: the two accepted terminal-only streams.
+    assert.deepEqual(streamProblems(stream(error)), [], 'the watchdog: error alone');
+    assert.deepEqual(streamProblems(stream(cancelled)), [], 'P16 + the cancel grace: done CANCELLED alone');
+    // V-5 near-misses: still refused.
+    assert.match(streamProblems(stream(['done', { result: 'NO_CHANGE', no_change_reason: 'ANSWERED', model_called: true }])).join(), /a CHAT run starts with message\(USER\)/, 'a lone done that is not CANCELLED');
+    assert.match(streamProblems(stream(notice('HEALTH_DETAIL_REMINDER'), cancelled)).join(), /a CHAT run starts with message\(USER\)/, 'done CANCELLED after anything but message(USER)');
+    // W-5: the ALERT, then the TURN fallback notice, then done.
+    assert.deepEqual(streamProblems(stream(user, notice('EMERGENCY'), notice('COORDINATOR_FALLBACK'), fallbackDone)), []);
+    // W-5 near-misses: still refused.
+    assert.match(streamProblems(stream(user, notice('EMERGENCY'), notice('CLINICAL_QUESTION'), fallbackDone)).join(), /notice at seq 3 follows the event that ended the turn/, 'another notice after the ALERT');
+    assert.match(streamProblems(stream(user, notice('COORDINATOR_FALLBACK'), notice('EMERGENCY'), fallbackDone)).join(), /notice at seq 3 follows the event that ended the turn/, 'the ALERT after the fallback');
+    assert.match(streamProblems(stream(user, notice('EMERGENCY'), notice('COORDINATOR_FALLBACK'), notice('COORDINATOR_FALLBACK'), fallbackDone)).join(), /notice at seq 4 follows the event that ended the turn/, 'a second fallback notice');
   });
 
   test('the stream checker catches the H-4 defect and the order rules', () => {

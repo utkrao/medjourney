@@ -1,6 +1,6 @@
 # Planner API (WP-16 part 1 and part 2)
 
-**For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2.4/`](../contracts/api-v1.2.4/) (API v1.2.4 since T-053: the run budget and the abort signal). This page records how part 1 applies it, and what it does not do yet.
+**For:** engineering agents (WP-16 part 2, WP-13, WP-17), QA and the founder. *T-038, 24 Dec 2026.* The contract of record is `Sprint-2/api/api-contract-v1.md`, frozen in [`contracts/api-v1.2.5/`](../contracts/api-v1.2.5/) (API v1.2.5 since T-063: W-2, W-5, V-5 and V-7; v1.2.4, T-053: the run budget and the abort signal). This page records how part 1 applies it, and what it does not do yet.
 
 ## What is built
 
@@ -38,6 +38,13 @@ Each label goes out at most once per run, in order. `checking_hospitals` ("Check
 - **V-3 (b), the rule chosen:** an EMERGENCY notice is sent before its NOTICE row is written. A slow write, the cancel grace or the watchdog can't keep the ALERT from the person; if the row can't be stored (it fails, or the server ended the turn first and the store refuses it), that is alerted as STORE_ERROR and never thrown, as on the screened emergency route. Every other closing row is still stored before its events.
 - **V-2 (a), in memory:** the store refuses a chat row (`appendMessages`) or a version (`appendRunVersion`, which takes the run's id) of a run that is no longer RUNNING, as `commitCompose` and `finishRunWithTrace` do; the trace insert stays allowed. **V-2 (b):** a run the server ended during its closing write keeps its paid call's trace, written alone (`end()` in `chat.ts`; `writeClosedTrace` in `api.ts`). **V-4:** a turn ended while it waited on `listMessages` writes no USER row afterwards.
 - **For T-052 (Postgres):** the same refusal inside the database transaction (a write for a run that is no longer RUNNING), and store and retrieval calls that take the run's signal or a statement timeout shorter than the budget (U-1 (4)).
+
+## API v1.2.5 (T-063; QA T-058 V-5, V-7, QA T-062 W-2, W-5; F-45, F-46)
+
+- **W-5, an EMERGENCY in a discarded late answer.** `RunBudgetSpent.answer` carries the answer the V-1 guard discarded. On P5 (`runChat` in `chat.ts`), when it carries an EMERGENCY `show_notice` (no refusal, a cleared model), the turn shows its ALERT, then ends as the budget makes it end: the TURN COORDINATOR_FALLBACK notice and `done` FALLBACK, or after a stored change `done` VERSION_CREATED. Nothing else in the answer is used; the call stays a stopped call (BUDGET, its usage) and the CHAT trace's `notice_code` is EMERGENCY. A P16 after that answer came back is too late for it (`cancelOutranked`). P7 and a change's regenerate calls read structured output only (`client.ts`: no `tool_calls` off the chat route), so W-5 can't arise there.
+- **W-2, the ALERT first.** `end()` sends an EMERGENCY notice before its rows are written; if the write fails or is refused, STORE_ERROR is alerted and only the ALERT has gone out (another notice in the same write, W-5's fallback notice, is not sent without its row).
+- **V-5.** A turn stopped before its USER row is stored sends only `error` (the watchdog) or `done` CANCELLED (P16 plus the cancel grace); `chatOrderProblems` (`test-support/api-contracts.ts`) accepts exactly those two one-event streams, and W-5's ALERT followed by the TURN fallback notice.
+- **V-7.** `killSwitchOn` (`api.ts`) counts a flag-store answer that is not a boolean as unreadable: kill switch on, FLAG_STORE_ERROR alerted (`FlagValueInvalid`; the value is never logged).
 
 ## Retrying after a failure (`Idempotency-Key`, API §2.5, v1.1.1; review J-6)
 

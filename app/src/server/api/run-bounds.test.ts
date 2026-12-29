@@ -285,3 +285,35 @@ describe('review U-5: the run bound holds for any PlannerLlm, also one that drop
     assert.equal((await h.store.getRun(res.headers.get('mj-run-id') as string))?.state, 'FAILED');
   });
 });
+
+describe('review V-7 (T-058; F-46 (2), API v1.2.5 §2.10): a flag-store answer that is not a boolean counts as unreadable: the kill switch is on', () => {
+  const shapes: [string, unknown][] = [['the string "true"', 'true'], ['the string "false"', 'false'], ['1', 1], ['0', 0], ['null', null], ['undefined', undefined], ['an object', { on: false }]];
+  test('P1: each non-boolean answer gives the KILL_SWITCH hand-off, no model call, a FLAG_STORE_ERROR alert (FlagValueInvalid; the value never travels)', { timeout: 10_000 }, async () => {
+    for (const [label, value] of shapes) {
+      const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }] });
+      h.flags.killSwitch = async () => value as boolean;
+      const list = await readEvents((await h.create()).body);
+      valid(list);
+      assert.deepEqual([kinds(list).filter((k) => k !== 'progress'), (list.at(-1)?.data as { outcome: string }).outcome, h.transport.calls.length], [['notice:KILL_SWITCH', 'done'], 'COORDINATOR_FALLBACK', 0], label);
+      assert.deepEqual(h.alerts.map((a) => [a.code, a.error]), [['FLAG_STORE_ERROR', 'FlagValueInvalid']], label);
+    }
+  });
+
+  test('P5 and P7: a non-boolean answer gives the TURN kill-switch notice, no model call; true and false keep their meaning', { timeout: 10_000 }, async () => {
+    const { h, chat, regenerate } = await planned([{ route: 'chat', response: endTurn('You can compare the options in your plan.') }, { route: 'regenerate', response: endTurn(T03) }]);
+    h.flags.killSwitch = async () => 'false' as unknown as boolean;
+    for (const send of [() => chat('What are my options?'), regenerate]) {
+      const list = await readEvents((await send()).body);
+      valid(list);
+      assert.deepEqual([kinds(list).filter((k) => k !== 'message:USER'), doneOf(list).no_change_reason], [['notice:KILL_SWITCH', 'done'], 'KILL_SWITCH']);
+    }
+    assert.equal(h.transport.calls.filter((c) => c.route !== 'compose').length, 0);
+    h.flags.killSwitch = async () => false;
+    const off = await readEvents((await chat('What are my options?')).body);
+    assert.equal(doneOf(off).no_change_reason, 'ANSWERED', 'false: off, the model answers');
+    h.flags.killSwitch = async () => true;
+    const on = await readEvents((await chat('What are my options?')).body);
+    assert.equal(doneOf(on).no_change_reason, 'KILL_SWITCH', 'true: on');
+    assert.deepEqual(h.alerts.map((a) => a.error), ['FlagValueInvalid', 'FlagValueInvalid'], 'true and false raise no alert');
+  });
+});
