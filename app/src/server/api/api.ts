@@ -177,22 +177,29 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
    * can't be read counts as ON, so the run takes its kill-switch path (the coordinator hand-off keeps the answers) and
    * never ends in an error. The failed read is alerted with codes and IDs only. Review U-1 (1) (T-057): the read is
    * bounded: no answer within `planner.kill_switch.read_timeout_s` counts as unreadable too (on, FLAG_STORE_ERROR).
+   * Review V-7 (T-058; F-46 (2), API v1.2.5 §2.10): an answer that is not a boolean (`"true"`, `1`, `null`, an object)
+   * counts as unreadable too: on, FLAG_STORE_ERROR. Only `true` (on) and `false` (off) are flag values.
    */
   const timeouts = timeoutsOf(deps.timers);
+  const TIMED_OUT: unique symbol = Symbol('flag read timed out');
   async function killSwitchOn(where: { request_id: string; plan_id: string; run_id: string }): Promise<boolean> {
     let timer: unknown = null;
-    const late = new Promise<'TIMEOUT'>((resolve) => {
-      timer = timeouts.setTimeout(() => resolve('TIMEOUT'), config.kill_switch_read_timeout_s * 1000);
+    const late = new Promise<typeof TIMED_OUT>((resolve) => {
+      timer = timeouts.setTimeout(() => resolve(TIMED_OUT), config.kill_switch_read_timeout_s * 1000);
     });
-    const read = Promise.resolve().then(() => deps.flags.killSwitch());
+    const read: Promise<unknown> = Promise.resolve().then(() => deps.flags.killSwitch());
     try {
       const first = await Promise.race([read, late]);
-      if (first === 'TIMEOUT') {
+      if (first === TIMED_OUT) {
         read.catch(() => undefined); // a read that fails after the bound changes nothing
         alert({ code: 'FLAG_STORE_ERROR', error: new FlagReadTimeout(), ...where });
         return true;
       }
-      return first === true;
+      if (typeof first !== 'boolean') {
+        alert({ code: 'FLAG_STORE_ERROR', error: new FlagValueInvalid(), ...where });
+        return true;
+      }
+      return first;
     } catch (e) {
       alert({ code: 'FLAG_STORE_ERROR', error: e, ...where });
       return true;
@@ -791,6 +798,11 @@ class RecordTextAlert extends Error {
 /** Review U-1 (1) (T-057): a flag-store read that didn't answer within planner.kill_switch.read_timeout_s (only its name travels). */
 class FlagReadTimeout extends Error {
   override name = 'FlagReadTimeout';
+}
+
+/** Review V-7 (T-058, T-063): a flag-store answer that is not a boolean (only its name travels, never the value). */
+class FlagValueInvalid extends Error {
+  override name = 'FlagValueInvalid';
 }
 
 /** Names a ProjectionError hand-off in an alert (the pipeline handled the error itself; only its name travels). */
