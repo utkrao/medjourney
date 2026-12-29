@@ -106,6 +106,15 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     assert.equal(t.calls.length, 0);
   });
 
+  test('the client itself refuses to send after an abort: a transport that never checks its signal gets no call', async () => {
+    let sends = 0;
+    const blind: LlmTransport = { send: async () => { sends++; return endTurn({}); } };
+    const ctl = new AbortController();
+    ctl.abort();
+    await assert.rejects(createPlannerLlm(blind).compose(compose, { signal: ctl.signal }), (e: unknown) => e instanceof LlmAbortedError && !e.call.sent);
+    assert.equal(sends, 0);
+  });
+
   test('a call in flight: the transport sees the signal; the call rejects with what is known (route, attempt, versions, the reported usage)', async () => {
     const t = createReplayTransport([{ route: 'chat', response: toolCall('show_notice', { code: 'OUT_OF_SCOPE' }), hang: true, reported_usage: { input_tokens: 812, cache_read_input_tokens: 600 } }]);
     const ctl = new AbortController();
