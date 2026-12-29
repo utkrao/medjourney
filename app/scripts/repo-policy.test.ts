@@ -52,6 +52,8 @@ test('hooks and the gate are executable shell scripts', () => {
     assert.ok(read(rel).startsWith('#!/bin/sh\n'), `${rel} must start with #!/bin/sh`);
   }
   assert.ok(read('scripts/check.sh').startsWith('#!/bin/sh\n'));
+  assert.ok(read('scripts/check-hooks.sh').startsWith('#!/bin/sh\n'));
+  assert.ok((statSync(join(repoRoot, 'scripts/check-hooks.sh')).mode & 0o111) !== 0, 'scripts/check-hooks.sh must be executable');
 });
 
 test('env.example (F-21): names and <placeholders> only, the same names as docs/configuration.md', () => {

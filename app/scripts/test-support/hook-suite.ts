@@ -4,7 +4,7 @@
 // the parts run side by side, and the tests inside a part run in order.
 
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { chmodSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { FAKE_TOKEN, type HookRepo, type Layout, makeHookRepo, run, type Run, TRAILER } from './hook-repo.ts';
@@ -179,6 +179,58 @@ export function hookSuite(layout: Layout): void {
         const r = await repo.hooked(['merge', '--no-ff', '--no-edit', '-m', `merge(unhooked): synthetic merge\n\n${TRAILER}\n`, 'unhooked']);
         await blocked(ctx, r, /stub gate: GATE-FAIL is in the snapshot/, head);
         assert.equal((await repo.git(['merge', '--abort'])).status, 0);
+      });
+    });
+
+    part(layout, "check-hooks.sh, the gate's hooks step", false, (ctx) => {
+      const otherLayout = layout === 'whole-folder' ? 'scripts/hooks' : 'app/scripts/hooks';
+      const checkHooks = (top?: string): Promise<Run> =>
+        run('sh', [join(top ?? ctx.repo.top, ctx.repo.prefix, 'scripts', 'check-hooks.sh')], ctx.repo.base, ctx.repo.env);
+      const setLocal = async (value: string | null): Promise<void> => {
+        const args = value === null ? ['config', '--local', '--unset', 'core.hooksPath'] : ['config', '--local', 'core.hooksPath', value];
+        assert.equal((await ctx.repo.git(args)).status, 0);
+      };
+
+      test("an unset core.hooksPath passes, and the message prints this layout's flag", async () => {
+        const r = await checkHooks();
+        assert.equal(r.status, 0, r.out);
+        const flag = esc(ctx.repo.flag);
+        assert.match(r.out, new RegExp(`^hooks ready in ${flag}; \\.git/config hooksPath: unset\\. Commit and merge with: git -c core\\.hooksPath=${flag} \\.\\.\\.$`, 'm'));
+      });
+
+      test("core.hooksPath equal to the hooks folder's path from the top passes; the other layout's path or an absolute path fails", async () => {
+        await setLocal(ctx.repo.flag);
+        let r = await checkHooks();
+        assert.equal(r.status, 0, r.out);
+        assert.match(r.out, new RegExp(`hooksPath: ${esc(ctx.repo.flag)}\\.`));
+        for (const wrong of [otherLayout, join(ctx.repo.top, ctx.repo.flag)]) {
+          await setLocal(wrong);
+          r = await checkHooks();
+          assert.equal(r.status, 1, r.out);
+          assert.match(r.out, new RegExp(`sets core\\.hooksPath=${esc(wrong)}: remove it \\(F-22: pass -c core\\.hooksPath=${esc(ctx.repo.flag)} per command\\)`));
+        }
+        await setLocal(null);
+      });
+
+      test('a hook that is not executable fails', async () => {
+        const hook = join(ctx.repo.top, ctx.repo.prefix, 'scripts', 'hooks', 'pre-merge-commit');
+        chmodSync(hook, 0o644);
+        try {
+          const r = await checkHooks();
+          assert.equal(r.status, 1, r.out);
+          assert.match(r.out, /scripts\/hooks\/pre-merge-commit is missing or not executable/);
+        } finally {
+          chmodSync(hook, 0o755);
+        }
+      });
+
+      test('a linked worktree prints the same flag', async () => {
+        const add = await ctx.repo.git(['worktree', 'add', '-q', '.worktrees/T-901', '-b', 'T-901', 'main']);
+        assert.equal(add.status, 0, add.out);
+        const r = await checkHooks(join(ctx.repo.top, '.worktrees', 'T-901'));
+        assert.equal(r.status, 0, r.out);
+        assert.match(r.out, new RegExp(`Commit and merge with: git -c core\\.hooksPath=${esc(ctx.repo.flag)} `));
+        assert.equal((await ctx.repo.git(['worktree', 'remove', '--force', '.worktrees/T-901'])).status, 0);
       });
     });
 

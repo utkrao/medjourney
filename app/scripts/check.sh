@@ -41,34 +41,17 @@ check_node() {
   echo "node $(node -p process.version), type stripping: $(node -p 'process.features.typescript')"
 }
 
-# F-22 (option B): hooks run per command, `git -c core.hooksPath=scripts/hooks commit|merge`,
-# so nothing agent-written runs automatically outside the sandbox. .git/config never holds
-# a different hooksPath, and the hooks must exist and be executable.
-check_hooks() {
-  hooks_ok=0
-  for hook in pre-commit commit-msg pre-merge-commit; do
-    if [ ! -x "scripts/hooks/$hook" ]; then
-      echo "scripts/hooks/$hook is missing or not executable"
-      hooks_ok=1
-    fi
-  done
-  local_path=$(git config --local --get core.hooksPath 2>/dev/null || true)
-  if [ -n "$local_path" ] && [ "$local_path" != "scripts/hooks" ]; then
-    echo ".git/config sets core.hooksPath=$local_path: remove it (F-22: pass -c core.hooksPath=scripts/hooks per command)"
-    hooks_ok=1
-  fi
-  if [ "$hooks_ok" -eq 0 ]; then
-    echo "hooks ready in scripts/hooks; .git/config hooksPath: ${local_path:-unset}. Commit and merge with: git -c core.hooksPath=scripts/hooks ..."
-  fi
-  return "$hooks_ok"
-}
+# F-22 (option B): hooks run per command, `git -c core.hooksPath=<path> commit|merge`, so
+# nothing agent-written runs automatically outside the sandbox. <path> is app/scripts/hooks in
+# the whole-folder repository (F-34) and scripts/hooks when app/ is the repository root; the
+# rule lives in scripts/check-hooks.sh (T-048), which tests run in both layouts.
 
 step "Node 26 or later" check_node
 if [ "$snapshot" = 1 ]; then
   # Every staged file of the commit, inside and outside app/ (T-048). Without MJ_SNAPSHOT_TOP: app/ only.
   step "secret scan (staged snapshot: paths and contents of every staged file)" node scripts/scan-secrets.ts --dir ${MJ_SNAPSHOT_TOP:+"$MJ_SNAPSHOT_TOP"}
 else
-  step "git hooks ready (F-22: per-command -c core.hooksPath=scripts/hooks)" check_hooks
+  step "git hooks ready (F-22: per-command -c core.hooksPath=<app path>/scripts/hooks)" sh scripts/check-hooks.sh
   step "secret scan (whole work tree from its top: tracked and untracked files, paths and contents)" node scripts/scan-secrets.ts --tree
 fi
 step "import boundary and purity (src/core), nothing sent out (src/server)" node scripts/check-imports.ts

@@ -37,6 +37,7 @@ export const COPIED: readonly string[] = [
   'scripts/hooks/pre-commit',
   'scripts/hooks/commit-msg',
   'scripts/hooks/pre-merge-commit',
+  'scripts/check-hooks.sh',
   'scripts/check-commit-msg.ts',
   'scripts/lib/commit-msg.ts',
   'scripts/scan-secrets.ts',
