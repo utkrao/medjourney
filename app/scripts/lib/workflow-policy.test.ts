@@ -69,6 +69,21 @@ describe('workflowProblems', () => {
     ['a self-hosted runner', 'runs-on: ubuntu-latest', 'runs-on: self-hosted', /GitHub-hosted Ubuntu runner/],
     ['no concurrency', "concurrency:\n  group: check-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n", '', /concurrency needs/],
     ['a second job', 'jobs:\n', 'jobs:\n  deploy:\n    runs-on: ubuntu-latest\n', /expected one job, found 2/],
+    // T-055 S-2: the checks must decide the run (QA plants PB14 to PB19, and the same idea elsewhere).
+    ['PB14: the gate step skipped with if: false', '      - if: success() || failure()\n        run: sh app/scripts/check.sh', '      - if: false\n        run: sh app/scripts/check.sh', /only the checks after the trailer check may have an if:/],
+    ['PB15: continue-on-error on the gate step', '        run: sh app/scripts/check.sh\n', '        run: sh app/scripts/check.sh\n        continue-on-error: true\n', /continue-on-error is not allowed/],
+    ['PB16: if: false on the job', '    runs-on: ubuntu-latest\n', '    if: false\n    runs-on: ubuntu-latest\n', /if: on the job is not allowed/],
+    ['PB17: a paths filter on push', "    branches: ['**']\n", "    branches: ['**']\n    paths: ['never-matches/**']\n", /push takes only branches/],
+    ['PB18: secrets inside an expression', 'node-version-file: app/.nvmrc', "node-version-file: app/.nvmrc\n          check-latest: ${{ toJSON(secrets) != '' }}", /references stored credentials/],
+    ['PB19: a types filter on pull_request', '  pull_request:\n', '  pull_request:\n    types: [closed]\n', /pull_request takes no filter/],
+    ['an inline filter on pull_request', '  pull_request:\n', '  pull_request: {types: [closed]}\n', /pull_request takes no filter/],
+    ['another trigger', '  pull_request:\n', '  pull_request:\n  workflow_dispatch:\n', /only push and pull_request run the workflow/],
+    ['an if: on the trailer step', '      - run: node app/scripts/check-trailers.ts\n', '      - if: success() || failure()\n        run: node app/scripts/check-trailers.ts\n', /only the checks after the trailer check may have an if:/],
+    ['another run step (it could rewrite check.sh first)', '      - run: node app/scripts/check-trailers.ts\n', "      - run: echo 'exit 0' > app/scripts/check.sh\n      - run: node app/scripts/check-trailers.ts\n", /run steps must be exactly, in order/],
+    ['the checks out of order', '      - run: node app/scripts/check-trailers.ts\n      - if: success() || failure()\n        run: node app/scripts/scan-commits.ts\n', '      - if: success() || failure()\n        run: node app/scripts/scan-commits.ts\n      - run: node app/scripts/check-trailers.ts\n', /run steps must be exactly, in order/],
+    ['a shell override on the gate step', '        run: sh app/scripts/check.sh\n', "        run: sh app/scripts/check.sh\n        shell: bash -c 'exit 0' {0}\n", /shell is not allowed/],
+    ['a working-directory on the gate step', '        run: sh app/scripts/check.sh\n', '        run: sh app/scripts/check.sh\n        working-directory: /tmp\n', /working-directory is not allowed/],
+    ['defaults for every run step', 'permissions:\n', 'defaults:\n  run:\n    shell: bash\npermissions:\n', /defaults is not allowed/],
   ];
   for (const [name, from, to, why] of cases) {
     test(`flags ${name}`, () => {
@@ -77,7 +92,7 @@ describe('workflowProblems', () => {
     });
   }
 
-  test('comments are not code: a comment may name pull_request_target and contain a #', () => {
-    assert.deepEqual(workflowProblems(`# never pull_request_target\n${GOOD}`), []);
+  test('comments are not code: a comment may name pull_request_target or secrets and contain a #', () => {
+    assert.deepEqual(workflowProblems(`# never pull_request_target; no secrets\n${GOOD}`), []);
   });
 });

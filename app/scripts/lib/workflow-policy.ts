@@ -60,6 +60,40 @@ function childKeys(block: readonly Line[]): string[] {
   return block.filter((l) => l.indent === indent).flatMap((l) => keyValue(l.text)?.[0] ?? []);
 }
 
+/** The lines under `block[i]` (more indented), up to the next line at its indent or less. */
+function childrenOf(block: readonly Line[], i: number): Line[] {
+  const head = block[i];
+  const out: Line[] = [];
+  if (head === undefined) return out;
+  for (const l of block.slice(i + 1)) {
+    if (l.indent <= head.indent) break;
+    out.push(l);
+  }
+  return out;
+}
+
+type Step = { n: number; keys: Map<string, string> };
+
+/** The job's steps: each list item under `steps:` with its own keys (not those of nested `with:` blocks). */
+function stepsOf(lines: readonly Line[]): Step[] {
+  const at = lines.findIndex((l) => keyValue(l.text)?.[0] === 'steps');
+  const block = at < 0 ? [] : childrenOf(lines, at);
+  const itemIndent = Math.min(...block.filter((l) => l.text.startsWith('- ')).map((l) => l.indent));
+  const steps: Step[] = [];
+  for (const l of block) {
+    if (l.indent === itemIndent && l.text.startsWith('- ')) steps.push({ n: l.n, keys: new Map() });
+    const step = steps[steps.length - 1];
+    if (step === undefined) continue;
+    const own = l.indent === itemIndent || l.indent === itemIndent + 2;
+    const kv = keyValue(l.text);
+    if (own && kv !== null) step.keys.set(kv[0], kv[1]);
+  }
+  return steps;
+}
+
+/** The only `if:` a check step after the trailer check may carry, so it still runs when an earlier check failed. */
+export const ALLOWED_IF = 'success() || failure()';
+
 /** Every problem with the workflow; an empty list means it keeps the policy. */
 export function workflowProblems(text: string): string[] {
   const problems: string[] = [];
@@ -72,6 +106,15 @@ export function workflowProblems(text: string): string[] {
   else {
     const triggers = childKeys(on);
     for (const t of ['push', 'pull_request']) if (!triggers.includes(t)) problems.push(`"on:" has no ${t} trigger`);
+    for (const t of triggers) if (t !== 'push' && t !== 'pull_request') problems.push(`"on:" has a ${t} trigger: only push and pull_request run the workflow`);
+    // T-055 S-2: no filter may narrow the runs (paths, paths-ignore, branches-ignore, tags, types).
+    on.forEach((l, i) => {
+      const kv = keyValue(l.text);
+      if (kv === null || l.indent !== Math.min(...on.map((x) => x.indent))) return;
+      const children = childrenOf(on, i).map((c) => keyValue(c.text)?.[0] ?? c.text);
+      if (kv[0] === 'push' && (kv[1] !== '' || children.join() !== 'branches')) problems.push(`push takes only branches: ['**'] (no other filter)`);
+      if (kv[0] === 'pull_request' && (kv[1] !== '' || children.length > 0)) problems.push('pull_request takes no filter (no paths, branches, tags or types)');
+    });
     const push = on.findIndex((l) => keyValue(l.text)?.[0] === 'push');
     const pushBlock: Line[] = [];
     for (const l of push < 0 ? [] : on.slice(push + 1)) {
@@ -94,7 +137,7 @@ export function workflowProblems(text: string): string[] {
   for (const l of lines) if (/:\s*write(-all)?\b|read-all/.test(l.text)) problems.push(`line ${l.n}: write permission`);
 
   // No stored credentials and no environment values.
-  if (/\bsecrets\s*[.[]/.test(text)) problems.push('references a stored credential (secrets.*)');
+  for (const l of lines) if (/\bsecrets\b/.test(l.text)) problems.push(`line ${l.n}: references stored credentials (secrets)`);
   for (const l of values('env')) problems.push(`line ${l.n}: env: is not allowed (no environment values)`);
 
   // Actions: GitHub's checkout and setup-node only, each pinned to a full commit SHA with its version.
@@ -120,6 +163,21 @@ export function workflowProblems(text: string): string[] {
     if (r.value.includes('${{')) problems.push(`line ${r.n}: no expressions in run steps`);
   }
   for (const want of REQUIRED_RUNS) if (!runs.some((r) => r.value === want)) problems.push(`no step runs "${want}"`);
+  // T-055 S-2: the checks decide the run. Only the required run steps, in order (another step could
+  // change check.sh before the gate runs); `if:` only on the checks after the trailer check, and only
+  // ALLOWED_IF; no continue-on-error, shell, working-directory or defaults anywhere; no `if:` on the job.
+  const order = runs.map((r) => r.value);
+  if (order.join('\n') !== REQUIRED_RUNS.join('\n')) problems.push(`run steps must be exactly, in order: ${REQUIRED_RUNS.join('; ')}`);
+  for (const step of stepsOf(lines)) {
+    const cond = step.keys.get('if');
+    if (cond === undefined) continue;
+    const run = step.keys.get('run') ?? '';
+    const later = REQUIRED_RUNS.indexOf(run) > 0;
+    if (!later || cond !== ALLOWED_IF) problems.push(`line ${step.n}: if: ${cond}: only the checks after the trailer check may have an if:, and only "${ALLOWED_IF}"`);
+  }
+  for (const key of ['continue-on-error', 'shell', 'working-directory', 'defaults']) {
+    for (const l of values(key)) problems.push(`line ${l.n}: ${key} is not allowed (the checks must decide the run as written)`);
+  }
 
   // Checkout and Node set-up.
   const option = (key: string, want: string): void => {
@@ -133,6 +191,15 @@ export function workflowProblems(text: string): string[] {
   const jobs = topBlock(lines, 'jobs');
   const jobNames = jobs === null ? [] : childKeys(jobs);
   if (jobNames.length !== 1) problems.push(`expected one job, found ${jobNames.length}`);
+  if (jobs !== null) {
+    const jobIndent = Math.min(...jobs.map((l) => l.indent));
+    jobs.forEach((l, i) => {
+      if (l.indent !== jobIndent) return;
+      const own = childrenOf(jobs, i);
+      const keyIndent = Math.min(...own.map((c) => c.indent));
+      for (const c of own) if (c.indent === keyIndent && keyValue(c.text)?.[0] === 'if') problems.push(`line ${c.n}: if: on the job is not allowed`);
+    });
+  }
   if (!values('runs-on').some((l) => /^ubuntu-[\w.]+$/.test(keyValue(l.text)?.[1] ?? ''))) problems.push('runs-on must be a GitHub-hosted Ubuntu runner');
   const timeout = Number(keyValue(values('timeout-minutes')[0]?.text ?? '')?.[1]);
   if (!(timeout > 0 && timeout <= 60)) problems.push('timeout-minutes must be set (1 to 60)');
