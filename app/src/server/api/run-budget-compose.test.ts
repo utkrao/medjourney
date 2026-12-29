@@ -2,7 +2,8 @@
 // A hung compose call ends at `planner.run.budget_s` with a stored COORDINATOR_FALLBACK version; a cancel (P16) or an
 // erasure (P13) aborts the call itself; either way the pipeline settles at once and the generation slot comes back,
 // exactly once. Calls hang in the replay transport (it sees the abort); the budget fires when the test moves the
-// harness clock (manual timers): no test waits for real time.
+// harness clock (manual timers): no test waits for real time. Review U-9 (T-057): every test has a 10 s timeout, so a
+// regression that leaves a run hanging fails with the test's name instead of stalling the gate.
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -48,7 +49,7 @@ async function heldP1(h: ReturnType<typeof apiHarness>) {
 const cancel = (h: ReturnType<typeof apiHarness>, plan: string, run: string, cookie: string) => h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${plan}/runs/${run}/cancel`, { method: 'POST', headers: { origin: ORIGIN, 'idempotency-key': h.newKey(), cookie } }));
 
 describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLBACK', () => {
-  test('the call is aborted at budget_s (the transport sees it); a stored fallback version, notice COORDINATOR_FALLBACK (PLAN), the trace RUN_BUDGET with the reported usage; the slot comes back once', async () => {
+  test('the call is aborted at budget_s (the transport sees it); a stored fallback version, notice COORDINATOR_FALLBACK (PLAN), the trace RUN_BUDGET with the reported usage; the slot comes back once', { timeout: 10_000 }, async () => {
     const config = configWith({ max_concurrent_generations: 1 });
     const h = apiHarness({ config, recordings: [HANG, HANG] });
     const a = await heldP1(h);
@@ -79,7 +80,7 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
     assert.equal(h.transport.inFlight(), 0);
   });
 
-  test('review U-3 (T-057): a run registry passed in deps.runs, with no limits of its own, still gets the frozen budget: a hung call ends at budget_s', async () => {
+  test('review U-3 (T-057): a run registry passed in deps.runs, with no limits of its own, still gets the frozen budget: a hung call ends at budget_s', { timeout: 10_000 }, async () => {
     const h = apiHarness({ runRegistry: true, recordings: [HANG] });
     const a = await heldP1(h);
     assert.equal(h.runs?.get(a.run)?.run_id, a.run, 'the run lives in the injected registry');
@@ -89,7 +90,7 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
     assert.deepEqual([kinds(rest), h.transport.aborted, doneOf(rest).outcome], [['notice:COORDINATOR_FALLBACK', 'done'], [0], 'COORDINATOR_FALLBACK']);
   });
 
-  test('a budget spent between a call and its retry: no retry is sent; the fallback version keeps attempt 1 and its failures', async () => {
+  test('a budget spent between a call and its retry: no retry is sent; the fallback version keeps attempt 1 and its failures', { timeout: 10_000 }, async () => {
     // Attempt 1 answers (invalid) at 59 s; the budget fires at 60 s, during the flag read before the retry (within its
     // own 2 s bound, review U-1 (1)), so the retry is never sent.
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection), delay_ms: 59_000 }, { route: 'compose', response: endTurn(injection), times: 2 }] });
@@ -114,7 +115,7 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
     assert.deepEqual([trace?.attempts, (trace?.flags as { fallback_reason: string }).fallback_reason, (trace?.validation as { attempts: { aborted?: string }[] }).attempts[0]?.aborted], [1, 'RUN_BUDGET', undefined], 'the call answered before the deadline: it was not aborted');
   });
 
-  test('the kill switch still wins: on when the budget is spent before a retry → the KILL_SWITCH hand-off', async () => {
+  test('the kill switch still wins: on when the budget is spent before a retry → the KILL_SWITCH hand-off', { timeout: 10_000 }, async () => {
     const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(injection), delay_ms: 59_000 }, { route: 'compose', response: endTurn(injection), times: 2 }] });
     let reads = 0;
     h.flags.killSwitch = async () => {
@@ -131,7 +132,7 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
 });
 
 describe('T-053: P16 and P13 abort a hung compose call (J-1(b)); the slot comes back at once', () => {
-  test('P16 during the call: the transport sees the abort; done CANCELLED at once; the trace (cancelled) has the aborted attempt and its usage; the next P1 gets the slot', async () => {
+  test('P16 during the call: the transport sees the abort; done CANCELLED at once; the trace (cancelled) has the aborted attempt and its usage; the next P1 gets the slot', { timeout: 10_000 }, async () => {
     const h = apiHarness({ config: configWith({ max_concurrent_generations: 1 }), recordings: [HANG, { route: 'compose', response: endTurn(compE01) }] });
     const a = await heldP1(h);
     assert.equal((await cancel(h, a.plan, a.run, a.cookie)).status, 202);
@@ -149,7 +150,7 @@ describe('T-053: P16 and P13 abort a hung compose call (J-1(b)); the slot comes 
     assert.equal((await h.store.getRun(a.run))?.state, 'CANCELLED');
   });
 
-  test('P13 during the call: 204; the call is aborted; the stream ends with error PLAN_NOT_FOUND; the paid call\'s trace is stored erased with its usage; no alert', async () => {
+  test('P13 during the call: 204; the call is aborted; the stream ends with error PLAN_NOT_FOUND; the paid call\'s trace is stored erased with its usage; no alert', { timeout: 10_000 }, async () => {
     const inner = createMemoryStore();
     const written: AiTraceRecord[] = [];
     const store: PlanStore = { ...inner, async insertTrace(t) { written.push(t); return inner.insertTrace(t); } };
@@ -167,7 +168,7 @@ describe('T-053: P16 and P13 abort a hung compose call (J-1(b)); the slot comes 
     assert.deepEqual(h.alerts, []);
   });
 
-  test('50 concurrent hung P1 runs hold every slot (planner.max_concurrent_generations); the 51st gets 503 until one is aborted, then its slot; the slot comes back exactly once', async () => {
+  test('50 concurrent hung P1 runs hold every slot (planner.max_concurrent_generations); the 51st gets 503 until one is aborted, then its slot; the slot comes back exactly once', { timeout: 10_000 }, async () => {
     const h = apiHarness({ recordings: [{ ...HANG, times: 51 }] });
     assert.equal(h.config.max_concurrent_generations, 50);
     const held: Awaited<ReturnType<typeof heldP1>>[] = [];
@@ -195,7 +196,7 @@ describe('T-053: P16 and P13 abort a hung compose call (J-1(b)); the slot comes 
 });
 
 describe('T-053: the P10 recompose under the run budget', () => {
-  test('a hung recompose call ends at budget_s with a COORDINATOR_FALLBACK version holding the new answers (cause RECOMPOSE); the trace RUN_BUDGET; the slot comes back', async () => {
+  test('a hung recompose call ends at budget_s with a COORDINATOR_FALLBACK version holding the new answers (cause RECOMPOSE); the trace RUN_BUDGET; the slot comes back', { timeout: 10_000 }, async () => {
     const next = mergePatch(clone(requestE01), { travellers: { languages: ['en'] } }) as PlanRequest;
     const os = generateOptionSets({ request: next, candidateSet: clone(csE01), optionSetsId: 'os_probe', priceVariant: 'A', config: configWith().pipeline.planner }).optionSets;
     const h = apiHarness({ config: configWith({ max_concurrent_generations: 1 }), ids: E01_IDS, recordings: [{ route: 'compose', response: endTurn(compE01) }, HANG, { route: 'compose', response: endTurn(referenceComposition(os)) }] });

@@ -30,7 +30,7 @@ function runLike(state: { cancelled?: boolean; spent?: boolean } = {}) {
 }
 
 describe('T-053: untilCancelled', () => {
-  test('before the call: a cancel (R-9) or a spent budget sends nothing; otherwise the budget starts and the call gets the run signal', async () => {
+  test('before the call: a cancel (R-9) or a spent budget sends nothing; otherwise the budget starts and the call gets the run signal', { timeout: 10_000 }, async () => {
     let starts = 0;
     const start = async () => { starts++; return 'answer'; };
     await assert.rejects(untilCancelled(runLike({ cancelled: true }).run, start, async () => {}), RunCancelled);
@@ -42,14 +42,14 @@ describe('T-053: untilCancelled', () => {
     assert.deepEqual([given === r.ctl.signal, r.armed(), r.calls()], [true, 1, 1], 'T-057: the call is counted (RunHandle.modelCalls)');
   });
 
-  test('a call stopped by the budget → RunBudgetSpent with what is known of it (null when it was never sent)', async () => {
+  test('a call stopped by the budget → RunBudgetSpent with what is known of it (null when it was never sent)', { timeout: 10_000 }, async () => {
     const sent = new LlmAbortedError(abortedCallOf(request, true, USAGE));
     await assert.rejects(untilCancelled(runLike().run, () => Promise.reject(sent), async () => {}), (e: unknown) => e instanceof RunBudgetSpent && e.call?.usage?.input_tokens === 812);
     const unsent = new LlmAbortedError(abortedCallOf(request, false, null));
     await assert.rejects(untilCancelled(runLike().run, () => Promise.reject(unsent), async () => {}), (e: unknown) => e instanceof RunBudgetSpent && e.call === null);
   });
 
-  test('a call stopped while the run is cancelled → RunCancelled, even if the abort reached the call first; its after-work hands the stopped call to onLate', async () => {
+  test('a call stopped while the run is cancelled → RunCancelled, even if the abort reached the call first; its after-work hands the stopped call to onLate', { timeout: 10_000 }, async () => {
     const r = runLike();
     const late: [unknown, AbortedCall | null][] = [];
     const call = new LlmAbortedError(abortedCallOf(request, true, USAGE));
@@ -61,7 +61,7 @@ describe('T-053: untilCancelled', () => {
     assert.deepEqual(late, [[null, call.call]]);
   });
 
-  test('an answer that arrives with a cancel is discarded but handed to onLate; a provider failure passes through unchanged', async () => {
+  test('an answer that arrives with a cancel is discarded but handed to onLate; a provider failure passes through unchanged', { timeout: 10_000 }, async () => {
     const r = runLike();
     const late: unknown[] = [];
     const e = await untilCancelled(r.run, async () => { r.state.cancelled = true; return 'late answer'; }, async (value) => { late.push(value); }).then(() => null, (x: unknown) => x);

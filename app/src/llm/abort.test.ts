@@ -48,7 +48,7 @@ function settles(p: Promise<unknown>): () => boolean {
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe('T-053: the replay transport honours the abort signal', () => {
-  test('a hanging recording stays in flight until its signal fires; then LlmAbortedError with the usage it reported, listed in `aborted`', async () => {
+  test('a hanging recording stays in flight until its signal fires; then LlmAbortedError with the usage it reported, listed in `aborted`', { timeout: 10_000 }, async () => {
     const t = createReplayTransport([{ route: 'compose', response: endTurn({ n: 1 }), hang: true, reported_usage: REPORTED }]);
     const ctl = new AbortController();
     const reports: unknown[] = [];
@@ -61,7 +61,7 @@ describe('T-053: the replay transport honours the abort signal', () => {
     assert.deepEqual([t.inFlight(), t.aborted, t.remaining('compose')], [0, [0], 0]);
   });
 
-  test('a slow recording answers after delay_ms on the injected timers; an abort before that rejects and clears its timer', async () => {
+  test('a slow recording answers after delay_ms on the injected timers; an abort before that rejects and clears its timer', { timeout: 10_000 }, async () => {
     const timers = fakeTimers();
     const t = createReplayTransport([{ route: 'compose', response: endTurn({ n: 1 }), delay_ms: 30_000 }, { route: 'compose', response: endTurn({ n: 2 }), delay_ms: 30_000 }], { timers });
     const slow = t.send(request(1), { signal: new AbortController().signal });
@@ -79,7 +79,7 @@ describe('T-053: the replay transport honours the abort signal', () => {
     assert.deepEqual([timers.pending(), t.aborted, t.inFlight()], [0, [1], 0], 'the timer is cleared: nothing answers later');
   });
 
-  test('a signal that fired before the call sends nothing and uses up no recording', async () => {
+  test('a signal that fired before the call sends nothing and uses up no recording', { timeout: 10_000 }, async () => {
     const t = createReplayTransport([{ route: 'compose', response: endTurn({}) }]);
     const ctl = new AbortController();
     ctl.abort();
@@ -87,14 +87,14 @@ describe('T-053: the replay transport honours the abort signal', () => {
     assert.deepEqual([t.calls.length, t.remaining(), t.aborted], [0, 1, []]);
   });
 
-  test('a recording either hangs or is slow, with a whole number of milliseconds', () => {
+  test('a recording either hangs or is slow, with a whole number of milliseconds', { timeout: 10_000 }, () => {
     assert.throws(() => createReplayTransport([{ route: 'compose', response: endTurn({}), hang: true, delay_ms: 5 }]), RangeError);
     for (const delay_ms of [-1, 1.5]) assert.throws(() => createReplayTransport([{ route: 'compose', response: endTurn({}), delay_ms }]), RangeError);
   });
 });
 
 describe('T-053: the planner LLM client takes the run signal on every route', () => {
-  test('nothing is sent once the signal has fired (compose, chat, regenerate)', async () => {
+  test('nothing is sent once the signal has fired (compose, chat, regenerate)', { timeout: 10_000 }, async () => {
     const t = createReplayTransport([{ route: 'compose', response: endTurn({}) }, { route: 'chat', response: endTurn('x') }, { route: 'regenerate', response: endTurn({}) }]);
     const llm = createPlannerLlm(t);
     const ctl = new AbortController();
@@ -106,7 +106,7 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     assert.equal(t.calls.length, 0);
   });
 
-  test('the client itself refuses to send after an abort: a transport that never checks its signal gets no call', async () => {
+  test('the client itself refuses to send after an abort: a transport that never checks its signal gets no call', { timeout: 10_000 }, async () => {
     let sends = 0;
     const blind: LlmTransport = { send: async () => { sends++; return endTurn({}); } };
     const ctl = new AbortController();
@@ -115,7 +115,7 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     assert.equal(sends, 0);
   });
 
-  test('a call in flight: the transport sees the signal; the call rejects with what is known (route, attempt, versions, the reported usage)', async () => {
+  test('a call in flight: the transport sees the signal; the call rejects with what is known (route, attempt, versions, the reported usage)', { timeout: 10_000 }, async () => {
     const t = createReplayTransport([{ route: 'chat', response: toolCall('show_notice', { code: 'OUT_OF_SCOPE' }), hang: true, reported_usage: { input_tokens: 812, cache_read_input_tokens: 600 } }]);
     const ctl = new AbortController();
     const p = createPlannerLlm(t).chat({ view: {}, text_redacted: 'Which stay is nearest?', language: 'en', attempt: 2, retry_message: 'R' }, { signal: ctl.signal });
@@ -130,7 +130,7 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     assert.deepEqual(t.aborted, [0], 'the transport stopped the call itself');
   });
 
-  test('a transport that ignores its signal still can\'t hold the call: it ends at the abort with the usage it reported, and its late answer is dropped', async () => {
+  test('a transport that ignores its signal still can\'t hold the call: it ends at the abort with the usage it reported, and its late answer is dropped', { timeout: 10_000 }, async () => {
     let answer: (raw: RawResponse) => void = () => {};
     const seen: TransportOptions[] = [];
     const deaf: LlmTransport = {
@@ -149,7 +149,7 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     await tick();
   });
 
-  test('review U-2 (T-057): usage reported in parts (message_start counts, then a message_delta with output only) is merged count by count, so the aborted call keeps every count', async () => {
+  test('review U-2 (T-057): usage reported in parts (message_start counts, then a message_delta with output only) is merged count by count, so the aborted call keeps every count', { timeout: 10_000 }, async () => {
     const split: LlmTransport = {
       send(_r, o) {
         o?.onUsage?.({ input_tokens: 4900, cache_read_input_tokens: 1600, output_tokens: 1 });
@@ -168,7 +168,7 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     });
   });
 
-  test('an answer that arrived before the abort is returned; the client leaves no listener on the run signal', async () => {
+  test('an answer that arrived before the abort is returned; the client leaves no listener on the run signal', { timeout: 10_000 }, async () => {
     const listeners = new Set<unknown>();
     const ctl = new AbortController();
     const signal = {
@@ -184,12 +184,12 @@ describe('T-053: the planner LLM client takes the run signal on every route', ()
     assert.deepEqual([r.output, r2.output, listeners.size, t.aborted], ['{"n":1}', '{"n":2}', 0, []]);
   });
 
-  test('a provider failure while the signal is live is still LlmTransportError (the coordinator fallback), not an abort', async () => {
+  test('a provider failure while the signal is live is still LlmTransportError (the coordinator fallback), not an abort', { timeout: 10_000 }, async () => {
     const llm = createPlannerLlm(createReplayTransport([]));
     await assert.rejects(llm.compose(compose, { signal: new AbortController().signal }), (e: unknown) => e instanceof LlmTransportError && e.code === 'NO_RECORDING');
   });
 
-  test('without a signal the transport is called as before (no options); the recording transport passes the signal and usage through', async () => {
+  test('without a signal the transport is called as before (no options); the recording transport passes the signal and usage through', { timeout: 10_000 }, async () => {
     const got: (TransportOptions | undefined)[] = [];
     const inner = createReplayTransport([{ route: 'compose', response: endTurn({}), times: 2 }]);
     const spy: LlmTransport = { send: (r, o) => { got.push(o); return o === undefined ? inner.send(r) : inner.send(r, o); } };

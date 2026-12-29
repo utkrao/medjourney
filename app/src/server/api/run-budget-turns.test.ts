@@ -3,7 +3,8 @@
 // erasure (P13) aborts the call itself; an aborted call is traced with the usage the transport had reported. Safety
 // stays intact: an emergency never calls the model, the kill switch still wins, X-1 holds when the budget fires, and an
 // EMERGENCY notice that arrived before a cancel is still shown. Calls hang in the replay transport; the budget fires
-// when the test moves the harness clock (manual timers): no test waits for real time.
+// when the test moves the harness clock (manual timers): no test waits for real time. Review U-9 (T-057): every test
+// has a 10 s timeout, so a regression that leaves a run hanging fails with the test's name instead of stalling the gate.
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -62,7 +63,7 @@ async function untilInFlight(h: ReturnType<typeof apiHarness>, n = 1): Promise<v
 }
 
 describe('T-053: the run budget on a P7 regenerate', () => {
-  test('a hung regenerate call is aborted at budget_s: STARTED → notice COORDINATOR_FALLBACK (TURN, BANNER) → FAILED → done FALLBACK; no version; the call traced with its usage', async () => {
+  test('a hung regenerate call is aborted at budget_s: STARTED → notice COORDINATOR_FALLBACK (TURN, BANNER) → FAILED → done FALLBACK; no version; the call traced with its usage', { timeout: 10_000 }, async () => {
     const { h, written, regenerate } = await planned([hang('regenerate')]);
     const res = await regenerate();
     const r = reader(res);
@@ -81,7 +82,7 @@ describe('T-053: the run budget on a P7 regenerate', () => {
     assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, t.cache_read_tokens, (t.flags as { outcome: string }).outcome, aborted(t)]), [['REGENERATE', 1, 812, 600, 'FALLBACK', [{ call: 1, attempt: 1, cause: 'BUDGET' }]]]);
   });
 
-  test('a budget spent between a call and its retry: the retry is never sent; the change ends in the TURN fallback', async () => {
+  test('a budget spent between a call and its retry: the retry is never sent; the change ends in the TURN fallback', { timeout: 10_000 }, async () => {
     let h: ReturnType<typeof apiHarness> | undefined;
     const p = await planned([{ route: 'regenerate', response: endTurn({}) }, { route: 'regenerate', response: endTurn(T03) }], {
       llm: (llm) => ({ ...llm, regenerate: async (r, o) => { if ((r.attempt ?? 1) === 2) h?.advance(60_000); return llm.regenerate(r, o); } }),
@@ -97,7 +98,7 @@ describe('T-053: the run budget on a P7 regenerate', () => {
 });
 
 describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is traced with what is known', () => {
-  test('P7: P16 during the call: the transport sees the abort; STARTED → FAILED → done CANCELLED; the trace (cancelled) has the aborted call and its usage', async () => {
+  test('P7: P16 during the call: the transport sees the abort; STARTED → FAILED → done CANCELLED; the trace (cancelled) has the aborted call and its usage', { timeout: 10_000 }, async () => {
     const { h, written, regenerate, cancel } = await planned([hang('regenerate')]);
     const res = await regenerate();
     const r = reader(res);
@@ -112,7 +113,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { cancelled: boolean }).cancelled, t.output, aborted(t)]), [['REGENERATE', 1, 812, true, null, [{ call: 1, attempt: 1, cause: 'CANCEL' }]]]);
   });
 
-  test('P5: P16 during the chat call: the transport sees the abort; message(USER) → done CANCELLED; the USER row only; the trace has the aborted call', async () => {
+  test('P5: P16 during the chat call: the transport sees the abort; message(USER) → done CANCELLED; the USER row only; the trace has the aborted call', { timeout: 10_000 }, async () => {
     const { h, written, chat, cancel } = await planned([hang('chat')]);
     const res = await chat('What are my options?');
     const r = reader(res);
@@ -127,7 +128,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
     assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { cancelled: boolean }).cancelled, aborted(t)]), [['CHAT', 1, 812, true, [{ call: 1, attempt: 1, cause: 'CANCEL' }]]]);
   });
 
-  test('P13 during a chat call: 204; the call is aborted; error PLAN_NOT_FOUND; the trace is stored erased with its usage; no alert', async () => {
+  test('P13 during a chat call: 204; the call is aborted; error PLAN_NOT_FOUND; the trace is stored erased with its usage; no alert', { timeout: 10_000 }, async () => {
     const { h, inner, cookie, written, chat } = await planned([hang('chat')]);
     const res = await chat('What are my options?');
     const r = reader(res);
@@ -145,7 +146,7 @@ describe('T-053: P16 and P13 abort a hung P5 or P7 call (J-1(b)); the call is tr
 });
 
 describe('T-053: the run budget on a P5 chat turn', () => {
-  test('a hung chat call is aborted at budget_s: message(USER) → notice COORDINATOR_FALLBACK (TURN, CHAT_REPLY) → done FALLBACK; its NOTICE row; the trace RUN_BUDGET with the usage', async () => {
+  test('a hung chat call is aborted at budget_s: message(USER) → notice COORDINATOR_FALLBACK (TURN, CHAT_REPLY) → done FALLBACK; its NOTICE row; the trace RUN_BUDGET with the usage', { timeout: 10_000 }, async () => {
     const { h, written, chat } = await planned([hang('chat')]);
     const res = await chat('What are my options?');
     const r = reader(res);
@@ -161,7 +162,7 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     assert.deepEqual(written.map((t) => [t.stage, t.attempts, t.input_tokens, (t.flags as { fallback_reason: string }).fallback_reason, aborted(t)]), [['CHAT', 1, 812, 'RUN_BUDGET', [{ call: 1, attempt: 1, cause: 'BUDGET' }]]]);
   });
 
-  test('one deadline per turn: a change stored, then the budget fires during the next chat call: the change stands (VERSION_CREATED), no fallback notice', async () => {
+  test('one deadline per turn: a change stored, then the budget fires during the next chat call: the change stands (VERSION_CREATED), no fallback notice', { timeout: 10_000 }, async () => {
     const { h, written, chat } = await planned([{ route: 'chat', response: CHANGE }, { route: 'regenerate', response: endTurn(T03) }, hang('chat')]);
     const res = await chat('A cheaper recovery stay please.');
     const r = reader(res);
@@ -178,7 +179,7 @@ describe('T-053: the run budget on a P5 chat turn', () => {
     assert.deepEqual(h.transport.aborted, [3], 'the hung second chat call (call 3 of the run, after compose) was aborted');
   });
 
-  test('X-1 holds when the budget fires: a show_notice EMERGENCY the model returned before the deadline is still shown as an ALERT, after the change; done VERSION_CREATED', async () => {
+  test('X-1 holds when the budget fires: a show_notice EMERGENCY the model returned before the deadline is still shown as an ALERT, after the change; done VERSION_CREATED', { timeout: 10_000 }, async () => {
     let h: ReturnType<typeof apiHarness> | undefined;
     let chats = 0;
     const p = await planned([{ route: 'chat', response: CHANGE }, { route: 'regenerate', response: endTurn(T03) }, { route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], {
@@ -230,7 +231,7 @@ describe('T-053: an EMERGENCY notice that arrived just before a P16 cancel (API 
     return { ...p, list, runId, rows: (await p.h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => [m.role, m.notice_code]) };
   }
 
-  test('EMERGENCY wins: the notice is still shown (ALERT) and stored, and the turn ends NOTICE_SHOWN: the cancel came too late for it', async () => {
+  test('EMERGENCY wins: the notice is still shown (ALERT) and stored, and the turn ends NOTICE_SHOWN: the cancel came too late for it', { timeout: 10_000 }, async () => {
     const { h, list, runId, rows, written } = await cancelAfterArrival('EMERGENCY');
     assert.equal(h.runs?.get(runId)?.cancelRequested(), true, 'the cancel did land');
     assert.deepEqual(kinds(list), ['message:USER', 'notice:EMERGENCY', 'done']);
@@ -241,7 +242,7 @@ describe('T-053: an EMERGENCY notice that arrived just before a P16 cancel (API 
     assert.deepEqual(written.map((t) => [t.stage, (t.flags as { notice_code: string }).notice_code]), [['CHAT', 'EMERGENCY']]);
   });
 
-  test('any other notice (CLINICAL_QUESTION) that arrived just before the cancel is dropped: done CANCELLED, the USER row only (R-1)', async () => {
+  test('any other notice (CLINICAL_QUESTION) that arrived just before the cancel is dropped: done CANCELLED, the USER row only (R-1)', { timeout: 10_000 }, async () => {
     const { h, list, runId, rows, written } = await cancelAfterArrival('CLINICAL_QUESTION');
     assert.deepEqual([kinds(list), doneOf(list).result], [['message:USER', 'done'], 'CANCELLED']);
     assert.deepEqual(rows, [['USER', null]]);
@@ -251,7 +252,7 @@ describe('T-053: an EMERGENCY notice that arrived just before a P16 cancel (API 
 });
 
 describe('T-053: safety stays intact under the run budget', () => {
-  test('an EMERGENCY turn never calls the model, never arms a budget and never errors, with a 1 s budget, the kill switch on and a hung model', async () => {
+  test('an EMERGENCY turn never calls the model, never arms a budget and never errors, with a 1 s budget, the kill switch on and a hung model', { timeout: 10_000 }, async () => {
     const { h, chat } = await planned([hang('chat')], { config: configWith({ run_budget_s: 1, kill_switch: true }) });
     const res = await chat(EMERGENCY_TEXT);
     assert.equal(h.timers.timeouts(), 0, 'no model call, so no budget');
@@ -262,7 +263,7 @@ describe('T-053: safety stays intact under the run budget', () => {
     assert.deepEqual([h.transport.calls.filter((c) => c.route === 'chat').length, h.alerts], [0, []]);
   });
 
-  test('the kill switch still wins on P5 and P7: its TURN notice, no call, no budget armed', async () => {
+  test('the kill switch still wins on P5 and P7: its TURN notice, no call, no budget armed', { timeout: 10_000 }, async () => {
     const { h, chat, regenerate } = await planned([hang('chat'), hang('regenerate')], { config: configWith({ run_budget_s: 1 }) });
     h.flags.setKillSwitch(true);
     const turn = await readEvents((await chat('What are my options?')).body);
