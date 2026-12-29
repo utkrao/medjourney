@@ -37,6 +37,25 @@ export type ApiConfig = {
   unavailable_retry_after_s: number;
   /** `planner.run.buffer_ttl_s`: how long P15 can replay a run after it ends. */
   run_buffer_ttl_s: number;
+  /**
+   * `planner.run.budget_s` (T-053; C-39, review J-1(b); API v1.2.4 §2.7): the run budget, one deadline per run covering
+   * every model call and retry in it. A compose run (P1, the P10 recompose) starts it when the run starts; a P5 or P7
+   * turn at its first model call (review T-057 decision (b)). When it fires the call in flight is aborted and the run
+   * ends with its route's fallback: a stored COORDINATOR_FALLBACK version (P1, P10) or the TURN notice (P5, P7).
+   * Review U-4: 1 to RUN_BUDGET_MAX_S seconds.
+   */
+  run_budget_s: number;
+  /**
+   * `planner.run.grace_s` (review U-1, T-057): how long a run may stay open after its deadline (a hung retrieval, store
+   * or flag read) or after a P16 cancel before the server ends it itself (`error` INTERNAL_ERROR, or `done` CANCELLED
+   * after a cancel), freeing its slot and unlocking the plan. 1 to 60 seconds.
+   */
+  run_grace_s: number;
+  /**
+   * `planner.kill_switch.read_timeout_s` (review U-1 (1), T-057): a flag-store read with no answer by then counts as
+   * unreadable, so the kill switch is on (K-8) and FLAG_STORE_ERROR is alerted. 1 to 30 seconds.
+   */
+  kill_switch_read_timeout_s: number;
   /** `planner.sse.heartbeat_s`: a `: ping` comment line on every open stream. */
   sse_heartbeat_s: number;
   /** `planner.anon.session_days` (PRD-2 §11.2): `expires_at` of an anonymous session. */
@@ -65,9 +84,9 @@ export type ApiConfig = {
  * The `MJ-Contract` header (API §2.1): the API contract and the planner contracts this server implements. T-041
  * adopted contracts v1.5, so the header names them (T-042a cross-review X-1); a test ties it to the manifest constants.
  * T-047 adopted contracts v1.5.1; T-042c froze API contract v1.2.1; T-045 adopted contracts v1.5.2 (API §2.1 names it in the
- * next API version).
+ * next API version). T-053 froze API contract v1.2.4 (the run budget and the abort signal; no schema rule changes).
  */
-export const MJ_CONTRACT = 'api-v1.2.3; contracts-v1.5.4';
+export const MJ_CONTRACT = 'api-v1.2.4; contracts-v1.5.4';
 
 /** The contract's defaults. `c8_text_version`, `allowed_origins` and `pipeline.render.emergency_number` have none: ops sets them. */
 export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'allowed_origins'>> = Object.freeze({
@@ -80,6 +99,9 @@ export const DEFAULT_API_CONFIG: Readonly<Omit<ApiConfig, 'c8_text_version' | 'a
   max_concurrent_generations: 50,
   unavailable_retry_after_s: 30,
   run_buffer_ttl_s: 600,
+  run_budget_s: 60,
+  run_grace_s: 2,
+  kill_switch_read_timeout_s: 2,
   sse_heartbeat_s: 15,
   anon_session_days: 30,
   kill_switch: false,
@@ -95,6 +117,16 @@ export class ApiStartupError extends Error {
 }
 
 const positiveInt = (n: number): boolean => Number.isSafeInteger(n) && n > 0;
+
+/**
+ * Review U-4 (T-057): the largest run budget, 600 s (10 minutes) [E]. A planner run that needs longer is not a plan the
+ * patient waits for, and the bound keeps every run timer far below Node's limit (2^31 − 1 ms, ≈ 24.8 days), above which
+ * a timer fires at once.
+ */
+export const RUN_BUDGET_MAX_S = 600;
+
+/** Whole seconds between the limits, inclusive (the run timers' settings, review U-4). */
+const secondsWithin = (n: number, min: number, max: number): boolean => Number.isSafeInteger(n) && n >= min && n <= max;
 
 /** Review J-3: ASCII digits, an optional leading "+", single spaces or hyphens between digit groups. */
 export const EMERGENCY_NUMBER_SHAPE = /^\+?[0-9]+(?:[ -][0-9]+)*$/;
@@ -129,6 +161,10 @@ export function assertStartable(config: ApiConfig): void {
   if (config.allowed_origins.length === 0 || config.allowed_origins.some((o) => !/^https?:\/\/[^/\s]+$/.test(o))) problems.push('allowed_origins must list at least one origin (scheme://host[:port], no path)');
   for (const key of ['anon_plans_per_device_per_day', 'chat_turns_per_plan_per_day', 'burst_writes_per_minute', 'regenerate_per_plan_per_hour', 'chat_max_slots_per_change', 'max_concurrent_generations', 'unavailable_retry_after_s', 'run_buffer_ttl_s', 'sse_heartbeat_s', 'anon_session_days'] as const) {
     if (!positiveInt(config[key])) problems.push(`${key} must be a positive integer`);
+  }
+  // Review U-4 (T-057): the run timers' settings have a range, so a typo can't make a timer overflow (and fire at once).
+  for (const [key, max] of [['run_budget_s', RUN_BUDGET_MAX_S], ['run_grace_s', 60], ['kill_switch_read_timeout_s', 30]] as const) {
+    if (!secondsWithin(config[key], 1, max)) problems.push(`${key} must be a whole number of seconds from 1 to ${max}`);
   }
   if (problems.length > 0) throw new ApiStartupError(`the planner API can't start: ${problems.join('; ')}`);
 }

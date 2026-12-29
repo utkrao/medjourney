@@ -8,6 +8,10 @@
 // (WP-13) after its package (F-36(1)) and FA-10. Nothing here opens a socket, reads a key or reads
 // the environment.
 //
+// T-053 (C-39, review J-1(b)): every call takes the run's AbortSignal (LlmCallOptions), and the transport gets it with
+// the request (TransportOptions), so a cancel (P16, P13) or the run budget stops the call itself, not only the run. An
+// aborted call rejects with LlmAbortedError, carrying the usage the transport had reported (AbortedCall).
+//
 // Field names of the raw response follow the Messages API as runbook §1 records them
 // (checked 23 Dec 2026): `stop_reason`, `stop_details` {type, category, explanation} on a
 // refusal (S10), the answering model in `model` and a `fallback_message` entry in
@@ -87,9 +91,39 @@ export type TransportRequest = {
   retry_message: string | null;
 };
 
+/**
+ * T-053 (C-39, review J-1(b)): what travels with a request without being part of it. A TransportRequest is data: it is
+ * recorded and deep-copied (replay `calls`, recordings), so the abort signal and the usage callback go beside it, as an
+ * SDK's per-request options do.
+ */
+export type TransportOptions = {
+  /**
+   * Aborts the call. A transport stops the provider request when it fires and rejects at once with LlmAbortedError
+   * (never LlmTransportError: an abort is the run's decision, not a provider failure), and it never retries after it.
+   */
+  signal?: AbortSignal;
+  /**
+   * The call's usage so far, each time the provider reports it (a stream's `message_start`, then each `message_delta`),
+   * so a call aborted in flight is traced with what was known when the abort landed (P1's rule: a paid call is always
+   * on record). A report may hold some counts only (a `message_delta` may carry `output_tokens` alone): the client
+   * merges reports count by count, keeping the larger value of each (review U-2, T-057), so a later partial report
+   * never zeroes an earlier count.
+   */
+  onUsage?: (usage: NonNullable<RawResponse['usage']>) => void;
+};
+
 /** Moves one request to a model provider (or a recording) and returns its raw response. */
 export type LlmTransport = {
-  send(request: TransportRequest): Promise<RawResponse>;
+  send(request: TransportRequest, options?: TransportOptions): Promise<RawResponse>;
+};
+
+/** T-053: options of one PlannerLlm call. */
+export type LlmCallOptions = {
+  /**
+   * The run's abort signal (a cancel through P16, P13's erasure, or the run budget `planner.run.budget_s`). Nothing is
+   * sent once it has fired; a call in flight ends at once with LlmAbortedError.
+   */
+  signal?: AbortSignal;
 };
 
 export type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number };
@@ -128,9 +162,9 @@ export type LlmResult = {
 
 /** The planner's model interface (WP-10). */
 export type PlannerLlm = {
-  compose(request: ComposeRequest): Promise<LlmResult>;
-  chat(request: ChatRequest): Promise<LlmResult>;
-  regenerate(request: RegenerateRequest): Promise<LlmResult>;
+  compose(request: ComposeRequest, options?: LlmCallOptions): Promise<LlmResult>;
+  chat(request: ChatRequest, options?: LlmCallOptions): Promise<LlmResult>;
+  regenerate(request: RegenerateRequest, options?: LlmCallOptions): Promise<LlmResult>;
 };
 
 export type ComposeRequest = {
@@ -182,5 +216,39 @@ export class LlmTransportError extends Error {
   constructor(message: string, code: TransportErrorCode = 'PROVIDER_ERROR') {
     super(message);
     this.code = code;
+  }
+}
+
+/** T-053: what is known of a call that its abort signal stopped, enough for its ai_traces entry. */
+export type AbortedCall = {
+  route: LlmRoute;
+  attempt: number;
+  requested_model: string;
+  effort: Effort;
+  prompt_version: string;
+  schema_version: string | null;
+  /** false when the signal had fired before the call reached the transport: nothing was sent, nothing is paid. */
+  sent: boolean;
+  /** The usage the transport had reported when the abort landed (TransportOptions.onUsage), or null if none. */
+  usage: Usage | null;
+};
+
+/** The AbortedCall of one transport request. */
+export function abortedCallOf(request: TransportRequest, sent: boolean, usage: Usage | null): AbortedCall {
+  return { route: request.route, attempt: request.attempt, requested_model: request.model, effort: request.effort, prompt_version: request.prompt_version, schema_version: request.schema_version, sent, usage };
+}
+
+/**
+ * T-053 (C-39, review J-1(b)): the call was stopped by its abort signal: a cancel (P16), P13's erasure, or the run budget
+ * (`planner.run.budget_s`). It is never a provider failure: the caller knows why its run aborted and ends the run as its
+ * route says (P16: `done` CANCELLED; the budget: the route's coordinator fallback). Its answer, if one ever comes, is
+ * never used.
+ */
+export class LlmAbortedError extends Error {
+  override name = 'LlmAbortedError';
+  readonly call: AbortedCall;
+  constructor(call: AbortedCall) {
+    super(`${call.route} attempt ${call.attempt}: aborted ${call.sent ? 'in flight' : 'before it was sent'}`);
+    this.call = call;
   }
 }

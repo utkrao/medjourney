@@ -52,6 +52,7 @@ import { endRun, reattach } from './regenerate.ts';
 import type { ItineraryRecord, PlanSessionRecord, VersionRecord } from './store.ts';
 import type { PlanEvent } from './types.ts';
 import { NOT_EDITABLE } from './views.ts';
+import { closeStuckRun } from './supervise.ts';
 
 const DAY_MS = 86_400_000;
 const KEY_TTL_MS = DAY_MS;
@@ -281,6 +282,8 @@ async function startRecompute(hc: HandlerContext, p: Common & { current: Version
     return reattach(hc, begun.existing, p.requestHash, p.ctx);
   }
   const run = hc.runs.start({ plan_id: p.session.id, run_id: runId, kind: 'REQUEST_CHANGE' });
+  // Review U-1 (T-057): a recompute hung in the store is ended by the server past its deadline (it calls no model).
+  run.onStuck((why) => closeStuckRun(hc, run, why, { requestId: p.ctx.requestId }));
   const stream = run.subscribe(0);
   const fail = async () => {
     await hc.deps.store.finishRun(runId, { state: 'FAILED', ended_at: hc.nowIso(), last_seq: run.nextSeq(), result: 'INTERNAL_ERROR' }).catch(() => undefined);
@@ -292,6 +295,7 @@ async function startRecompute(hc: HandlerContext, p: Common & { current: Version
     for (const e of events) run.emit(e.type, e.data);
     await endRun(hc, run, versionCreatedData(plan, false), 'VERSION_CREATED');
   })().catch(async (e: unknown) => {
+    if (run.closedBy() === 'SERVER') return;
     hc.alert({ code: 'HANDLER_ERROR', error: e, request_id: p.ctx.requestId, plan_id: p.session.id, run_id: runId });
     await fail();
   });

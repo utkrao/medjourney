@@ -11,13 +11,20 @@
 //   or a `fallback` content block, marks a server-side fallback answer. Whether a fallback
 //   answer may serve users is the pipeline's call (runbook step 9: not until that model
 //   passes the eval hard gates).
+// - T-053 (C-39, review J-1(b)): a call takes the run's AbortSignal. Nothing is sent once it has fired. In flight, the
+//   transport gets the signal and stops the provider request; and whether or not it does, the call ends here at once
+//   with LlmAbortedError, carrying the usage the transport had reported (sendUntilAborted). An answer that arrives
+//   after the abort is never returned.
 // No network, no SDK, no key, no environment read.
 
 import {
+  abortedCallOf,
   DEFAULT_ROUTES,
+  LlmAbortedError,
   LlmTransportError,
   type ChatRequest,
   type ComposeRequest,
+  type LlmCallOptions,
   type LlmResult,
   type LlmRoute,
   type LlmTransport,
@@ -34,14 +41,76 @@ function count(v: unknown): number {
   return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : 0;
 }
 
-function usageOf(raw: RawResponse): Usage {
-  const u = raw.usage ?? {};
+/** Usage counts from a raw `usage` object (missing or odd counts are 0). */
+export function usageFrom(u: RawResponse['usage'] | null | undefined): Usage {
+  const v: Record<string, unknown> = u !== null && typeof u === 'object' ? u : {};
   return {
-    input_tokens: count(u.input_tokens),
-    output_tokens: count(u.output_tokens),
-    cache_read_input_tokens: count(u.cache_read_input_tokens),
-    cache_creation_input_tokens: count(u.cache_creation_input_tokens),
+    input_tokens: count(v['input_tokens']),
+    output_tokens: count(v['output_tokens']),
+    cache_read_input_tokens: count(v['cache_read_input_tokens']),
+    cache_creation_input_tokens: count(v['cache_creation_input_tokens']),
   };
+}
+
+function usageOf(raw: RawResponse): Usage {
+  return usageFrom(raw.usage);
+}
+
+/** Review U-2 (T-057): two usage reports merged count by count; counts only grow during a call, so the larger one stands. */
+export function mergeUsage(a: Usage | null, b: Usage): Usage {
+  if (a === null) return b;
+  return {
+    input_tokens: Math.max(a.input_tokens, b.input_tokens),
+    output_tokens: Math.max(a.output_tokens, b.output_tokens),
+    cache_read_input_tokens: Math.max(a.cache_read_input_tokens, b.cache_read_input_tokens),
+    cache_creation_input_tokens: Math.max(a.cache_creation_input_tokens, b.cache_creation_input_tokens),
+  };
+}
+
+/**
+ * T-053: sends one request with the run's signal. The transport is asked to stop on the abort (TransportOptions.signal).
+ * Whether or not it does, the call ends here as soon as the signal fires, with LlmAbortedError and the usage the
+ * transport had reported by then, so a transport that ignores its signal can't hold a run or its generation slot. An
+ * answer that comes after the abort is dropped.
+ */
+function sendUntilAborted(transport: LlmTransport, request: TransportRequest, signal: AbortSignal): Promise<RawResponse> {
+  return new Promise<RawResponse>((resolve, reject) => {
+    let reported: Usage | null = null;
+    let settled = false;
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      reject(new LlmAbortedError(abortedCallOf(request, true, reported)));
+    };
+    /** True for the first outcome only; the abort listener goes either way. */
+    const first = (): boolean => {
+      signal.removeEventListener('abort', onAbort);
+      if (settled) return false;
+      settled = true;
+      return true;
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    let sent: Promise<RawResponse>;
+    try {
+      sent = transport.send(request, {
+        signal,
+        onUsage: (u) => {
+          if (!settled) reported = mergeUsage(reported, usageFrom(u));
+        },
+      });
+    } catch (e) {
+      if (first()) reject(e);
+      return;
+    }
+    sent.then(
+      (raw) => {
+        if (first()) resolve(raw);
+      },
+      (e: unknown) => {
+        if (first()) reject(e);
+      },
+    );
+  });
 }
 
 function textOf(raw: RawResponse): string {
@@ -109,12 +178,15 @@ export type PlannerLlmOptions = { routes?: Partial<Record<LlmRoute, RouteConfig>
 /** The planner's model interface over a transport (replay now; the Anthropic adapter in WP-13). */
 export function createPlannerLlm(transport: LlmTransport, options: PlannerLlmOptions = {}): PlannerLlm {
   const routes: Record<LlmRoute, RouteConfig> = { ...DEFAULT_ROUTES, ...options.routes };
-  const call = async (route: LlmRoute, attempt: number, language: 'en' | 'bn', input: unknown, retry: string | null): Promise<LlmResult> => {
+  const call = async (route: LlmRoute, attempt: number, language: 'en' | 'bn', input: unknown, retry: string | null, options: LlmCallOptions | undefined): Promise<LlmResult> => {
     if (!Number.isSafeInteger(attempt) || attempt < 1 || attempt > 3) throw new RangeError(`attempt must be 1-3 (one call and at most two retries), got ${attempt}`);
     if ((attempt === 1) !== (retry === null)) throw new RangeError('a retry (attempt 2-3) carries block R; a first call carries none');
     const c = routes[route];
     const request: TransportRequest = { route, model: c.model, effort: c.effort, prompt_version: c.prompt_version, schema_version: c.schema_version, attempt, language, input, retry_message: retry };
-    const raw = await transport.send(request);
+    const signal = options?.signal;
+    // T-053: nothing is sent once the run has aborted (a cancel, P13 or the budget).
+    if (signal?.aborted === true) throw new LlmAbortedError(abortedCallOf(request, false, null));
+    const raw = signal === undefined ? await transport.send(request) : await sendUntilAborted(transport, request, signal);
     try {
       return normaliseResponse(raw, request);
     } catch (e) {
@@ -125,9 +197,9 @@ export function createPlannerLlm(transport: LlmTransport, options: PlannerLlmOpt
     }
   };
   return {
-    compose: (r: ComposeRequest) => call('compose', r.attempt, r.language, r.view, r.retry_message),
+    compose: (r: ComposeRequest, o?: LlmCallOptions) => call('compose', r.attempt, r.language, r.view, r.retry_message, o),
     // WP-16 part 2: history (PC-8), the allow-list and this turn's tool rounds travel with the turn; a reply retry is attempt 2 with block R.
-    chat: (r: ChatRequest) => call('chat', r.attempt ?? 1, r.language, { view: r.view, history: r.history ?? [], placeholders: r.placeholders ?? [], text_redacted: r.text_redacted, tool_rounds: r.tool_rounds ?? [] }, r.retry_message ?? null),
-    regenerate: (r: RegenerateRequest) => call('regenerate', r.attempt ?? 1, r.language, r.context, r.retry_message ?? null),
+    chat: (r: ChatRequest, o?: LlmCallOptions) => call('chat', r.attempt ?? 1, r.language, { view: r.view, history: r.history ?? [], placeholders: r.placeholders ?? [], text_redacted: r.text_redacted, tool_rounds: r.tool_rounds ?? [] }, r.retry_message ?? null, o),
+    regenerate: (r: RegenerateRequest, o?: LlmCallOptions) => call('regenerate', r.attempt ?? 1, r.language, r.context, r.retry_message ?? null, o),
   };
 }

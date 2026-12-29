@@ -139,3 +139,132 @@ describe('review N-4 (T-045): P13 drops a plan\'s run buffers at once', () => {
     assert.equal(reg.forgetPlan('pln_A'), 0);
   });
 });
+
+describe('T-053 (C-39, review J-1(b)) and T-057 (U-1, U-3): the run signal, the run budget, the watchdog', () => {
+  const LIMITS = { budgetS: 60, graceS: 2 };
+  /** A registry with clock-driven timeouts (heartbeats as above); runs get their limits at start, as the API passes them. */
+  function timed() {
+    let now = T0;
+    const due = new Map<number, { at: number; fn: () => void }>();
+    let next = 1;
+    const timers: Timers = {
+      setInterval: () => next++,
+      clearInterval: () => {},
+      setTimeout(fn, ms) {
+        due.set(next, { at: now + ms, fn });
+        return next++;
+      },
+      clearTimeout(h) {
+        due.delete(h as number);
+      },
+    };
+    const advance = (ms: number) => {
+      now += ms;
+      for (const [id, t] of [...due.entries()].sort((a, b) => a[1].at - b[1].at || a[0] - b[0])) {
+        if (t.at > now) break;
+        due.delete(id);
+        t.fn();
+      }
+    };
+    const reg = createRunRegistry({ now: () => now, bufferTtlS: 600, heartbeatS: 15, timers });
+    let n = 0;
+    const start = (kind: 'COMPOSE' | 'CHAT' | 'REGENERATE' = 'COMPOSE') => reg.start({ plan_id: 'pln_SYN_b', run_id: `run_SYN_b${++n}`, kind, limits: LIMITS });
+    return { reg, advance, pending: () => due.size, start };
+  }
+
+  test('armBudget starts the budget once and moves the watchdog to grace_s after it; budget_s later the signal aborts and budgetSpent is true; a spent budget is not a stop', () => {
+    const { advance, pending, start } = timed();
+    const run = start('CHAT');
+    assert.equal(pending(), 1, 'the watchdog runs from the start');
+    advance(30_000);
+    run.armBudget();
+    advance(30_000);
+    run.armBudget(); // a retry does not restart it
+    assert.equal(pending(), 2, 'the budget and the watchdog');
+    advance(29_999);
+    assert.deepEqual([run.signal.aborted, run.budgetSpent()], [false, false]);
+    advance(1);
+    assert.deepEqual([run.signal.aborted, run.budgetSpent(), run.cancelRequested(), run.stopReason(), pending()], [true, true, false, null, 1], 'only the watchdog is left');
+  });
+
+  test('P16 aborts the signal and stops the budget and the watchdog; P13\'s abort too; a stopped run starts no budget', () => {
+    const { advance, pending, start } = timed();
+    const a = start('CHAT');
+    a.armBudget();
+    assert.equal(a.requestCancel(), true);
+    assert.deepEqual([a.signal.aborted, a.cancelRequested(), a.budgetSpent(), a.stopReason(), pending()], [true, true, false, 'CANCEL', 1], 'only the cancel grace is left');
+    a.emit('done', done);
+    assert.equal(pending(), 0);
+    advance(60_000);
+    a.armBudget();
+    assert.deepEqual([a.budgetSpent(), pending()], [false, 0]);
+    const b = start('REGENERATE');
+    b.armBudget();
+    b.abort({ code: 'PLAN_NOT_FOUND', retryable: false, retry_after_s: null });
+    assert.deepEqual([b.signal.aborted, b.budgetSpent(), b.stopReason(), b.closedBy(), pending()], [true, false, 'ERASURE', 'ERASURE', 0]);
+  });
+
+  test('every timer is cleared when the run ends; without limits a run has no timers at all', () => {
+    const { advance, pending, start, reg } = timed();
+    const run = start();
+    run.armBudget();
+    run.emit('done', done);
+    assert.equal(pending(), 0);
+    advance(600_000);
+    assert.deepEqual([run.signal.aborted, run.budgetSpent()], [false, false]);
+    const free = reg.start({ plan_id: 'pln_SYN_b', run_id: 'run_SYN_free', kind: 'COMPOSE' });
+    free.armBudget();
+    assert.deepEqual([pending(), free.budgetSpent()], [0, false], 'a run started without limits arms nothing');
+  });
+
+  test('review U-1: the watchdog finds a run still open grace_s after its budget: the run is stopped (STALL) and handed to onStuck, which ends it; its late events are dropped quietly', () => {
+    const { advance, start } = timed();
+    const run = start();
+    run.armBudget();
+    const seen: string[] = [];
+    run.onStuck((why) => {
+      seen.push(`${why}:${run.stopReason()}:${run.cancelRequested()}`);
+      run.close('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
+    });
+    advance(61_999);
+    assert.deepEqual([seen, run.ended()], [[], false]);
+    advance(1);
+    assert.deepEqual([seen, run.ended(), run.closedBy(), run.events().map((e) => e.type)], [['STALL:STALL:true'], true, 'SERVER', ['error']]);
+    assert.doesNotThrow(() => run.emit('done', done), 'the stuck work\'s late event is dropped, not thrown');
+    assert.deepEqual(run.events().map((e) => e.type), ['error']);
+  });
+
+  test('review U-1: before its budget starts, the watchdog runs from the run\'s start (a turn hung before its first model call); a handler that leaves the run open still gets it closed with error', () => {
+    const { advance, start } = timed();
+    const run = start('CHAT');
+    run.onStuck(() => {});
+    advance(62_000);
+    assert.deepEqual([run.ended(), run.events().at(-1)?.data, run.closedBy(), run.stopReason()], [true, { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null }, 'SERVER', 'STALL']);
+  });
+
+  test('review U-1: a run still open grace_s after a P16 goes to onStuck(CANCEL); a run that ends in time does not', () => {
+    const { advance, start } = timed();
+    const stuck = start('CHAT');
+    const quick = start('CHAT');
+    const seen: string[] = [];
+    for (const r of [stuck, quick]) r.onStuck((why) => { seen.push(`${r.run_id}:${why}`); r.close('done', done); });
+    stuck.requestCancel();
+    quick.requestCancel();
+    quick.emit('done', done);
+    advance(1_999);
+    assert.deepEqual(seen, []);
+    advance(1);
+    assert.deepEqual([seen, stuck.closedBy(), quick.closedBy()], [[`${stuck.run_id}:CANCEL`], 'SERVER', null]);
+  });
+
+  test('modelCalls counts markModelCall; close on an ended run does nothing', () => {
+    const { start } = timed();
+    const run = start();
+    run.markModelCall();
+    run.markModelCall();
+    assert.equal(run.modelCalls(), 2);
+    run.emit('done', done);
+    assert.equal(run.close('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null }), false);
+    assert.equal(run.closedBy(), null);
+  });
+});

@@ -28,7 +28,7 @@ import { deviceCookie, deviceHash, newDeviceToken, readDeviceToken, sameHash } f
 import { cancelledData, createProgressTracker, optionData, planNoticeData, versionCreatedData, warningData } from './events.ts';
 import { ApiError, baseHeaders, canonicalJson, errorResponse, fieldsOf, isJson, isoAt, jsonResponse, optionalJsonBody, parseObject, readBody, sha256Text, ULID_PATTERN, unknownFields, UUID_V4_PATTERN, type FieldError, type ResponseContext } from './http.ts';
 import type { FlagStore, RateCounter } from './limits.ts';
-import { createRunRegistry, type RunHandle, type Timers } from './runs.ts';
+import { createRunRegistry, timeoutsOf, type RunHandle, type RunRegistry, type Timers } from './runs.ts';
 import type { IdempotencyRecord, PlanSessionRecord, PlanStore, RunRecord, VersionRecord } from './store.ts';
 import { composeTraceRow } from './traces.ts';
 import type { PlanDiff, PlanEvent } from './types.ts';
@@ -41,12 +41,14 @@ import { chatHistoryList, chatTurn } from './chat.ts';
 import { requestChanges } from './request-changes.ts';
 import { claimPlan, deletePlan, requestJourney } from './lifecycle.ts';
 import { createEnquiry, createLogTransport, type EnquiryTransport } from './enquiries.ts';
+import { closeStuckRun } from './supervise.ts';
 
 /** The ID prefixes the API mints (Data Model §1: a ULID after the prefix). `ver` and `cns` name version and consent rows. */
 export type IdPrefix = 'pln' | 'iti' | 'trc' | 'os' | 'run' | 'ver' | 'cns' | 'pmsg' | 'aud' | 'jrn' | 'enq';
 
 /** An alert to the console (API §2.6): codes and IDs only, never a request body, model text or a stack. */
-export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR' | 'RECORD_TEXT'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
+/** T-057: RUN_STALLED, a run the watchdog ended (hung outside a model call, review U-1). */
+export type ApiAlert = { code: 'PROJECTION_ERROR' | 'PIPELINE_ERROR' | 'STORE_ERROR' | 'HANDLER_ERROR' | 'FLAG_STORE_ERROR' | 'NOTIFY_ERROR' | 'RECORD_TEXT' | 'RUN_STALLED'; error: string; request_id: string | null; plan_id: string | null; run_id: string | null };
 
 export type PlannerApiDeps = {
   /** The WP-08 pipeline's I/O: the validator, the model (the replay transport, WP-10) and retrieval. */
@@ -65,6 +67,7 @@ export type PlannerApiDeps = {
   /** Verifies a bot-check token (provider not chosen yet, API §12). */
   botCheck: (token: string) => boolean | Promise<boolean>;
   alert: (alert: ApiAlert) => void;
+  /** Heartbeat intervals and (T-053) the run budget's timer; default Node's, unref'd. Tests pass manual ones. */
   timers?: Timers;
   /**
    * The account session (WP-20: the auth provider is not chosen yet, API §12). Returns the signed-in user's ID
@@ -73,6 +76,12 @@ export type PlannerApiDeps = {
   accounts?: { userOf(request: Request): Promise<string | null> };
   /** Where a new enquiry is announced (P17). Default: the local log transport; there is no outbound email (C-44). */
   enquiries?: EnquiryTransport;
+  /**
+   * The run registry (default: one in this process, built from the configuration: buffer TTL, heartbeat). WP-14 may
+   * pass one over the job store (DM-20); a test passes its own to reach a run's handle (T-053). Either way the API hands
+   * every run its limits (budget, grace) from its own frozen configuration (review U-3, T-057): a registry can't drop them.
+   */
+  runs?: RunRegistry;
 };
 
 export type PlannerApi = {
@@ -143,7 +152,11 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
   const deps: PlannerApiDeps & { enquiries: EnquiryTransport } = { ...input, enquiries: input.enquiries ?? createLogTransport() };
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
-  const runs = createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
+  // T-053, T-057 (review U-3): every run gets its limits from the frozen configuration (planner.run.budget_s and
+  // planner.run.grace_s), whichever registry holds it, so an injected registry can't silently turn the budget off.
+  const registry = deps.runs ?? createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
+  const limits = Object.freeze({ budgetS: config.run_budget_s, graceS: config.run_grace_s });
+  const runs: RunRegistry = { start: (r) => registry.start({ ...r, limits }), get: (id) => registry.get(id), forgetPlan: (id) => registry.forgetPlan(id) };
   const pending = new Set<Promise<void>>();
   /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
   const inflight = new Map<string, Promise<void>>();
@@ -162,14 +175,29 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
   /**
    * FLAG-1, read before every model call (API §2.10). Review K-8 (decided in C-40; API v1.2 §2.10): a flag store that
    * can't be read counts as ON, so the run takes its kill-switch path (the coordinator hand-off keeps the answers) and
-   * never ends in an error. The failed read is alerted with codes and IDs only.
+   * never ends in an error. The failed read is alerted with codes and IDs only. Review U-1 (1) (T-057): the read is
+   * bounded: no answer within `planner.kill_switch.read_timeout_s` counts as unreadable too (on, FLAG_STORE_ERROR).
    */
+  const timeouts = timeoutsOf(deps.timers);
   async function killSwitchOn(where: { request_id: string; plan_id: string; run_id: string }): Promise<boolean> {
+    let timer: unknown = null;
+    const late = new Promise<'TIMEOUT'>((resolve) => {
+      timer = timeouts.setTimeout(() => resolve('TIMEOUT'), config.kill_switch_read_timeout_s * 1000);
+    });
+    const read = Promise.resolve().then(() => deps.flags.killSwitch());
     try {
-      return (await deps.flags.killSwitch()) === true;
+      const first = await Promise.race([read, late]);
+      if (first === 'TIMEOUT') {
+        read.catch(() => undefined); // a read that fails after the bound changes nothing
+        alert({ code: 'FLAG_STORE_ERROR', error: new FlagReadTimeout(), ...where });
+        return true;
+      }
+      return first === true;
     } catch (e) {
       alert({ code: 'FLAG_STORE_ERROR', error: e, ...where });
       return true;
+    } finally {
+      timeouts.clearTimeout(timer);
     }
   }
 
@@ -332,8 +360,8 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
     if (generations >= config.max_concurrent_generations) throw new ApiError('SERVICE_UNAVAILABLE', { retry_after_s: config.unavailable_retry_after_s });
     // Review J-1: the slot is taken in the same synchronous step as the check, before any await, so simultaneous
     // requests can't all pass the cap. Every exit that doesn't hand it to a run gives it back (finally below); a run
-    // gives it back when its pipeline settles. (A hung model call keeps it until WP-13's run budget and abort signal,
-    // a hard gate before the first live call: API §12.)
+    // gives it back, once, when its pipeline settles. T-053 (J-1(b) closed, API v1.2.4): a cancel or the run budget
+    // aborts a hung model call, so the pipeline settles at once and the slot comes back.
     const slot = takeSlot();
     // Review J-5: this request's daily plan is given back if no run of its own starts (a duplicate, a 5xx before the
     // stream opens) or if its run fails on our side (failRun). A user's cancel still counts.
@@ -426,6 +454,13 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
       },
       killSwitch: () => killSwitchOn({ request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }),
       cancelled: () => run.cancelRequested(),
+      // T-053 (C-39, review J-1(b)): every compose call takes the run's signal, so P16, P13 and the budget abort the call
+      // itself and the pipeline settles at once (the slot is released below).
+      callSignal: () => {
+        run.markModelCall();
+        return run.signal;
+      },
+      budgetSpent: () => run.budgetSpent(),
     };
     const pipelineDeps: PipelineDeps = {
       ...deps.pipeline,
@@ -434,25 +469,45 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
       newId: (kind) => (kind === 'plan' ? ids.plan : kind === 'itinerary' ? ids.itinerary : kind === 'trace' ? ids.trace : newId('os')),
       control,
     };
-    // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles.
+    // The run owns the slot from here (runPlanPipeline never throws synchronously): released when the pipeline settles,
+    // or at once when P16 or P13 stops the run (review U-1 (2), T-057); the release is idempotent: once either way.
     const releaseSlot = p.slot.handOver();
+    // T-057 decision (b): a compose run's budget starts with the run, so a run slow before its first model call ends in
+    // the coordinator hand-off (model_called false, as the kill switch's) at its next model-call checkpoint. A run hung
+    // outside a model call past the budget and planner.run.grace_s is ended by the watchdog: error, slot back, daily plan
+    // given back (review U-1 (3)).
+    run.armBudget();
+    run.onStuck((why) => closeStuckRun(hc, run, why, { requestId: p.requestId, releaseSlot, ...(why === 'STALL' ? { refund: p.refund } : {}) }));
     const settled: Promise<{ ok: true; result: PipelineResult } | { ok: false; error: unknown }> = runPlanPipeline(p.request, pipelineDeps, config.pipeline, p.extras ?? {})
       .then((result) => ({ ok: true as const, result }), (error: unknown) => ({ ok: false as const, error }))
       .finally(releaseSlot);
     const first = await Promise.race([settled, run.cancelled.then(() => 'cancel' as const)]);
 
     if (first === 'cancel' || (!first.ok && first.error instanceof PipelineCancelledError)) {
-      await deps.store.finishRun(ids.run, { state: 'CANCELLED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'CANCELLED' });
-      run.emit('done', cancelledData(modelCalled));
-      // P16: no version; a trace once the pipeline stops, if a model call had started.
-      const end = await settled;
-      const fault = !end.ok && !(end.error instanceof PipelineCancelledError) ? end.error : null;
-      const sofar = end.ok ? end.result.trace : end.error instanceof PipelineCancelledError ? end.error.trace : faultTrace(end.error);
-      if (fault !== null) alert({ code: 'PIPELINE_ERROR', error: fault, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
-      if (sofar !== null && sofar.attempts.length > 0) {
-        const trace = 'outcome' in sofar ? sofar : { ...sofar, outcome: null, fallback_reason: null, composition: null };
-        await deps.store.insertTrace(composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan: null, trace, cancelled: true, fault: fault === null ? null : errorName(fault), latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+      releaseSlot(); // review U-1 (2): at once, even while the pipeline is hung outside a model call
+      // A run the server closed (the watchdog, review U-1 (3)) has its terminal event and row already.
+      if (run.closedBy() !== 'SERVER') {
+        await deps.store.finishRun(ids.run, { state: 'CANCELLED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'CANCELLED' });
+        run.emit('done', cancelledData(modelCalled));
       }
+      const stalled = run.stopReason() === 'STALL';
+      // P16: no version; a trace once the pipeline stops, if a model call had started.
+      const writeTrace = async (): Promise<void> => {
+        const end = await settled;
+        const fault = !end.ok && !(end.error instanceof PipelineCancelledError) ? end.error : null;
+        const sofar = end.ok ? end.result.trace : end.error instanceof PipelineCancelledError ? end.error.trace : faultTrace(end.error);
+        if (fault !== null) alert({ code: 'PIPELINE_ERROR', error: fault, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run });
+        if (sofar !== null && sofar.attempts.length > 0) {
+          const trace = 'outcome' in sofar ? sofar : { ...sofar, outcome: null, fallback_reason: null, composition: null };
+          await deps.store.insertTrace(composeTraceRow({ id: ids.trace, plan_session_id: ids.plan, run_id: ids.run, request: p.request, plan: null, trace, cancelled: !stalled, fault: fault !== null ? errorName(fault) : stalled ? 'RunStalled' : null, latency_ms: deps.now() - p.startedMs, created_at: nowIso() }));
+        }
+      };
+      // A stalled pipeline may never settle: its late trace is written if it does, without holding the run's work.
+      if (stalled) {
+        writeTrace().catch((e: unknown) => alert({ code: 'STORE_ERROR', error: e, request_id: p.requestId, plan_id: ids.plan, run_id: ids.run }));
+        return;
+      }
+      await writeTrace();
       return;
     }
     if (!first.ok) {
@@ -529,6 +584,7 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
 
   /** A run that fails on our side: FAILED, a stream `error` (retryable), and its daily plan given back (review J-5). */
   async function failRun(run: RunHandle, refund: () => Promise<void>): Promise<void> {
+    if (run.closedBy() === 'SERVER') return; // T-057: the watchdog ended it already (its row, error and refund)
     try {
       await deps.store.finishRun(run.run_id, { state: 'FAILED', ended_at: nowIso(), last_seq: run.nextSeq(), result: 'INTERNAL_ERROR' });
     } finally {
@@ -712,6 +768,11 @@ function errorName(e: unknown): string {
 /** Names a record refused by the record-text rule in an alert (review X-5; contracts v1.5.2 §5.2 rule 4). */
 class RecordTextAlert extends Error {
   override name = 'RecordTextError';
+}
+
+/** Review U-1 (1) (T-057): a flag-store read that didn't answer within planner.kill_switch.read_timeout_s (only its name travels). */
+class FlagReadTimeout extends Error {
+  override name = 'FlagReadTimeout';
 }
 
 /** Names a ProjectionError hand-off in an alert (the pipeline handled the error itself; only its name travels). */

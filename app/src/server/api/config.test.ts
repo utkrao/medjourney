@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { DEFAULT_PIPELINE_CONFIG } from '../planner/pipeline.ts';
 import { API_SPEC, CONTRACTS_VERSION } from '../../../scripts/lib/manifest.ts';
-import { ApiStartupError, assertStartable, DEFAULT_API_CONFIG, MJ_CONTRACT, type ApiConfig } from './config.ts';
+import { ApiStartupError, assertStartable, DEFAULT_API_CONFIG, MJ_CONTRACT, RUN_BUDGET_MAX_S, type ApiConfig } from './config.ts';
 import { configWith, SYNTHETIC_CONFIG } from './test-support/config.ts';
 
 const withRender = (render: Partial<ApiConfig['pipeline']['render']>): ApiConfig => configWith({ render });
@@ -90,6 +90,15 @@ describe('assertStartable', () => {
       [3, 30, 50, 600, 15, 30, false, MJ_CONTRACT],
     );
     assert.ok(Object.isFrozen(DEFAULT_API_CONFIG));
+  });
+
+  test('T-053 and review U-4 (T-057; API v1.2.4 §2.7): planner.run.budget_s defaults to 60 [E], whole seconds from 1 to 600; grace and flag-read timeout have ranges too', () => {
+    assert.deepEqual([DEFAULT_API_CONFIG.run_budget_s, DEFAULT_API_CONFIG.run_grace_s, DEFAULT_API_CONFIG.kill_switch_read_timeout_s, RUN_BUDGET_MAX_S], [60, 2, 2, 600]);
+    // 3,000,000 s would overflow Node's timer (2^31 - 1 ms) and fire at once (the reviewer's PH3).
+    for (const run_budget_s of [0, -60, 1.5, Number.NaN, 601, 3_000_000, Number.POSITIVE_INFINITY]) assert.throws(() => assertStartable({ ...SYNTHETIC_CONFIG, run_budget_s }), /run_budget_s must be a whole number of seconds from 1 to 600/, String(run_budget_s));
+    for (const run_budget_s of [1, 60, 600]) assert.doesNotThrow(() => assertStartable({ ...SYNTHETIC_CONFIG, run_budget_s }), String(run_budget_s));
+    for (const run_grace_s of [0, 61, 0.5]) assert.throws(() => assertStartable({ ...SYNTHETIC_CONFIG, run_grace_s }), /run_grace_s must be a whole number of seconds from 1 to 60/);
+    for (const kill_switch_read_timeout_s of [0, 31, 2.5]) assert.throws(() => assertStartable({ ...SYNTHETIC_CONFIG, kill_switch_read_timeout_s }), /kill_switch_read_timeout_s must be a whole number of seconds from 1 to 30/);
   });
 
   test('T-042a cross-review X-1: MJ-Contract names the planner contracts the app adopted and the frozen API contract (no docs-only patch)', () => {

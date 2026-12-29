@@ -433,3 +433,72 @@ describe('WP-16 run controls (T-038): progress stages, kill switch before every 
     assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
   });
 });
+
+describe('T-053 (C-39, review J-1(b)): the run signal and the run budget in the pipeline', () => {
+  const REPORTED = { input_tokens: 4900, cache_read_input_tokens: 1600 };
+  const USAGE = { input_tokens: 4900, output_tokens: 0, cache_read_input_tokens: 1600, cache_creation_input_tokens: 0 };
+  /** Lets the pipeline run until its transport holds `n` calls in flight (event-loop turns, no real waiting). */
+  async function untilInFlight(h: ReturnType<typeof harness>, n: number): Promise<void> {
+    for (let i = 0; i < 200 && h.transport.inFlight() < n; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(h.transport.inFlight(), n, 'the call is in flight');
+  }
+  const hanging = [{ route: 'compose' as const, response: endTurn(compE01), hang: true, reported_usage: REPORTED }];
+
+  test('the budget fires during a hanging call: the call is aborted (the transport sees it), the run hands off (RUN_BUDGET), the attempt is on record with the reported usage', { timeout: 10_000 }, async () => {
+    const ctl = new AbortController();
+    let spent = false;
+    let asks = 0;
+    const h = harness({ recordings: hanging, countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const run = runPlanPipeline(clone(requestE01), { ...h.deps, control: { cancelled: () => false, budgetSpent: () => spent, callSignal: () => { asks++; return ctl.signal; } } }, config());
+    await untilInFlight(h, 1);
+    spent = true;
+    ctl.abort();
+    const { plan, trace } = await run;
+    assert.deepEqual([plan.outcome, plan.notices.map((n) => n.code), plan.generated_by.mode, plan.validation], ['COORDINATOR_FALLBACK', ['COORDINATOR_FALLBACK'], 'COORDINATOR', { passed: false, attempts: 1, checks_run: [], failures: [] }]);
+    assert.deepEqual([trace.fallback_reason, trace.attempts.map((a) => [a.attempt, a.aborted, a.stop_reason, a.requested_model, a.usage])], ['RUN_BUDGET', [[1, 'BUDGET', null, 'claude-opus-5-5', USAGE]]]);
+    assert.deepEqual([h.transport.calls.length, h.transport.aborted, h.transport.inFlight(), asks], [1, [0], 0, 1]);
+    assert.deepEqual(validatorDeps.checker.check('RenderedPlan.v1.json', plan), []);
+  });
+
+  test('a cancel during a hanging call aborts it too: PipelineCancelledError with the aborted attempt (CANCEL) and its usage, no further attempt', { timeout: 10_000 }, async () => {
+    const ctl = new AbortController();
+    let cancelled = false;
+    const h = harness({ recordings: [...hanging, { route: 'compose', response: endTurn(compE01) }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const run = runPlanPipeline(clone(requestE01), { ...h.deps, control: { cancelled: () => cancelled, budgetSpent: () => false, callSignal: () => ctl.signal } }, config());
+    await untilInFlight(h, 1);
+    cancelled = true;
+    ctl.abort();
+    await assert.rejects(run, (e: unknown) => {
+      assert.ok(e instanceof PipelineCancelledError);
+      assert.deepEqual(e.trace.attempts.map((a) => [a.aborted, a.usage]), [['CANCEL', USAGE]]);
+      return true;
+    });
+    assert.deepEqual([h.transport.calls.length, h.transport.aborted, h.transport.remaining()], [1, [0], 1]);
+  });
+
+  test('a budget spent between a call and its retry: no retry is sent; attempt 1 and its failures stay on record', { timeout: 10_000 }, async () => {
+    let spent = false;
+    let reads = 0;
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(injection), times: 3 }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const ctl = new AbortController();
+    const { plan, trace } = await runPlanPipeline(clone(requestE01), { ...h.deps, control: { killSwitch: () => { if (++reads === 2) spent = true; return false; }, budgetSpent: () => spent, callSignal: () => ctl.signal } }, config());
+    assert.deepEqual([h.transport.calls.length, trace.fallback_reason, trace.attempts.length, trace.attempts[0]?.aborted, plan.validation.attempts], [1, 'RUN_BUDGET', 1, undefined, 1]);
+    assert.ok(plan.validation.failures.length > 0 && plan.validation.failures.every((f) => f.attempt === 1));
+    assert.equal(plan.generated_by.model, 'claude-opus-5-5', 'the call that was made is recorded');
+  });
+
+  test('the kill switch still wins: switched on and the budget spent before a retry → KILL_SWITCH, no call', { timeout: 10_000 }, async () => {
+    let reads = 0;
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(injection), times: 3 }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const { plan, trace } = await runPlanPipeline(clone(requestE01), { ...h.deps, control: { killSwitch: () => ++reads > 1, budgetSpent: () => reads > 1, callSignal: () => new AbortController().signal } }, config());
+    assert.deepEqual([h.transport.calls.length, trace.fallback_reason, plan.notices.map((n) => n.code)], [1, 'KILL_SWITCH', ['KILL_SWITCH']]);
+  });
+
+  test('a signal that fired before the call (no budget flag) sends nothing and leaves no attempt; the run hands off', { timeout: 10_000 }, async () => {
+    const ctl = new AbortController();
+    ctl.abort();
+    const h = harness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], countryConfig: csE01, candidates: csE01, ids: E01_IDS });
+    const { plan, trace } = await runPlanPipeline(clone(requestE01), { ...h.deps, control: { callSignal: () => ctl.signal } }, config());
+    assert.deepEqual([h.transport.calls.length, trace.attempts.length, trace.fallback_reason, plan.outcome], [0, 0, 'RUN_BUDGET', 'COORDINATOR_FALLBACK']);
+  });
+});
