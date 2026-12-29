@@ -1,6 +1,6 @@
 # MedJourney app
 
-The MedJourney product code: one TypeScript monolith (ADR-001). **Branches, CI, merge after QA** (F-36(2); F-42(2) applies it in the current environment too): work happens on branches pushed to the founder's private GitHub repository, GitHub Actions runs the gate on every push and pull request (`.github/workflows/check.yml`), and the CEO merges only after QA and a green run. Production deploys only with the founder's explicit go-ahead (F-36(3)). *Current environment only (F-42): specialists don't push; the CEO does.*
+The MedJourney product code: one TypeScript monolith (ADR-001). **Branches, CI, merge after QA** (F-36(2); F-42(2) applies it in the current environment too): work happens on branches pushed to the founder's private GitHub repository, GitHub Actions runs the gate on every push and pull request (`.github/workflows/check.yml`), and the CEO merges only after QA and a green run. In the founder's setup, previews hold synthetic data only and every production deploy needs the founder's explicit go-ahead (F-36(3)). *Current environment only (F-42): no deploys; specialists don't push; the CEO does.*
 
 The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.5.4/` (WP-02; contracts v1.5 since T-041, v1.5.4 since the T-042 fix pass 2), and the planner eval set, frozen into `evals/v1.4.1/` with its README, coverage and rubric (WP-09; T-041, H-8).
 
