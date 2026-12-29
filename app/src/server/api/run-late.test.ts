@@ -1,12 +1,16 @@
 // T-061 (F-44; QA T-058's V-1, V-2, V-3, V-4): late answers, late writes and an EMERGENCY notice near a cancel.
 // - V-2 (b): a run the server ended during its closing write keeps its paid call's trace, written alone; no late row or
 //   version lands (V-2 (a), the store refuses writes of an ended run); V-4: no late USER row.
+// - V-1: an answer that comes back after the budget is never used, also from a model interface that ignores its signal.
+// - V-3: an EMERGENCY notice that resolved with a cancel is still shown (a); it goes out before its row is written, so a
+//   slow write and the cancel grace can't hold it back (b). C-54's rule stands: anything else after a cancel is dropped.
 // Hangs are gates the test opens late; time moves on the harness clock only; every test has a 10 s timeout (U-9).
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Recording } from '../../llm/replay.ts';
-import { endTurn } from '../../llm/test-support/recordings.ts';
+import { endTurn, toolCall } from '../../llm/test-support/recordings.ts';
+import type { LlmResult } from '../../llm/types.ts';
 import { createMemoryStore } from './memory-store.ts';
 import type { PlanStore } from './store.ts';
 import { apiChecker, streamProblems } from './test-support/api-contracts.ts';
@@ -206,5 +210,78 @@ describe('review V-1 (T-058, T-061): an answer that comes back after the budget 
     assert.equal((await h.store.getItinerary(PLAN))?.current_version_n, 1, 'no version from the late answer');
     const [t] = (await h.store.listTraces(PLAN)).filter((x) => x.stage === 'REGENERATE');
     assert.deepEqual([t?.output, (t?.validation as { aborted?: unknown }).aborted, t?.input_tokens], [null, [{ call: 1, attempt: 1, cause: 'BUDGET' }], 4900]);
+  });
+});
+
+describe('review V-3 (T-058, T-061): an EMERGENCY notice near a cancel reaches the person (C-54)', () => {
+  const ASK = 'What should we do next?';
+  /** P5 whose chat answer is `code`'s show_notice; the cancel lands as the answer comes back ('sync': before the wrapper returns; 'microtask': one microtask after). */
+  async function cancelWithAnswer(code: string, when: 'sync' | 'microtask') {
+    let h: ReturnType<typeof apiHarness> | undefined;
+    const p = await planned([{ route: 'chat', response: toolCall('show_notice', { code }) }], {
+      runRegistry: true,
+      llm: (inner) => ({
+        ...inner,
+        chat: async (r, o): Promise<LlmResult> => {
+          const out = await inner.chat(r, o); // the model's answer is in hand
+          const run = await h?.store.activeRun(PLAN);
+          const handle = h?.runs?.get(run?.id as string);
+          if (when === 'sync') handle?.requestCancel();
+          else queueMicrotask(() => handle?.requestCancel());
+          return out;
+        },
+      }),
+    });
+    h = p.h;
+    const res = await p.chat(ASK);
+    const list = await readEvents(res.body);
+    valid(list);
+    await p.h.api.idle();
+    return { h: p.h, list, runId: res.headers.get('mj-run-id') as string, rows: (await p.h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => [m.role, m.notice_code]) };
+  }
+
+  for (const when of ['sync', 'microtask'] as const) {
+    test(`(a) the cancel lands ${when === 'sync' ? 'with' : 'one microtask after'} the answer: an EMERGENCY show_notice is still shown (ALERT) and stored, done NOTICE_SHOWN; a CLINICAL_QUESTION in the same spot is dropped (CANCELLED)`, { timeout: 10_000 }, async () => {
+      const em = await cancelWithAnswer('EMERGENCY', when);
+      assert.deepEqual([kinds(em.list), (em.list.find((e) => e.type === 'notice')?.data as { presentation: string }).presentation, (em.list.at(-1)?.data as { no_change_reason: string }).no_change_reason], [['message:USER', 'notice:EMERGENCY', 'done'], 'ALERT', 'NOTICE_SHOWN']);
+      assert.deepEqual([em.rows, (await em.h.store.getRun(em.runId))?.state, em.h.runs?.get(em.runId)?.cancelRequested()], [[['USER', null], ['NOTICE', 'EMERGENCY']], 'DONE', true]);
+      const cq = await cancelWithAnswer('CLINICAL_QUESTION', when);
+      assert.deepEqual([kinds(cq.list), (cq.list.at(-1)?.data as { result: string }).result, cq.rows], [['message:USER', 'done'], 'CANCELLED', [['USER', null]]]);
+    });
+  }
+
+  test('(b) EMERGENCY in hand, P16, and its NOTICE row write held past planner.run.grace_s: the ALERT has gone out before the server ends the turn (done CANCELLED); the late row is refused and alerted; the trace is kept', { timeout: 10_000 }, async () => {
+    const hold = holding('appendMessages');
+    hold.when = (n) => n === 2; // the turn's NOTICE row
+    const { h, chat, cookie } = await planned([{ route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], { store: hold.store });
+    const res = await chat(ASK);
+    const runId = res.headers.get('mj-run-id') as string;
+    const read = readEvents(res.body);
+    await hold.reached;
+    const cancel = await h.api.handle(new Request(`${ORIGIN}/api/v1/plans/${PLAN}/runs/${runId}/cancel`, { method: 'POST', headers: { origin: ORIGIN, 'idempotency-key': h.newKey(), cookie } }));
+    assert.equal(cancel.status, 202);
+    h.advance(2_000);
+    const list = await read;
+    valid(list);
+    assert.deepEqual([kinds(list), (list.find((e) => e.type === 'notice')?.data as { presentation: string }).presentation, (list.at(-1)?.data as { result: string }).result], [['message:USER', 'notice:EMERGENCY', 'done'], 'ALERT', 'CANCELLED']);
+    hold.held.open();
+    await h.api.idle();
+    assert.deepEqual((await hold.inner.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => m.role), ['USER'], 'the run had ended: the store refuses the late row (V-2 (a))');
+    assert.deepEqual(h.alerts.map((a) => a.code), ['STORE_ERROR'], 'the missing EMERGENCY row is alerted');
+    const traces = (await hold.inner.listTraces(PLAN)).filter((t) => t.stage === 'CHAT');
+    assert.deepEqual(traces.map((t) => [(t.flags as { notice_code: string }).notice_code, (t.flags as { cancelled: boolean }).cancelled]), [['EMERGENCY', true]]);
+  });
+
+  test('(b) the EMERGENCY NOTICE row\'s write fails (no cancel): the ALERT still reaches the person; the failure is alerted; the turn ends NOTICE_SHOWN, run DONE, trace stored', { timeout: 10_000 }, async () => {
+    const inner = createMemoryStore();
+    let appends = 0;
+    const store: PlanStore = { ...inner, async appendMessages(rows) { if (++appends === 2) throw new Error('synthetic store failure'); return inner.appendMessages(rows); } };
+    const { h, chat } = await planned([{ route: 'chat', response: toolCall('show_notice', { code: 'EMERGENCY' }) }], { store });
+    const res = await chat(ASK);
+    const list = await readEvents(res.body);
+    valid(list);
+    assert.deepEqual([kinds(list), (list.at(-1)?.data as { no_change_reason: string }).no_change_reason], [['message:USER', 'notice:EMERGENCY', 'done'], 'NOTICE_SHOWN']);
+    await h.api.idle();
+    assert.deepEqual([h.alerts.map((a) => a.code), (await inner.getRun(res.headers.get('mj-run-id') as string))?.state, (await inner.listTraces(PLAN)).filter((t) => t.stage === 'CHAT').length], [['STORE_ERROR'], 'DONE', 1]);
   });
 });

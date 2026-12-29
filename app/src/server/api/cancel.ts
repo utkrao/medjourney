@@ -19,6 +19,24 @@ export class RunCancelled extends Error {
   readonly after: (() => Promise<void>)[] = [];
   /** A model call had started in this run (the `done` event's `model_called`). */
   modelCalled = false;
+  /**
+   * Review V-3 (a) (T-058, T-061): the call's answer when it resolved with, or just before, the cancel (in the same
+   * macrotask), so the caller can still apply C-54's rule (an EMERGENCY notice that arrived before the cancel is shown).
+   * Anything else in it is dropped (R-1); it is traced by `after` as before.
+   */
+  arrived: LlmResult | null = null;
+}
+
+/**
+ * Review V-3 (a): the call's answer if it settles within the current macrotask (it resolved with, or just before, the
+ * cancel: its resolution is only a few microtasks behind), else null. A call still pending after that, or one the abort
+ * rejected, gives null. One event-loop turn, never a timer: no clock is involved.
+ */
+async function arrivedWithCancel(call: Promise<LlmResult>): Promise<LlmResult | null> {
+  let got: LlmResult | null = null;
+  call.then((value) => { got = value; }, () => undefined);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  return got;
 }
 
 /**
@@ -96,7 +114,11 @@ export async function untilCancelled(run: RunHandle, start: (signal: AbortSignal
     });
     return e;
   };
-  if (first === 'cancel') throw cancelled();
+  if (first === 'cancel') {
+    const e = cancelled();
+    e.arrived = await arrivedWithCancel(call); // V-3 (a)
+    throw e;
+  }
   if ('error' in first) {
     if (!(first.error instanceof LlmAbortedError)) throw first.error;
     if (run.cancelRequested()) throw cancelled();
@@ -107,6 +129,7 @@ export async function untilCancelled(run: RunHandle, start: (signal: AbortSignal
     const e = new RunCancelled();
     e.modelCalled = true;
     const value = first.value;
+    e.arrived = value; // V-3 (a): the caller may still show an EMERGENCY notice (C-54)
     e.after.push(async () => onLate(value, null));
     throw e;
   }

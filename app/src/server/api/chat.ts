@@ -264,21 +264,30 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   };
   const end = async (rows: PlanMessageRecord[], events: { type: PlanEvent['type']; data: PlanEvent['data'] }[], done: DoneData, trace: AiTraceRecord | null): Promise<void> => {
     if (run.closedBy() === 'SERVER') return traceAlone(trace);
+    // Review V-3 (b) (T-058, T-061): an EMERGENCY notice goes out before its row is written, so a slow or failed write
+    // (or the server ending the turn while it waits: the cancel grace, the watchdog) can never keep the ALERT from the
+    // person. The row follows; if it can't be stored, that is alerted, never thrown, as on the screened emergency route.
+    const urgent = events.filter((e) => e.type === 'notice' && (e.data as { code?: unknown }).code === 'EMERGENCY');
+    for (const e of urgent) run.emit(e.type, e.data);
     try {
       if (rows.length > 0) await hc.deps.store.appendMessages(rows);
     } catch (e) {
+      if (urgent.length > 0) hc.alert({ code: 'STORE_ERROR', error: e, ...where }); // shown, but its row is missing
       // Review R-4: P13 erased the plan meanwhile (the run was aborted): the paid call's trace goes alone (stored erased
       // by the store's tombstone), and the run ends quietly. V-2 (T-061): so does a run the server ended while this
       // write waited (the store refuses rows of an ended run).
-      if (!run.cancelRequested()) throw e;
-      if (run.closedBy() === 'SERVER') return traceAlone(trace);
-      if (trace !== null) await hc.deps.store.insertTrace(trace).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
-      return;
+      if (run.cancelRequested()) {
+        if (run.closedBy() === 'SERVER') return traceAlone(trace);
+        if (trace !== null) await hc.deps.store.insertTrace(trace).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
+        return;
+      }
+      if (urgent.length === 0) throw e;
+      // V-3 (b): the EMERGENCY notice is out; the turn ends as it would have, its row's failure alerted above.
     }
     // V-2 (b): the server ended the turn while the rows were being written (they landed first): the run row is the
     // server's now, so the trace goes alone, never with a second end of the run.
     if (run.closedBy() === 'SERVER') return traceAlone(trace);
-    for (const e of events) run.emit(e.type, e.data);
+    for (const e of events) if (!urgent.includes(e)) run.emit(e.type, e.data);
     try {
       await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: done.result, terminal: done as unknown as Record<string, unknown> }, trace);
     } catch (e) {
@@ -355,14 +364,20 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
           else if (aborted !== null) stopped.push({ ...aborted, cause: 'CANCEL', call: callNo });
         });
       } catch (e) {
-        if (e instanceof RunBudgetSpent) {
+        if (e instanceof RunCancelled && e.arrived !== null && emergencyNoticeIn(e.arrived)) {
+          // Review V-3 (a) (T-058, T-061): an EMERGENCY show_notice that resolved with the cancel goes on to the
+          // closing check, where C-54's rule (cancelOutranked) shows and stores it. Anything else is dropped (R-1).
+          r = e.arrived;
+        } else if (e instanceof RunBudgetSpent) {
           // T-053: the run budget is spent: the turn ends in the TURN fallback (or, after a stored change, with the change).
           if (e.call !== null) stopped.push({ ...e.call, cause: 'BUDGET', call: callNo });
           return { kind: 'fallback', reason: 'RUN_BUDGET' };
+        } else if (!(e instanceof LlmTransportError)) {
+          throw e;
+        } else {
+          transportError = e.code;
+          return { kind: 'fallback', reason: 'TRANSPORT_ERROR' };
         }
-        if (!(e instanceof LlmTransportError)) throw e;
-        transportError = e.code;
-        return { kind: 'fallback', reason: 'TRANSPORT_ERROR' };
       }
       calls.push(r);
       if (r.stop_reason === 'refusal') return { kind: 'fallback', reason: 'REFUSAL' };
@@ -498,6 +513,13 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
  */
 export function cancelOutranked(outcome: { kind: string; code?: NoticeCode }, run: Pick<RunHandle, 'ended'>): boolean {
   return outcome.kind === 'notice' && outcome.code === 'EMERGENCY' && !run.ended();
+}
+
+/** Review V-3 (a) (T-061): the answer's (first) `show_notice` asks for EMERGENCY, and it is no refusal. */
+function emergencyNoticeIn(r: LlmResult): boolean {
+  if (r.refusal !== null) return false;
+  const notice = r.tool_calls.find((c) => c.name === 'show_notice');
+  return (notice?.input as { code?: unknown } | null | undefined)?.code === 'EMERGENCY';
 }
 
 /**
