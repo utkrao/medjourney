@@ -46,7 +46,8 @@ const SSH_KEY_FILE = /^id_(?:rsa|dsa|ecdsa|ed25519)/i;
  * Why a path must never be committed, or null if it may be.
  * Blocks `.env*` in any path segment (only a file named exactly `.env.example`
  * is allowed), private-key and certificate-store files, SSH key files, and the
- * reserved names `secrets` and `credentials*` (the agent sandbox can't read them).
+ * reserved names `secrets` and `credentials*` (never used in this repository; current environment
+ * only (F-42): the agent sandbox can't read them either).
  */
 export function checkPath(path: string): string | null {
   const segments = path.split('/');

@@ -1,5 +1,5 @@
 // Static tests for the WP-11 migrations (T-024). Nothing executes SQL here: no Postgres,
-// no packages until FA-9 and WP-14. db/test-support/sql.ts reads the files and simulates
+// no packages until WP-14 (T-052). db/test-support/sql.ts reads the files and simulates
 // what a database would check (object order, foreign keys, drops), and these tests check
 // the Data Model v1 tables, the §8 order, indexes and checks, the append-only protection,
 // up/down symmetry, the money rule, the DM register and the synthetic-data rule.

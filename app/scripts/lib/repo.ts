@@ -20,7 +20,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
 
 /**
  * Reserved for Playwright (WP-18). Its `.ts` files need packages, so the
- * erasable-syntax import check skips this folder until the registry opens.
+ * erasable-syntax import check skips this folder until WP-18 brings its packages.
  */
 export const RESERVED_TS_DIRS = ['tests/e2e'] as const;
 

@@ -42,7 +42,8 @@ check_node() {
 }
 
 # F-22 (option B): hooks run per command, `git -c core.hooksPath=<path> commit|merge`, so
-# nothing agent-written runs automatically outside the sandbox. <path> is app/scripts/hooks in
+# nothing agent-written runs automatically when anyone runs git without the flag (F-22's safety
+# reason, kept by F-40(2)). <path> is app/scripts/hooks in
 # the whole-folder repository (F-34) and scripts/hooks when app/ is the repository root; the
 # rule lives in scripts/check-hooks.sh (T-048), which tests run in both layouts.
 
