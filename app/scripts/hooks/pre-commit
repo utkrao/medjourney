@@ -11,7 +11,7 @@
 # 1. Blocks staged paths that must never be committed, anywhere in the repository:
 #    .env* (except a file named exactly .env.example), key and certificate files,
 #    reserved names.
-# 2. Exports the whole index (exactly what will be committed) to a temporary folder
+# 2. Exports the whole index (exactly what will be committed, skip-worktree entries too) to a temporary folder
 #    inside the git dir and runs check.sh in the export's app/ folder, with
 #    MJ_SNAPSHOT_TOP naming the export. Unstaged edits and untracked files can't make
 #    a broken commit pass. The secret scan reads the staged contents of every file in
@@ -40,7 +40,9 @@ fi
 git_dir=$(git rev-parse --absolute-git-dir)
 snap=$(mktemp -d "$git_dir/mj-precommit.XXXXXX")
 trap 'rm -rf "$snap"' EXIT HUP INT TERM
-git checkout-index --all --prefix="$snap/"
+# --ignore-skip-worktree-bits: entries with the skip-worktree bit (sparse checkouts,
+# `git update-index --skip-worktree`) are staged content too (T-055 S-1).
+git checkout-index --all --ignore-skip-worktree-bits --prefix="$snap/"
 
 # The snapshot is not a git work tree; stop git env vars leaking into it.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR

@@ -9,7 +9,7 @@ The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney 
 ## Requirements
 
 - **Node 26** (`.nvmrc`). No packages: everything runs on Node built-ins (ADR-011). Node runs `.ts` files directly by stripping types. There is **no type-checker** until WP-12, so the tests and the erasable-syntax check carry that load.
-- git.
+- git with `checkout-index --ignore-skip-worktree-bits` (2.36 or later [VERIFY]; the pre-commit export uses it, T-055 S-1).
 
 ## Run the checks
 

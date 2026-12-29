@@ -124,6 +124,27 @@ export function hookSuite(layout: Layout): void {
         await tidy(ctx, [`${ctx.repo.prefix}GATE-FAIL`]);
       });
 
+      test('blocked: a key-like string in a staged entry with the skip-worktree bit (T-055 S-1)', async () => {
+        const head = await ctx.repo.head();
+        const rel = `${dirname(ctx.repo.other)}/skip-worktree.md`;
+        await stage(ctx, rel, `key: ${FAKE_TOKEN}\n`);
+        assert.equal((await ctx.repo.git(['update-index', '--skip-worktree', rel])).status, 0);
+        const why = new RegExp(`BLOCKED: ${esc(rel)}:1: possible GitHub token`);
+        await blocked(ctx, await ctx.repo.commit('docs(test): key in a skip-worktree entry'), why, head);
+        await ctx.repo.git(['update-index', '--no-skip-worktree', rel]);
+        await tidy(ctx, [rel]);
+      });
+
+      test('blocked: a failing gate from a staged entry with the skip-worktree bit (T-055 S-1)', async () => {
+        const head = await ctx.repo.head();
+        const rel = `${ctx.repo.prefix}GATE-FAIL`;
+        await stage(ctx, rel, 'staged, skip-worktree\n');
+        assert.equal((await ctx.repo.git(['update-index', '--skip-worktree', rel])).status, 0);
+        await blocked(ctx, await ctx.repo.commit('test(test): failing gate, skip-worktree'), /stub gate: GATE-FAIL is in the snapshot/, head);
+        await ctx.repo.git(['update-index', '--no-skip-worktree', rel]);
+        await tidy(ctx, [rel]);
+      });
+
       test('a staged fix passes while unstaged and untracked breakage in the working tree is ignored', async () => {
         await stage(ctx, ctx.repo.other, 'Synthetic notes, fixed.\n');
         ctx.repo.write(ctx.repo.other, `Synthetic notes.\nkey: ${FAKE_TOKEN}\n`);
