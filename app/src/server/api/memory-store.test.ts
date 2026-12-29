@@ -200,4 +200,27 @@ describe('in-memory PlanStore: WP-16 part 2 tables (plan_messages, runs of P5 an
     assert.deepEqual([(await store2.getRun('run_SYN_c9'))?.terminal, (await store2.getTrace('trc_SYN_c9'))?.stage], [{ result: 'NO_CHANGE' }, 'CHAT']);
     await assert.rejects(store2.finishRunWithTrace('run_SYN_c9', { state: 'DONE', ended_at: T0, last_seq: 3, result: 'NO_CHANGE', terminal: null }, null), StoreConstraintError);
   });
+
+  test('review V-2 (T-058, T-061): a run that is no longer RUNNING takes no chat row and no version, in the same step; its trace insert stays allowed', { timeout: 10_000 }, async () => {
+    const v2 = (id: string) => version({ id, n: 2, parent_n: 1, created_by: 'USER', ai_trace_id: null, diff: { schema_version: 'PlanDiff.v1', from_version: 1, to_version: 2, cause: { action: 'SET_LOCK' }, undoable: true, changes: [], totals: [] }, plan: { ...clone(planE01), version: 2, parent_version: 1, created_by: 'USER' } });
+    for (const state of ['DONE', 'CANCELLED', 'FAILED'] as const) {
+      const store = createMemoryStore();
+      await store.beginCompose(begin());
+      await store.commitCompose({ version: version({ ai_trace_id: 'trc_SYN_one' }), trace: trace(), run: { id: 'run_SYN_one', ended_at: T0, last_seq: 1 } });
+      await store.beginRun({ run: chatRun('run_SYN_v2'), idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00020', 'run_SYN_v2'), chatTurn: true });
+      await store.appendMessages([row({ id: 'pmsg_SYN_v2a', run_id: 'run_SYN_v2' })]); // RUNNING: accepted
+      await store.finishRun('run_SYN_v2', { state, ended_at: T0, last_seq: 2, result: state === 'DONE' ? 'NO_CHANGE' : state === 'CANCELLED' ? 'CANCELLED' : 'INTERNAL_ERROR' });
+      await assert.rejects(store.appendMessages([row({ id: 'pmsg_SYN_v2b', run_id: 'run_SYN_v2', role: 'ASSISTANT', text_redacted: null, redaction_counts: null, text: 'x', text_shown: 'x', model_called: true })]), StoreConstraintError, `${state}: no row`);
+      await assert.rejects(store.appendRunVersion({ version: v2('ver_SYN_v2'), trace: null, run_id: 'run_SYN_v2' }), StoreConstraintError, `${state}: no version`);
+      assert.deepEqual([(await store.listMessages('pln_SYN_one', { afterTurn: null, limit: 9 })).map((m) => m.id), (await store.getItinerary('pln_SYN_one'))?.current_version_n], [['pmsg_SYN_v2a'], 1], state);
+      await store.insertTrace(trace({ id: 'trc_SYN_v2', stage: 'CHAT', run_id: 'run_SYN_v2', attempts: 1 }));
+      assert.equal((await store.getTrace('trc_SYN_v2'))?.run_id, 'run_SYN_v2', `${state}: the paid call's trace is still written`);
+    }
+    // A RUNNING run's version is accepted (the P7 path).
+    const store = createMemoryStore();
+    await store.beginCompose(begin());
+    await store.commitCompose({ version: version({ ai_trace_id: 'trc_SYN_one' }), trace: trace(), run: { id: 'run_SYN_one', ended_at: T0, last_seq: 1 } });
+    await store.beginRun({ run: { ...chatRun('run_SYN_r7'), kind: 'REGENERATE' as const }, idempotency: key('01JFZ8Q4W5T7RS9ABCDEF00021', 'run_SYN_r7'), chatTurn: false });
+    assert.deepEqual(await store.appendRunVersion({ version: v2('ver_SYN_r7'), trace: null, run_id: 'run_SYN_r7' }), { created: true });
+  });
 });

@@ -316,7 +316,10 @@ export type PlanStore = {
    * one transaction. Another running run never refuses it. Returns the turn number the rows were filed under.
    */
   recordScreenedTurn(input: { run: RunRecord; idempotency: IdempotencyRecord; messages: Omit<PlanMessageRecord, 'turn_n'>[] }): Promise<{ created: true; turn_n: number } | { created: false; existing: IdempotencyRecord }>;
-  /** Appends chat rows (never updated). */
+  /**
+   * Appends chat rows (never updated). Review V-2 (T-058, T-061): a row of a run that is no longer RUNNING is refused in
+   * the same step (the server may have ended the run while the write waited); only the trace insert stays allowed.
+   */
   appendMessages(rows: readonly PlanMessageRecord[]): Promise<void>;
   /** Oldest first; `afterTurn` (exclusive) pages forward. */
   listMessages(planSessionId: string, page: { afterTurn: number | null; limit: number }): Promise<PlanMessageRecord[]>;
@@ -324,8 +327,12 @@ export type PlanStore = {
   finishRunWithTrace(runId: string, end: { state: Exclude<RunState, 'RUNNING'>; ended_at: IsoDateTime; last_seq: number; result: string; terminal: Record<string, unknown> | null }, trace: AiTraceRecord | null): Promise<void>;
   /** P8: version n = current + 1 and its JSON key, in one transaction; nothing is written if the key exists or `version.parent_n` is no longer current. */
   commitVersion(p: { version: VersionRecord; idempotency: IdempotencyRecord }): Promise<CommitVersionResult>;
-  /** P7 (and a P5 change): version n = current + 1 and the run's trace (if a model was called), in one transaction; nothing is written if `version.parent_n` is no longer current. */
-  appendRunVersion(p: { version: VersionRecord; trace: AiTraceRecord | null }): Promise<{ created: true } | { created: false; current_version: number | null }>;
+  /**
+   * P7 (and a P5 change, a P10 recompute): version n = current + 1 and the run's trace (if a model was called), in one
+   * transaction; nothing is written if `version.parent_n` is no longer current. Review V-2 (T-058, T-061): refused when
+   * `run_id`'s run is no longer RUNNING (the server ended it while the write waited).
+   */
+  appendRunVersion(p: { version: VersionRecord; trace: AiTraceRecord | null; run_id: string }): Promise<{ created: true } | { created: false; current_version: number | null }>;
   /**
    * P13 (API §4 P13; DM-17; review J-10): delete the session's messages, versions (with their working sets), runs,
    * keys, itinerary and the session (with its inputs); rewrite its traces to metrics only (metricsOnly); append the C8

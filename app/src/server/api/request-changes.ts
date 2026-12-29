@@ -290,7 +290,7 @@ async function startRecompute(hc: HandlerContext, p: Common & { current: Version
     if (!run.ended()) run.emit('error', { code: 'INTERNAL_ERROR', retryable: true, retry_after_s: null });
   };
   const work = (async () => {
-    const stored = await hc.deps.store.appendRunVersion({ version, trace: null });
+    const stored = await hc.deps.store.appendRunVersion({ version, trace: null, run_id: runId });
     if (!stored.created) return fail(); // another change landed first (a P8, P9 or P11 between the checks and the run)
     for (const e of events) run.emit(e.type, e.data);
     await endRun(hc, run, versionCreatedData(plan, false), 'VERSION_CREATED');

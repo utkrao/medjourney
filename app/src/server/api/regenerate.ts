@@ -201,7 +201,7 @@ async function regenerateSlotRun(hc: HandlerContext, run: RunHandle, p: SlotInpu
   checkpoint(run); // review R-1: nothing is stored after a cancel
   let stored: Awaited<ReturnType<typeof hc.deps.store.appendRunVersion>>;
   try {
-    stored = await hc.deps.store.appendRunVersion({ version, trace });
+    stored = await hc.deps.store.appendRunVersion({ version, trace, run_id: run.run_id });
   } catch (e) {
     if (run.cancelRequested()) throw new RunCancelled(); // review R-4: P13 erased the plan meanwhile; the trace goes alone
     throw e;
