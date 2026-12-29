@@ -151,3 +151,60 @@ describe('review V-4 (T-058, T-061): a P5 turn ended while hung in listMessages 
     assert.deepEqual([h.alerts.map((a) => a.code), h.transport.calls.filter((c) => c.route === 'chat').length], [['RUN_STALLED'], 0]);
   });
 });
+
+describe('review V-1 (T-058, T-061): an answer that comes back after the budget is never used, whatever model interface produced it', () => {
+  const T03 = { option_set_id: 'opt_A', slot: 'STAY_RECOVERY', candidate_id: 'stay_ccu_T03', reason_codes: ['LOWEST_RANGE'], explanation: 'A lower cost stay.' };
+  /** Moves past the 60 s budget, then lets the held model answer at 61 s (before the watchdog's 62 s). */
+  async function answerAt61(h: ReturnType<typeof apiHarness>, late: { open(): void }): Promise<void> {
+    for (let i = 0; i < 20; i++) await turn();
+    h.advance(60_000);
+    h.advance(1_000);
+    late.open();
+  }
+
+  test('P1: a model that ignores its signal answers at 61 s: the answer is not used; the stored version is the COORDINATOR_FALLBACK hand-off; the call is on record (aborted BUDGET, its usage)', { timeout: 10_000 }, async () => {
+    const late = gate();
+    const h = apiHarness({ recordings: [{ route: 'compose', response: endTurn(compE01) }], llm: (inner) => ({ ...inner, compose: async (r) => { await late.wait; return inner.compose(r); } }) });
+    const res = await h.create();
+    const read = readEvents(res.body);
+    await answerAt61(h, late);
+    const list = await read;
+    valid(list);
+    assert.deepEqual([kinds(list).filter((k) => k !== 'progress'), (list.at(-1)?.data as { outcome: string }).outcome], [['notice:COORDINATOR_FALLBACK', 'done'], 'COORDINATOR_FALLBACK']);
+    await h.api.idle();
+    const v1 = await h.store.getVersion('iti_SYN_2', 1);
+    assert.deepEqual([v1?.plan.outcome, v1?.plan.generated_by.mode, v1?.plan.options.length], ['COORDINATOR_FALLBACK', 'COORDINATOR', 0], 'no AI_DRAFT plan from the late answer');
+    const [t] = await h.store.listTraces(res.headers.get('mj-plan-id') as string);
+    assert.deepEqual([t?.attempts, (t?.flags as { fallback_reason: string }).fallback_reason, (t?.validation as { attempts: { aborted?: string }[] }).attempts[0]?.aborted, t?.input_tokens, t?.output], [1, 'RUN_BUDGET', 'BUDGET', 4900, null]);
+  });
+
+  test('P5: a chat model that ignores its signal answers at 61 s: no reply sent or stored; the TURN fallback; the call is on record (stopped, BUDGET, its usage)', { timeout: 10_000 }, async () => {
+    const late = gate();
+    const { h, chat } = await planned([{ route: 'chat', response: endTurn('You can compare the options in your plan.') }], { llm: (inner) => ({ ...inner, chat: async (r) => { await late.wait; return inner.chat(r); } }) });
+    const res = await chat('What are my options?');
+    const read = readEvents(res.body);
+    await answerAt61(h, late);
+    const list = await read;
+    valid(list);
+    assert.deepEqual([kinds(list), (list.at(-1)?.data as { no_change_reason: string }).no_change_reason], [['message:USER', 'notice:COORDINATOR_FALLBACK', 'done'], 'FALLBACK']);
+    await h.api.idle();
+    assert.deepEqual((await h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => m.role), ['USER', 'NOTICE'], 'no ASSISTANT row');
+    const [t] = (await h.store.listTraces(PLAN)).filter((x) => x.stage === 'CHAT');
+    assert.deepEqual([t?.attempts, t?.output, (t?.flags as { fallback_reason: string }).fallback_reason, (t?.validation as { aborted?: unknown }).aborted, t?.input_tokens], [1, null, 'RUN_BUDGET', [{ call: 1, attempt: 1, cause: 'BUDGET' }], 4900]);
+  });
+
+  test('P7: a regenerate model that ignores its signal answers at 61 s: no version; COORDINATOR_FALLBACK (TURN), tool_status FAILED; the call is on record', { timeout: 10_000 }, async () => {
+    const late = gate();
+    const { h, cookie } = await planned([{ route: 'regenerate', response: endTurn(T03) }], { llm: (inner) => ({ ...inner, regenerate: async (r) => { await late.wait; return inner.regenerate(r); } }) });
+    const res = await h.post(`/api/v1/plans/${PLAN}/items/it_A_stay_recovery/regenerate`, { base_version: 1, change_type: 'CHEAPER', constraints: ['LOWER_COST'] }, { cookie });
+    const read = readEvents(res.body);
+    await answerAt61(h, late);
+    const list = await read;
+    valid(list);
+    assert.deepEqual(list.map((e) => (e.type === 'tool_status' ? `tool_status:${(e.data as { state: string }).state}` : e.type === 'notice' ? `notice:${(e.data as { code: string }).code}` : e.type)), ['tool_status:STARTED', 'notice:COORDINATOR_FALLBACK', 'tool_status:FAILED', 'done']);
+    await h.api.idle();
+    assert.equal((await h.store.getItinerary(PLAN))?.current_version_n, 1, 'no version from the late answer');
+    const [t] = (await h.store.listTraces(PLAN)).filter((x) => x.stage === 'REGENERATE');
+    assert.deepEqual([t?.output, (t?.validation as { aborted?: unknown }).aborted, t?.input_tokens], [null, [{ call: 1, attempt: 1, cause: 'BUDGET' }], 4900]);
+  });
+});
