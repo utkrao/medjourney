@@ -45,6 +45,8 @@ Maintained by **mj-ceo**. Updated 25 Dec 2026: **Sprint 2 closed 24 Dec (F-23); 
 
 ## Decisions awaiting the founder
 
+**Decided 29 Dec (F-42):** the package-free part of Sprint 5 (T-048 hooks, T-049 GitHub Actions, T-053 run-budget gate, with reviews) runs in the current environment in a clone of `utkrao/medjourney`; GitHub is the record from now on. Packages, the database, the Claude adapter and the live AI test wait for the founder's setup.
+
 **As of the Sprint 4 close (25 Dec):** FA-1 is decided (F-33); how packages are used is settled for the founder's own setup by F-36(1). **Decided 25 Dec (F-40):** Sprint 5 approved as in MASTER-PLAN §6.7.3 (with the Sprint 4 changes), to run in the founder's own setup after the move; F-21 and F-22 stay for Sprint 5; the PC-10 limits stay for v1. Still open (MASTER-PLAN §10.2–§10.3): margin policy (C-12); default package (C-05); ADR-004 after the spike; real capital (FA-7); PC-10 revisited after user testing.
 
 Move to the founder's personal GitHub decided 24 Dec (F-34): one repo for the whole folder; Sprint 4 is completed here first (F-35), then wrap-up; the main session pushes once the founder confirms the URL and contents.
