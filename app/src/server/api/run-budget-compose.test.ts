@@ -52,7 +52,7 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
     const config = configWith({ max_concurrent_generations: 1 });
     const h = apiHarness({ config, recordings: [HANG, HANG] });
     const a = await heldP1(h);
-    assert.deepEqual([h.transport.inFlight(), h.timers.timeouts()], [1, 1], 'the call is in flight; the budget started with it');
+    assert.deepEqual([h.transport.inFlight(), h.timers.timeouts()], [1, 2], 'the call is in flight; the budget and its watchdog are running');
     assert.deepEqual(await errorCode(await h.create()), [503, 'SERVICE_UNAVAILABLE'], 'the one slot is held');
     config.run_budget_s = 1; // K-7: the server copied its settings at start
     h.advance(59_999);
@@ -77,6 +77,16 @@ describe('T-053: the run budget ends a hung P1 compose call in COORDINATOR_FALLB
     await readUntil(b.reader, (e) => e.type === 'done');
     await h.api.idle();
     assert.equal(h.transport.inFlight(), 0);
+  });
+
+  test('review U-3 (T-057): a run registry passed in deps.runs, with no limits of its own, still gets the frozen budget: a hung call ends at budget_s', async () => {
+    const h = apiHarness({ runRegistry: true, recordings: [HANG] });
+    const a = await heldP1(h);
+    assert.equal(h.runs?.get(a.run)?.run_id, a.run, 'the run lives in the injected registry');
+    h.advance(60_000);
+    const rest = await readUntil(a.reader, (e) => e.type === 'done');
+    valid([...a.before, ...rest]);
+    assert.deepEqual([kinds(rest), h.transport.aborted, doneOf(rest).outcome], [['notice:COORDINATOR_FALLBACK', 'done'], [0], 'COORDINATOR_FALLBACK']);
   });
 
   test('a budget spent between a call and its retry: no retry is sent; the fallback version keeps attempt 1 and its failures', async () => {

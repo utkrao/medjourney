@@ -75,8 +75,9 @@ export type PlannerApiDeps = {
   /** Where a new enquiry is announced (P17). Default: the local log transport; there is no outbound email (C-44). */
   enquiries?: EnquiryTransport;
   /**
-   * The run registry (default: one in this process, built from the configuration: buffer TTL, heartbeat, run budget).
-   * WP-14 may pass one over the job store (DM-20); a test passes its own to reach a run's handle (T-053).
+   * The run registry (default: one in this process, built from the configuration: buffer TTL, heartbeat). WP-14 may
+   * pass one over the job store (DM-20); a test passes its own to reach a run's handle (T-053). Either way the API hands
+   * every run its limits (budget, grace) from its own frozen configuration (review U-3, T-057): a registry can't drop them.
    */
   runs?: RunRegistry;
 };
@@ -149,8 +150,11 @@ export function createPlannerApi(input: PlannerApiDeps, given: ApiConfig): Plann
   const deps: PlannerApiDeps & { enquiries: EnquiryTransport } = { ...input, enquiries: input.enquiries ?? createLogTransport() };
   if (deps.deviceKey.length < 32) throw new ApiStartupError("the planner API can't start: the device-hash key must be at least 32 bytes");
   const newId = deps.newId ?? ((prefix: IdPrefix) => `${prefix}_${ulid(deps.now(), deps.random)}`);
-  // T-053: every run gets the frozen run budget (planner.run.budget_s); it starts at the run's first model call.
-  const runs = deps.runs ?? createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers, budgetS: config.run_budget_s });
+  // T-053, T-057 (review U-3): every run gets its limits from the frozen configuration (planner.run.budget_s and
+  // planner.run.grace_s), whichever registry holds it, so an injected registry can't silently turn the budget off.
+  const registry = deps.runs ?? createRunRegistry({ now: deps.now, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers: deps.timers });
+  const limits = Object.freeze({ budgetS: config.run_budget_s, graceS: config.run_grace_s });
+  const runs: RunRegistry = { start: (r) => registry.start({ ...r, limits }), get: (id) => registry.get(id), forgetPlan: (id) => registry.forgetPlan(id) };
   const pending = new Set<Promise<void>>();
   /** P1 requests between their key lookup and their claim, by device, route and key (review J-5). */
   const inflight = new Map<string, Promise<void>>();

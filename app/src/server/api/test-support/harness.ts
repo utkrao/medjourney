@@ -110,8 +110,9 @@ export type HarnessOptions = {
   /** Replaces the enquiry transport (default: a local log the test can read). */
   enquiries?: EnquiryTransport;
   /**
-   * T-053: the harness builds the run registry (as the API would, from the configuration) and returns it as `runs`, so a
-   * test can reach a run's handle (e.g. to cancel at an exact point). Default: the API builds its own.
+   * T-053: the harness builds a run registry (with no limits of its own: the API hands each run its budget and grace,
+   * review U-3) and returns it as `runs`, so a test can reach a run's handle (e.g. to cancel at an exact point).
+   * Default: the API builds its own.
    */
   runRegistry?: boolean;
 };
@@ -159,7 +160,7 @@ export function apiHarness(o: HarnessOptions = {}) {
   };
   const baseLlm = createPlannerLlm(transport);
   const enquiryLog = createLogTransport();
-  const runs: RunRegistry | null = o.runRegistry === true ? createRunRegistry({ now: () => nowMs, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers, budgetS: config.run_budget_s }) : null;
+  const runs: RunRegistry | null = o.runRegistry === true ? createRunRegistry({ now: () => nowMs, bufferTtlS: config.run_buffer_ttl_s, heartbeatS: config.sse_heartbeat_s, timers }) : null;
   const api = createPlannerApi(
     {
       pipeline: { validator: o.validator ?? validatorDeps, llm: o.llm === undefined ? baseLlm : o.llm(baseLlm), retrieval: o.retrieval === undefined ? baseRetrieval : o.retrieval(baseRetrieval) },

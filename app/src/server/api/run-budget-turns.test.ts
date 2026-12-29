@@ -62,7 +62,7 @@ describe('T-053: the run budget on a P7 regenerate', () => {
     const res = await regenerate();
     const r = reader(res);
     const before = await readUntil(r, (e) => e.type === 'tool_status');
-    assert.deepEqual([h.transport.inFlight(), h.timers.timeouts()], [1, 1], 'the budget started with the call');
+    assert.deepEqual([h.transport.inFlight(), h.timers.timeouts()], [1, 2], 'the budget started with the call (and the watchdog moved to follow it)');
     h.advance(59_999);
     assert.equal(h.transport.inFlight(), 1);
     h.advance(1);
