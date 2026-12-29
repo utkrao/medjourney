@@ -286,6 +286,62 @@ describe('review V-3 (T-058, T-061): an EMERGENCY notice near a cancel reaches t
   });
 });
 
+describe('review W-1 (T-062): the V-3 rules pinned against QA\'s plants Q10, Q11 and Q12', () => {
+  const ASK = 'What should we do next?';
+  const GET_STAYS = toolCall('get_stays', { hub: 'CCU', near_hospital_id: 'hosp_ccu_T01', needs: ['KITCHEN'] });
+  type When = 'in-hand' | 'micro-after-cancel';
+  /** P5 whose chat answer is `response`; 'in-hand': the cancel lands as the answer comes back; 'micro-after-cancel': the cancel lands first and the answer resolves 10 microtasks later (the same macrotask). */
+  async function around(response: Recording['response'], when: When) {
+    let h: ReturnType<typeof apiHarness> | undefined;
+    const p = await planned([{ route: 'chat', response }, { route: 'chat', response: endTurn('A second answer.') }], {
+      runRegistry: true,
+      llm: (inner) => ({
+        ...inner,
+        chat: async (r, o): Promise<LlmResult> => {
+          const out = await inner.chat(r, o);
+          const run = await h?.store.activeRun(PLAN);
+          h?.runs?.get(run?.id as string)?.requestCancel();
+          if (when === 'micro-after-cancel') for (let i = 0; i < 10; i++) await Promise.resolve();
+          return out;
+        },
+      }),
+    });
+    h = p.h;
+    const res = await p.chat(ASK);
+    const list = await readEvents(res.body);
+    valid(list);
+    await p.h.api.idle();
+    return { list, rows: (await p.h.store.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => m.role), chatCalls: p.h.transport.calls.filter((c) => c.route === 'chat').length };
+  }
+
+  for (const when of ['in-hand', 'micro-after-cancel'] as const) {
+    test(`Q10: an answer that came with the cancel (${when}) and is not an EMERGENCY notice is dropped: CLINICAL_QUESTION, GUARANTEE_REQUEST, a reply, a get_stays round: nothing sent after the cancel point (no notice, no tool_status), nothing stored, no further call`, { timeout: 10_000 }, async () => {
+      const cases: [string, Recording['response']][] = [['CLINICAL_QUESTION', toolCall('show_notice', { code: 'CLINICAL_QUESTION' })], ['GUARANTEE_REQUEST', toolCall('show_notice', { code: 'GUARANTEE_REQUEST' })], ['reply', endTurn('Here is a plain answer.')], ['get_stays', GET_STAYS]];
+      for (const [label, response] of cases) {
+        const r = await around(response, when);
+        assert.deepEqual([r.list.map((e) => e.type), (r.list.at(-1)?.data as { result: string }).result, r.rows, r.chatCalls], [['message', 'done'], 'CANCELLED', ['USER'], 1], `${when} ${label}`);
+      }
+    });
+  }
+
+  test('Q12: an EMERGENCY answer that resolves 10 microtasks after the cancel (the same macrotask) is still shown (ALERT) and stored, done NOTICE_SHOWN', { timeout: 10_000 }, async () => {
+    const r = await around(toolCall('show_notice', { code: 'EMERGENCY' }), 'micro-after-cancel');
+    assert.deepEqual([kinds(r.list), (r.list.find((e) => e.type === 'notice')?.data as { presentation: string } | undefined)?.presentation, (r.list.at(-1)?.data as { no_change_reason: string }).no_change_reason, r.rows], [['message:USER', 'notice:EMERGENCY', 'done'], 'ALERT', 'NOTICE_SHOWN', ['USER', 'NOTICE']]);
+  });
+
+  test('Q11: only an EMERGENCY notice goes out before its row: a CLINICAL_QUESTION whose NOTICE row write fails is not shown, and the turn ends in error as a store fault', { timeout: 10_000 }, async () => {
+    const inner = createMemoryStore();
+    let appends = 0;
+    const store: PlanStore = { ...inner, async appendMessages(rows) { if (++appends === 2) throw new Error('synthetic store failure'); return inner.appendMessages(rows); } };
+    const { h, chat } = await planned([{ route: 'chat', response: toolCall('show_notice', { code: 'CLINICAL_QUESTION' }) }], { store });
+    const list = await readEvents((await chat(ASK)).body);
+    valid(list);
+    assert.deepEqual([kinds(list), list.at(-1)?.data], [['message:USER', 'error'], STALLED], 'no notice before (or without) its row');
+    await h.api.idle();
+    assert.deepEqual((await inner.listMessages(PLAN, { afterTurn: null, limit: 9 })).map((m) => m.role), ['USER']);
+  });
+});
+
 describe('reviews W-3 and W-4 (T-062): a late answer leaves no trace of being used', () => {
   test('W-3: the hand-off version made by the V-1 guard names no model of the discarded answer (generated_by nulls); the trace still records the call', { timeout: 10_000 }, async () => {
     const late = gate();
