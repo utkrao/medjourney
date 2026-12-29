@@ -250,26 +250,34 @@ async function runChat(hc: HandlerContext, run: RunHandle, t: Turn, current: Ver
   // Step 4: the USER row, then message(USER). The row is written with model_called false (rows are never updated).
   const user = userRow(hc, t, run.run_id, turnN, at(), t.screen.text_redacted, t.base);
   const earlier = (await hc.deps.store.listMessages(t.session.id, { afterTurn: null, limit: Number.MAX_SAFE_INTEGER })).filter((m) => m.turn_n < turnN);
+  // Review V-4 (T-058, T-061): the server ended the turn while it waited on that read (the watchdog, or P16 + grace):
+  // its stream is over and its USER row is no longer written (the store would refuse it too, V-2 (a)).
+  if (run.closedBy() === 'SERVER') return;
   await hc.deps.store.appendMessages([user]);
   run.emit('message', { message_id: user.id, turn_n: turnN, role: 'USER', text_source: 'USER_REDACTED', text: user.text_redacted, redaction_counts: user.redaction_counts, version: t.base });
   // T-057: a run stopped while it waited on the store (P16, or the watchdog) ends here: nothing more stored or sent.
   if (run.cancelRequested()) return endCancelled(hc, run, new RunCancelled(), false);
 
+  /** Review U-1 (T-057), V-2 (b) (T-058, T-061): a turn the server ended keeps only its paid call's trace (with its stop flags). */
+  const traceAlone = async (trace: AiTraceRecord | null): Promise<void> => {
+    if (trace !== null) await hc.deps.store.insertTrace({ ...trace, flags: { ...trace.flags, ...stopFlags(run) } }).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
+  };
   const end = async (rows: PlanMessageRecord[], events: { type: PlanEvent['type']; data: PlanEvent['data'] }[], done: DoneData, trace: AiTraceRecord | null): Promise<void> => {
-    if (run.closedBy() === 'SERVER') {
-      // Review U-1 (T-057): the server ended this turn while it was hung; only a paid call's trace is still written.
-      if (trace !== null) await hc.deps.store.insertTrace({ ...trace, flags: { ...trace.flags, ...stopFlags(run) } }).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
-      return;
-    }
+    if (run.closedBy() === 'SERVER') return traceAlone(trace);
     try {
       if (rows.length > 0) await hc.deps.store.appendMessages(rows);
     } catch (e) {
       // Review R-4: P13 erased the plan meanwhile (the run was aborted): the paid call's trace goes alone (stored erased
-      // by the store's tombstone), and the run ends quietly.
+      // by the store's tombstone), and the run ends quietly. V-2 (T-061): so does a run the server ended while this
+      // write waited (the store refuses rows of an ended run).
       if (!run.cancelRequested()) throw e;
+      if (run.closedBy() === 'SERVER') return traceAlone(trace);
       if (trace !== null) await hc.deps.store.insertTrace(trace).catch((x: unknown) => hc.alert({ code: 'STORE_ERROR', error: x, ...where }));
       return;
     }
+    // V-2 (b): the server ended the turn while the rows were being written (they landed first): the run row is the
+    // server's now, so the trace goes alone, never with a second end of the run.
+    if (run.closedBy() === 'SERVER') return traceAlone(trace);
     for (const e of events) run.emit(e.type, e.data);
     try {
       await hc.deps.store.finishRunWithTrace(run.run_id, { state: 'DONE', ended_at: at(), last_seq: run.nextSeq(), result: done.result, terminal: done as unknown as Record<string, unknown> }, trace);
