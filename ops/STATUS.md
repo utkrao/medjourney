@@ -1,6 +1,6 @@
 # Status Board
 
-Maintained by **mj-ceo**. Updated 25 Dec 2026: **Sprint 2 closed 24 Dec (F-23); Sprint 3 closed 24 Dec (F-25, F-31); **Sprint 4 closed 25 Dec (F-32, F-35, F-39; report `ops/reports/SPRINT-4-REPORT.md`, handover `ops/reports/SPRINT-4-HANDOVER.md`)**; FA-9 done (F-26); first package set approved (F-27); Kolkata window 27 Jan – 6 Feb (F-28); WP-15 moved to Sprint 4 (F-29)**; Sprint 1 closed 23 Dec. No hiring (F-11); the AI agent team builds everything, including the code in `app/` (F-12). Repository created 24 Dec (F-22); settings template `app/env.example` (F-21).
+Maintained by **mj-ceo**. Updated 29 Dec 2026: **Sprint 5 part A done 29 Dec (F-42, F-43): T-048 hooks, T-049 GitHub Actions, T-053 run-budget gate merged; report `ops/reports/SPRINT-5-PART-A-REPORT.md`; GitHub (`utkrao/medjourney`) is the record.** Earlier: **Sprint 2 closed 24 Dec (F-23); Sprint 3 closed 24 Dec (F-25, F-31); **Sprint 4 closed 25 Dec (F-32, F-35, F-39; report `ops/reports/SPRINT-4-REPORT.md`, handover `ops/reports/SPRINT-4-HANDOVER.md`)**; FA-9 done (F-26); first package set approved (F-27); Kolkata window 27 Jan – 6 Feb (F-28); WP-15 moved to Sprint 4 (F-29)**; Sprint 1 closed 23 Dec. No hiring (F-11); the AI agent team builds everything, including the code in `app/` (F-12). Repository created 24 Dec (F-22); settings template `app/env.example` (F-21).
 
 ## Founder actions (only the founder can do these)
 
@@ -45,6 +45,8 @@ Maintained by **mj-ceo**. Updated 25 Dec 2026: **Sprint 2 closed 24 Dec (F-23); 
 
 ## Decisions awaiting the founder
 
+**Sprint 5 part A (29 Dec, F-43):** decisions for the founder in `ops/reports/SPRINT-5-PART-A-REPORT.md` §8: F-21/F-22 revisit now that CI runs (recommendation: keep both until the founder's setup runs); V-3's severity (recommendation: Minor, a hard item before the first live call); optional branch protection on `main`. Actions: delete `ci-probe-T-049`; check for orphaned `node --test` processes; FA-10 before T-054 part 2.
+
 **Decided 29 Dec (F-42):** the package-free part of Sprint 5 (T-048 hooks, T-049 GitHub Actions, T-053 run-budget gate, with reviews) runs in the current environment in a clone of `utkrao/medjourney`; GitHub is the record from now on. Packages, the database, the Claude adapter and the live AI test wait for the founder's setup.
 
 **As of the Sprint 4 close (25 Dec):** FA-1 is decided (F-33); how packages are used is settled for the founder's own setup by F-36(1). **Decided 25 Dec (F-40):** Sprint 5 approved as in MASTER-PLAN §6.7.3 (with the Sprint 4 changes), to run in the founder's own setup after the move; F-21 and F-22 stay for Sprint 5; the PC-10 limits stay for v1. Still open (MASTER-PLAN §10.2–§10.3): margin policy (C-12); default package (C-05); ADR-004 after the spike; real capital (FA-7); PC-10 revisited after user testing.
@@ -68,6 +70,14 @@ Still open from before: margin policy (C-12); default package (C-05).
 ## Done
 
 Sprint 0 (spec-first): hiring pack, design system v1, design canvas, data model v1, planner engine spec, eval set v0, landing copy, data templates, take-home kits. Also: Phase-0 briefs and lists; financial model.
+
+## Sprint 5 (AI team): part A done 29 Dec (F-42, F-43); the rest waits for the founder's setup
+
+Plan: `Sprint-5/SPRINT-PLAN.md` (approved F-40; part A changed by F-42). Report: `ops/reports/SPRINT-5-PART-A-REPORT.md`. Decisions C-52 to C-55, F-43.
+- **T-048** (hooks, gate, policy tests in the whole-folder repository): merged 5e4a4a4. **T-049** (GitHub Actions: trailer check, commit secret scan, `check.sh`; `app/` docs): merged 768dbf2. QA **T-055 PASS WITH MINORS**, one fix pass. CI green.
+- **T-053** (run budget and abort signal; MASTER-PLAN §8.1 row 1; API v1.2.4): merged f719a03. Cross-review **T-057 Part A ACCEPT WITH FIXES**, one fix pass; QA **T-058 area (a) PASS WITH MINORS**. CI green on 622eb67. V-1 and V-3 must be fixed before the first live call; V-2 with T-052 (C-55).
+- Tests 1,805 → 1,995; `check.sh` 10/10; evals unchanged (208 runs, 0 FAIL, hard gates 0). Spend ≈ US$59–95 [E].
+- **Waits for the founder's setup (F-42(3)):** T-050 (handbook, role files, the 17 F-42 labels in `app/`, first-week cost), T-051 (WP-12 with the type-fix pass), T-052 (WP-14 and the Postgres `PlanStore`, with U-1 (4), V-2), T-054 (adapter, then the live spike after V-1, V-3 and FA-10), and the rest of T-056 to T-060; T-018 if partner replies exist.
 
 ## Sprint 4 (AI team): closed 25 Dec (approved F-32; F-33, F-35, F-39)
 
