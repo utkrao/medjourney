@@ -6,7 +6,7 @@
 
 ## `env.example`: the settings template (F-21)
 
-The template is [`env.example`](../env.example), with **no leading dot**: the agent sandbox denies reading `**/.env.*`, so the file the handbook calls `.env.example` is named `env.example` here (founder decision F-21; the sandbox is not loosened). It holds every name in the table below with a `<placeholder>`, never a value.
+The template is [`env.example`](../env.example), with **no leading dot** (founder decision F-21, kept by F-40(2)): `scripts/repo-policy.test.ts`, the secret scan's path rule and this page are built around that name (MASTER-PLAN §4.7), so the file the handbook calls `.env.example` is named `env.example` here. The name began because the agent sandbox denied reading `**/.env.*`; *current environment only (F-42):* that deny still holds there. It holds every name in the table below with a `<placeholder>`, never a value.
 
 - Copy it outside the repository (or into a gitignored `.env`) and fill in real values there. `.gitignore` and the pre-commit hook keep `.env` and `.env.*` out of git; that path rule is unchanged.
 - **Keep it in step with this page:** a work package that adds or renames a variable updates the table below and `env.example` in the same commit. `scripts/repo-policy.test.ts` fails if the two name lists differ or a line is not `NAME=<placeholder>`.

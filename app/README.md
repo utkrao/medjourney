@@ -1,6 +1,6 @@
 # MedJourney app
 
-The MedJourney product code: one TypeScript monolith (ADR-001). **Local git only** (decision F-12): no remote, push, pull request or deploy without the founder's approval.
+The MedJourney product code: one TypeScript monolith (ADR-001). **Branches, CI, merge after QA** (F-36(2); F-42(2) applies it in the current environment too): work happens on branches pushed to the founder's private GitHub repository, GitHub Actions runs the gate on every push and pull request (`.github/workflows/check.yml`), and the CEO merges only after QA and a green run. Production deploys only with the founder's explicit go-ahead (F-36(3)). *Current environment only (F-42): specialists don't push; the CEO does.*
 
 The plan of record is `Sprint-1/engineering/05-build-plan.md` in the MedJourney folder (one level up). The specs of record are the Sprint-0 documents and the planner contracts, frozen into `contracts/v1.5.4/` (WP-02; contracts v1.5 since T-041, v1.5.4 since the T-042 fix pass 2), and the planner eval set, frozen into `evals/v1.4.1/` with its README, coverage and rubric (WP-09; T-041, H-8).
 
@@ -20,6 +20,8 @@ The repository is the whole MedJourney folder (F-34), with this folder as `app/`
 | `sh scripts/check.sh` (or `npm run check`); from the top of the repository, `sh app/scripts/check.sh` | The full local gate, as below. Network-free. The same from `app/`, from the top and from a worktree in `.worktrees/<task>`. |
 | `node scripts/run-tests.ts` (or `npm test`) | Unit tests only. Add `--experimental-test-coverage` for a coverage table. |
 | `git -c core.hooksPath=app/scripts/hooks commit …` (and `merge`), from any folder of the repository | Runs the hooks for that command (F-22). In a clone of `app/` on its own the flag is `scripts/hooks`; in the whole-folder repository `scripts/hooks` silently runs no hooks. The repository config never sets `core.hooksPath`; see [docs/git-workflow.md](docs/git-workflow.md). |
+| `node scripts/check-trailers.ts origin/main..HEAD` | The CI trailer check (C-52) on your own range: every commit must end with the trailer (the commit-msg rule). |
+| GitHub Actions, `.github/workflows/check.yml` (top of the repository) | On every push to a branch and every pull request: the trailer check on the commits it adds, then `sh app/scripts/check.sh` (F-36(2); T-049). No stored credentials, read-only token. |
 | `git worktree add .worktrees/<task> -b <task> main`, from the top of the repository | A parallel builder's or reviewer's worktree (C-16; T-048): gitignored, never scanned or tested from the main tree. |
 
 `npm` only runs scripts here and installs nothing. Calling `node` or `sh` directly avoids npm altogether.
@@ -63,7 +65,7 @@ app/
 ├─ db/migrations/        plain SQL (WP-11), run after WP-14
 ├─ fixtures/             synthetic seed only; every record marked synthetic
 ├─ evals/                eval runner and graders (WP-09)
-├─ tests/e2e/            Playwright (after the registry)
+├─ tests/e2e/            Playwright (WP-18, when its packages arrive)
 └─ scripts/              check.sh, hooks/, lib/ (testable gate rules), gate CLIs
 ```
 

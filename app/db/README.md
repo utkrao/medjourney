@@ -3,6 +3,8 @@
 **For:** the WP-14 builder (database runtime), reviewers, the founder. *T-024, 24 Dec 2026.* Sources: `Sprint-0/03-Data-Model-v1.md` §1–§8, contracts v1.3 README §7 and §9 (DM-1…DM-15r), `Sprint-2/api/api-contract-v1.md` §10 (DM-16…DM-23), ADR-012, decisions C-12, F-21, F-22.
 
 > **Status: written, not run.** None of this SQL has been executed. There is no Postgres, no PGlite and no driver on this machine until the registry opens (FA-9) and WP-14 adds `pg` and PGlite. Everything below was checked statically only (`db/migrations.test.ts`).
+>
+> *29 Dec 2026 (T-049): the registry reason above is superseded for the founder's setup by F-36; T-052 rewrites this status when the database runs.*
 
 ## 1. Files and order
 
