@@ -1,5 +1,15 @@
 #!/bin/sh
-# MedJourney commit-msg gate (WP-01; handbook §4): the last non-empty line must be
+# MedJourney commit-msg gate (WP-01; T-048): the last non-empty line must be
 #   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-# Git runs hooks from the top of the work tree, so the relative paths resolve.
-exec node scripts/check-commit-msg.ts "$1"
+# Finds app/ from its own path, so it works when app/ is a subfolder of the repository
+# (git -c core.hooksPath=app/scripts/hooks) and when app/ is the root (scripts/hooks).
+# Git passes the message file relative to the top of the work tree (absolute in a
+# linked worktree), so the path is made absolute before the cd.
+set -eu
+msg=${1:?usage: commit-msg <message-file>}
+case $msg in
+  /*) ;;
+  *) msg="$(pwd -P)/$msg" ;;
+esac
+cd "$(dirname "$0")/../.."
+exec node scripts/check-commit-msg.ts "$msg"
